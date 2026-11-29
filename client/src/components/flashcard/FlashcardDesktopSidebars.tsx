@@ -401,7 +401,7 @@ export const FlashcardDesktopRightAside: React.FC<{
   return (
     <aside className="hidden lg:flex w-[280px] 2xl:w-[420px] flex-shrink-0 flex-col min-h-0 overflow-hidden">
       <div className="flex-1 bg-white border border-slate-100 rounded-[2.5rem] p-4 2xl:p-6 short:p-3.5 shadow-sm flex flex-col overflow-hidden">
-        <h4 className="text-[9px] font-black text-slate-400 uppercase tracking-[0.25em] mb-3 flex-shrink-0">
+        <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2.5 flex-shrink-0">
           {mainTab === 'practice' ? 'PRACTICE STATS' : 'CARD MAP'}
         </h4>
         {mainTab === 'practice' ? (
@@ -409,24 +409,19 @@ export const FlashcardDesktopRightAside: React.FC<{
             {renderPracticeStats()}
           </div>
         ) : (
-          <div className="flex-1 min-h-0 flex flex-col overflow-hidden gap-2.5">
-            <div className="flex-shrink-0">
-              {renderSessionStats()}
-            </div>
-            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-              <QuestionMapGrid
-                questions={session.questions}
-                mainTab={mainTab as 'fsrs' | 'practice'}
-                practiceAnswers={practiceAnswers}
-                sessionAnswers={sessionAnswers}
-                currentIndex={currentIndex}
-                navigateToQuestion={navigateToQuestion}
-                setIsMapOpen={setIsMapOpen}
-                filterMode={mobileMapFilterMode}
-                setFilterMode={setMobileMapFilterMode}
-                subLessonGrouping={session?.practice_settings?.sub_lesson_grouping}
-              />
-            </div>
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+            <QuestionMapGrid
+              questions={session.questions}
+              mainTab={mainTab as 'fsrs' | 'practice'}
+              practiceAnswers={practiceAnswers}
+              sessionAnswers={sessionAnswers}
+              currentIndex={currentIndex}
+              navigateToQuestion={navigateToQuestion}
+              setIsMapOpen={setIsMapOpen}
+              filterMode={mobileMapFilterMode}
+              setFilterMode={setMobileMapFilterMode}
+              subLessonGrouping={session?.practice_settings?.sub_lesson_grouping}
+            />
           </div>
         )}
       </div>

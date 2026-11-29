@@ -409,27 +409,28 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
 
   const FILTER_PILLS = [
     { id: 'all' as const, label: 'All', icon: LayoutGrid, count: statusCounts.all, activeColor: 'bg-slate-900 text-white shadow-xs' },
-    { id: 'starred' as const, label: 'Starred', icon: Star, count: statusCounts.starred, activeColor: 'bg-amber-500 text-white shadow-xs' },
-    { id: 'due' as const, label: 'Due Recall', icon: Clock, count: statusCounts.due, activeColor: 'bg-rose-600 text-white shadow-xs' },
-    { id: 'learn' as const, label: 'Retained', icon: ShieldCheck, count: statusCounts.learn, activeColor: 'bg-emerald-600 text-white shadow-xs' },
-    { id: 'drill' as const, label: 'Reinforced', icon: Zap, count: statusCounts.drill, activeColor: 'bg-purple-600 text-white shadow-xs' },
-    { id: 'practice' as const, label: 'Practiced', icon: Target, count: statusCounts.practice, activeColor: 'bg-sky-600 text-white shadow-xs' },
-    { id: 'skim' as const, label: 'Previewed', icon: Eye, count: statusCounts.skim, activeColor: 'bg-amber-600 text-white shadow-xs' },
-    { id: 'new' as const, label: 'Fresh', icon: Sparkles, count: statusCounts.new, activeColor: 'bg-slate-600 text-white shadow-xs' },
-    ...(statusCounts.ignored > 0 ? [{ id: 'ignored' as const, label: 'Ignored', icon: EyeOff, count: statusCounts.ignored, activeColor: 'bg-slate-500 text-white shadow-xs' }] : []),
+    ...(statusCounts.starred > 0 || activeFilterMode === 'starred' ? [{ id: 'starred' as const, label: 'Starred', icon: Star, count: statusCounts.starred, activeColor: 'bg-amber-500 text-white shadow-xs' }] : []),
+    ...(statusCounts.due > 0 || activeFilterMode === 'due' ? [{ id: 'due' as const, label: 'Due', icon: Clock, count: statusCounts.due, activeColor: 'bg-rose-600 text-white shadow-xs' }] : []),
+    ...(statusCounts.learn > 0 || activeFilterMode === 'learn' ? [{ id: 'learn' as const, label: 'Retained', icon: ShieldCheck, count: statusCounts.learn, activeColor: 'bg-emerald-600 text-white shadow-xs' }] : []),
+    ...(statusCounts.drill > 0 || activeFilterMode === 'drill' ? [{ id: 'drill' as const, label: 'Drill', icon: Zap, count: statusCounts.drill, activeColor: 'bg-purple-600 text-white shadow-xs' }] : []),
+    ...(statusCounts.practice > 0 || activeFilterMode === 'practice' ? [{ id: 'practice' as const, label: 'Practice', icon: Target, count: statusCounts.practice, activeColor: 'bg-sky-600 text-white shadow-xs' }] : []),
+    ...(statusCounts.skim > 0 || activeFilterMode === 'skim' ? [{ id: 'skim' as const, label: 'Preview', icon: Eye, count: statusCounts.skim, activeColor: 'bg-amber-600 text-white shadow-xs' }] : []),
+    ...(statusCounts.new > 0 || activeFilterMode === 'new' ? [{ id: 'new' as const, label: 'Fresh', icon: Sparkles, count: statusCounts.new, activeColor: 'bg-slate-600 text-white shadow-xs' }] : []),
+    ...(statusCounts.ignored > 0 || activeFilterMode === 'ignored' ? [{ id: 'ignored' as const, label: 'Ignored', icon: EyeOff, count: statusCounts.ignored, activeColor: 'bg-slate-500 text-white shadow-xs' }] : []),
   ]
 
   return (
-    <div className="space-y-3 flex flex-col h-full">
-      {/* ── Sub-Lesson / Category Grouping Bar ── */}
+    <div className="space-y-2 flex flex-col h-full min-h-0">
+      {/* ── Compact Sub-Lesson / Category Grouping ── */}
       {availableColumns.length > 0 && (
-        <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-2.5 shadow-2xs flex-shrink-0 space-y-2">
-          {/* Top Row: Group Column Selector & Active Sub-group Badge */}
+        <div className={cn(
+          "flex-shrink-0 transition-all",
+          activeCol ? "bg-slate-50/80 border border-slate-200/70 rounded-xl p-2 space-y-1.5" : ""
+        )}>
           <div className="flex items-center justify-between gap-2 text-[11px]">
-            <div className="flex items-center gap-1.5 font-bold text-slate-700 min-w-0">
-              <FolderTree className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-              <span className="shrink-0 text-slate-500 font-semibold">Group by:</span>
-              <div className="relative inline-flex items-center">
+            <div className="flex items-center gap-1.5 font-bold text-slate-600 min-w-0 flex-1">
+              <FolderTree className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+              <div className="relative flex-1 min-w-0">
                 <select
                   value={activeCol || 'none'}
                   onChange={async (e) => {
@@ -444,25 +445,25 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
                       }
                     }
                   }}
-                  className="appearance-none bg-white border border-slate-200/90 rounded-lg pl-2 pr-6 py-0.5 font-extrabold text-indigo-700 hover:border-indigo-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-[10.5px]"
+                  className="w-full appearance-none bg-slate-50 hover:bg-slate-100/80 border border-slate-200/80 rounded-xl pl-2.5 pr-6 py-1.5 font-bold text-slate-700 hover:border-indigo-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-[11px] truncate"
                 >
-                  <option value="none">None (All Cards)</option>
+                  <option value="none">Group by: None (All Cards)</option>
                   {availableColumns.map((c: any) => (
                     <option key={c.column} value={c.column}>
-                      {c.label} ({c.distinctCount})
+                      Group: {c.label} ({c.distinctCount})
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="w-3 h-3 text-slate-400 absolute right-1.5 pointer-events-none" />
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
             </div>
 
             {/* If currently studying a sub-group session */}
             {activeSessionSubCol && activeSessionSubVal && (
               <div className="flex items-center gap-1 shrink-0">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200/80 text-[10px] font-black text-indigo-700">
+                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 border border-indigo-200/80 text-[10px] font-black text-indigo-700">
                   <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
-                  <span className="max-w-[100px] truncate" title={activeSessionSubVal === '__empty__' ? '(Uncategorized)' : activeSessionSubVal}>
+                  <span className="max-w-[90px] truncate" title={activeSessionSubVal === '__empty__' ? '(Uncategorized)' : activeSessionSubVal}>
                     {activeSessionSubVal === '__empty__' ? '(Uncategorized)' : activeSessionSubVal}
                   </span>
                 </span>
@@ -578,118 +579,6 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
           )}
         </div>
       )}
-
-      {/* ── Retention Progress Distribution Bar ── */}
-      <div className="bg-white/95 backdrop-blur-sm border border-slate-200/80 rounded-2xl p-2.5 shadow-2xs flex-shrink-0 space-y-2">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] font-bold">
-          <span className="inline-flex items-center gap-1 text-emerald-700 whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-            <span>Retained:</span>
-            <span className="font-extrabold text-slate-800 tabular-nums">{statusCounts.learn}</span>
-          </span>
-          <span className="inline-flex items-center gap-1 text-rose-700 whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0 animate-pulse" />
-            <span>Due:</span>
-            <span className="font-extrabold text-slate-800 tabular-nums">{statusCounts.due}</span>
-          </span>
-          {statusCounts.drill > 0 && (
-            <span className="inline-flex items-center gap-1 text-purple-700 whitespace-nowrap">
-              <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
-              <span>Drill:</span>
-              <span className="font-extrabold text-slate-800 tabular-nums">{statusCounts.drill}</span>
-            </span>
-          )}
-          {statusCounts.practice > 0 && (
-            <span className="inline-flex items-center gap-1 text-sky-700 whitespace-nowrap">
-              <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
-              <span>Practice:</span>
-              <span className="font-extrabold text-slate-800 tabular-nums">{statusCounts.practice}</span>
-            </span>
-          )}
-          {statusCounts.skim > 0 && (
-            <span className="inline-flex items-center gap-1 text-amber-700 whitespace-nowrap">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-              <span>Preview:</span>
-              <span className="font-extrabold text-slate-800 tabular-nums">{statusCounts.skim}</span>
-            </span>
-          )}
-          <span className="inline-flex items-center gap-1 text-slate-600 whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
-            <span>Fresh:</span>
-            <span className="font-extrabold text-slate-800 tabular-nums">{statusCounts.new}</span>
-          </span>
-
-          {/* Quick Starred Chip in Retention Bar */}
-          {statusCounts.starred > 0 && (
-            <button
-              type="button"
-              onClick={() => activeSetFilterMode(activeFilterMode === 'starred' ? 'all' : 'starred')}
-              className={cn(
-                "inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-black transition-all cursor-pointer active:scale-95 shadow-2xs whitespace-nowrap",
-                activeFilterMode === 'starred'
-                  ? "bg-amber-500 text-white border-amber-600 shadow-xs"
-                  : "bg-amber-50 hover:bg-amber-100/80 text-amber-700 border-amber-200"
-              )}
-              title={activeFilterMode === 'starred' ? "Showing Starred cards (click to clear)" : "Filter by Starred cards"}
-            >
-              <Star className={cn("w-2.5 h-2.5", activeFilterMode === 'starred' ? "fill-white text-white" : "fill-amber-500 text-amber-500")} />
-              <span>Starred</span>
-              <span className={cn(
-                "text-[9px] font-black px-1 rounded-md tabular-nums",
-                activeFilterMode === 'starred' ? "bg-white/20 text-white" : "bg-amber-200/80 text-amber-800"
-              )}>
-                {statusCounts.starred}
-              </span>
-            </button>
-          )}
-        </div>
-
-        {/* Multi-Segment Track */}
-        <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden flex shadow-inner gap-0.5 p-0.5">
-          {freshPct > 0 && (
-            <div
-              style={{ width: `${freshPct}%` }}
-              className="bg-slate-300 rounded-xs transition-all duration-300"
-              title={`Fresh: ${statusCounts.new} cards`}
-            />
-          )}
-          {skimPct > 0 && (
-            <div
-              style={{ width: `${skimPct}%` }}
-              className="bg-amber-400 rounded-xs transition-all duration-300"
-              title={`Previewed: ${statusCounts.skim} cards`}
-            />
-          )}
-          {practicePct > 0 && (
-            <div
-              style={{ width: `${practicePct}%` }}
-              className="bg-sky-500 rounded-xs transition-all duration-300"
-              title={`Practiced: ${statusCounts.practice} cards`}
-            />
-          )}
-          {drillPct > 0 && (
-            <div
-              style={{ width: `${drillPct}%` }}
-              className="bg-purple-500 rounded-xs transition-all duration-300"
-              title={`Reinforced: ${statusCounts.drill} cards`}
-            />
-          )}
-          {learnPct > 0 && (
-            <div
-              style={{ width: `${learnPct}%` }}
-              className="bg-emerald-500 rounded-xs transition-all duration-300"
-              title={`Retained: ${statusCounts.learn} cards`}
-            />
-          )}
-          {duePct > 0 && (
-            <div
-              style={{ width: `${duePct}%` }}
-              className="bg-rose-500 rounded-xs transition-all duration-300 animate-pulse"
-              title={`Due Recall: ${statusCounts.due} cards`}
-            />
-          )}
-        </div>
-      </div>
 
       {/* ── Filter Chips & Quick Jump Input ── */}
       {showFiltersInline && (
