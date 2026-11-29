@@ -1203,105 +1203,110 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                         </div>
                       </div>
 
-                      {/* 2. Front & Back Card (Uniform 4-col row) */}
-                      <div className="flex flex-col gap-1 text-left px-0.5 pt-1 border-t border-slate-100">
-                        <div className="flex items-center justify-between px-1">
-                          <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-500">
-                            Front & Back Card
+                      {/* 2. Front & Back Card (2 side-by-side framed groups on 1 row, uniform button sizes) */}
+                      <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-100">
+                        {/* Left Frame: FRONT CARD */}
+                        <div className="bg-slate-50/70 border border-slate-200/70 rounded-xl p-1 flex flex-col gap-1">
+                          <span className="text-[8.5px] font-black uppercase tracking-wider text-slate-400 px-1 text-left">
+                            Front Card
                           </span>
-                          <span className="text-[8.5px] font-bold text-slate-400">
-                            Size & Alignment
-                          </span>
+                          <div className="grid grid-cols-2 gap-1">
+                            {/* 1. Front Font Size */}
+                            <button
+                              type="button"
+                              onClick={handleCycleFrontFontSize}
+                              className={cn(
+                                "flex flex-col items-center justify-center p-1 rounded-lg border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
+                                frontFontSizeMeta.container
+                              )}
+                              title={frontFontSizeMeta.title}
+                            >
+                              <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", frontFontSizeMeta.iconBox)}>
+                                {frontFontSizeMeta.icon}
+                              </div>
+                              <div className="flex flex-col items-center leading-none gap-0.5">
+                                <span className="text-[9px] font-bold tracking-tight">Size</span>
+                                <span className={cn("text-[7.5px] font-black uppercase tracking-wider", frontFontSizeMeta.color)}>
+                                  {frontFontSizeMeta.label}
+                                </span>
+                              </div>
+                            </button>
+
+                            {/* 2. Front Alignment */}
+                            {setFrontHalign !== undefined ? (
+                              <button
+                                type="button"
+                                onClick={handleCycleFrontTextAlign}
+                                className={cn(
+                                  "flex flex-col items-center justify-center p-1 rounded-lg border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
+                                  frontTextAlignMeta.container
+                                )}
+                                title={frontTextAlignMeta.title}
+                              >
+                                <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", frontTextAlignMeta.iconBox)}>
+                                  {frontTextAlignMeta.icon}
+                                </div>
+                                <div className="flex flex-col items-center leading-none gap-0.5">
+                                  <span className="text-[9px] font-bold tracking-tight">Align</span>
+                                  <span className={cn("text-[7.5px] font-black uppercase tracking-wider", frontTextAlignMeta.color)}>
+                                    {frontTextAlignMeta.label}
+                                  </span>
+                                </div>
+                              </button>
+                            ) : null}
+                          </div>
                         </div>
 
-                        <div className="grid grid-cols-4 gap-1.5">
-                          {/* 1. Front Font Size */}
-                          <button
-                            type="button"
-                            onClick={handleCycleFrontFontSize}
-                            className={cn(
-                              "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[48px] gap-0.5 cursor-pointer select-none",
-                              frontFontSizeMeta.container
-                            )}
-                            title={frontFontSizeMeta.title}
-                          >
-                            <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", frontFontSizeMeta.iconBox)}>
-                              {frontFontSizeMeta.icon}
-                            </div>
-                            <div className="flex flex-col items-center leading-none gap-0.5">
-                              <span className="text-[9px] font-bold tracking-tight">Front Size</span>
-                              <span className={cn("text-[7.5px] font-black uppercase tracking-wider", frontFontSizeMeta.color)}>
-                                {frontFontSizeMeta.label}
-                              </span>
-                            </div>
-                          </button>
-
-                          {/* 2. Front Alignment */}
-                          {setFrontHalign !== undefined ? (
+                        {/* Right Frame: BACK CARD */}
+                        <div className="bg-slate-50/70 border border-slate-200/70 rounded-xl p-1 flex flex-col gap-1">
+                          <span className="text-[8.5px] font-black uppercase tracking-wider text-slate-400 px-1 text-left">
+                            Back Card
+                          </span>
+                          <div className="grid grid-cols-2 gap-1">
+                            {/* 3. Back Font Size */}
                             <button
                               type="button"
-                              onClick={handleCycleFrontTextAlign}
+                              onClick={handleCycleBackFontSize}
                               className={cn(
-                                "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[48px] gap-0.5 cursor-pointer select-none",
-                                frontTextAlignMeta.container
+                                "flex flex-col items-center justify-center p-1 rounded-lg border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
+                                backFontSizeMeta.container
                               )}
-                              title={frontTextAlignMeta.title}
+                              title={backFontSizeMeta.title}
                             >
-                              <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", frontTextAlignMeta.iconBox)}>
-                                {frontTextAlignMeta.icon}
+                              <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", backFontSizeMeta.iconBox)}>
+                                {backFontSizeMeta.icon}
                               </div>
                               <div className="flex flex-col items-center leading-none gap-0.5">
-                                <span className="text-[9px] font-bold tracking-tight">Front Align</span>
-                                <span className={cn("text-[7.5px] font-black uppercase tracking-wider", frontTextAlignMeta.color)}>
-                                  {frontTextAlignMeta.label}
+                                <span className="text-[9px] font-bold tracking-tight">Size</span>
+                                <span className={cn("text-[7.5px] font-black uppercase tracking-wider", backFontSizeMeta.color)}>
+                                  {backFontSizeMeta.label}
                                 </span>
                               </div>
                             </button>
-                          ) : null}
 
-                          {/* 3. Back Font Size */}
-                          <button
-                            type="button"
-                            onClick={handleCycleBackFontSize}
-                            className={cn(
-                              "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[48px] gap-0.5 cursor-pointer select-none",
-                              backFontSizeMeta.container
-                            )}
-                            title={backFontSizeMeta.title}
-                          >
-                            <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", backFontSizeMeta.iconBox)}>
-                              {backFontSizeMeta.icon}
-                            </div>
-                            <div className="flex flex-col items-center leading-none gap-0.5">
-                              <span className="text-[9px] font-bold tracking-tight">Back Size</span>
-                              <span className={cn("text-[7.5px] font-black uppercase tracking-wider", backFontSizeMeta.color)}>
-                                {backFontSizeMeta.label}
-                              </span>
-                            </div>
-                          </button>
-
-                          {/* 4. Back Alignment */}
-                          {setBackHalign !== undefined ? (
-                            <button
-                              type="button"
-                              onClick={handleCycleBackTextAlign}
-                              className={cn(
-                                "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[48px] gap-0.5 cursor-pointer select-none",
-                                backTextAlignMeta.container
-                              )}
-                              title={backTextAlignMeta.title}
-                            >
-                              <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", backTextAlignMeta.iconBox)}>
-                                {backTextAlignMeta.icon}
-                              </div>
-                              <div className="flex flex-col items-center leading-none gap-0.5">
-                                <span className="text-[9px] font-bold tracking-tight">Back Align</span>
-                                <span className={cn("text-[7.5px] font-black uppercase tracking-wider", backTextAlignMeta.color)}>
-                                  {backTextAlignMeta.label}
-                                </span>
-                              </div>
-                            </button>
-                          ) : null}
+                            {/* 4. Back Alignment */}
+                            {setBackHalign !== undefined ? (
+                              <button
+                                type="button"
+                                onClick={handleCycleBackTextAlign}
+                                className={cn(
+                                  "flex flex-col items-center justify-center p-1 rounded-lg border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
+                                  backTextAlignMeta.container
+                                )}
+                                title={backTextAlignMeta.title}
+                              >
+                                <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", backTextAlignMeta.iconBox)}>
+                                  {backTextAlignMeta.icon}
+                                </div>
+                                <div className="flex flex-col items-center leading-none gap-0.5">
+                                  <span className="text-[9px] font-bold tracking-tight">Align</span>
+                                  <span className={cn("text-[7.5px] font-black uppercase tracking-wider", backTextAlignMeta.color)}>
+                                    {backTextAlignMeta.label}
+                                  </span>
+                                </div>
+                              </button>
+                            ) : null}
+                          </div>
                         </div>
                       </div>
 
