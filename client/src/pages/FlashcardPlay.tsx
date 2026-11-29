@@ -1160,6 +1160,7 @@ export default function FlashcardPlay() {
       setLoadingStatus('Ready! Launching study session...');
       paginationRef.current = quizRes.data?.pagination || null;
       let questions = quizRes.data.questions || quizRes.data.cards || [];
+      questions.forEach((q: any) => { if (!q.explanation && q.back) q.explanation = q.back; });
 
       const effectiveStudy = quizRes.data.effective_study_settings || quizRes.data.user_settings || {};
       const creatorStudyDefs = quizRes.data.creator_study_defaults || quizRes.data.study_defaults || {};
@@ -1356,6 +1357,7 @@ export default function FlashcardPlay() {
       );
       if (res.data?.questions && res.data.questions.length > 0) {
         const newQuestions = res.data.questions;
+        newQuestions.forEach((q: any) => { if (!q.explanation && q.back) q.explanation = q.back; });
         paginationRef.current = res.data.pagination || null;
 
         let combined = sessionQuestionsRef.current;

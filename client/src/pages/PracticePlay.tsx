@@ -1390,6 +1390,7 @@ export default function PracticePlay() {
       )
       if (res.data?.questions && res.data.questions.length > 0) {
         const newQuestions = res.data.questions
+        newQuestions.forEach((q: any) => { if (!q.explanation && q.back) q.explanation = q.back })
         paginationRef.current = res.data.pagination
 
         setSession((prev: any) => {
@@ -1581,6 +1582,7 @@ export default function PracticePlay() {
       }
 
       let questions = quizRes.data.questions || []
+      questions.forEach((q: any) => { if (!q.explanation && q.back) q.explanation = q.back })
       if (isEffectiveRandom && questions.length > 1) {
         // True Fisher-Yates shuffle on client so entire deck is randomized
         questions = [...questions]

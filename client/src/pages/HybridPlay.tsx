@@ -484,6 +484,7 @@ export default function HybridPlay() {
 
         paginationRef.current = quizRes.data.pagination || null
         const questions: Question[] = quizRes.data.questions || quizRes.data.cards || []
+        questions.forEach((q: any) => { if (!q.explanation && q.back) q.explanation = q.back })
 
         // If returned 0 questions but attempt < 3, retry once after 600ms (handles server warm-up/DB lock)
         if (questions.length === 0 && attempt < 3) {
@@ -709,6 +710,7 @@ export default function HybridPlay() {
       )
       if (res.data?.questions && res.data.questions.length > 0) {
         const newQuestions: Question[] = res.data.questions
+        newQuestions.forEach((q: any) => { if (!q.explanation && q.back) q.explanation = q.back })
         paginationRef.current = res.data.pagination
 
         setRawQuestions(prev => {
@@ -904,6 +906,7 @@ export default function HybridPlay() {
             `/api/v1/deck/${id}/play-data?mode=hybrid${scopeParam}${subParam}&include_distractors=true`
           )
           const questions: Question[] = res.data.questions || res.data.cards || []
+          questions.forEach((q: any) => { if (!q.explanation && q.back) q.explanation = q.back })
           paginationRef.current = res.data.pagination || null
 
           setRawQuestions(prev => {

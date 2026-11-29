@@ -231,7 +231,7 @@ export function useCardAI({
     if (isFlashcard) {
       return 'No detail.'
     }
-    return currentQuestion.explanation || 'No detail.'
+    return currentQuestion.explanation || (currentQuestion as any).back || 'No detail.'
   }
 
   const saveInsight = async () => {
