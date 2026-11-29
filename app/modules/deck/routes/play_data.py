@@ -685,10 +685,77 @@ async def get_deck_play_data(
             "undrilled": base_cnt
         }
 
+    if user_id:
+        user_global_sett_obj = await UserSettingsService.get_or_create_settings(db, user_id)
+        user_global_sett_dict = UserSettingsService.to_dict(user_global_sett_obj)
+    else:
+        user_global_sett_dict = {}
+
+    study_resolved = resolve_effective_study_settings(
+        deck.practice_settings,
+        user_sett.settings if user_sett else None,
+        user_global_sett_dict
+    )
+
+    # Smart Mode-Aware Column Projection: only send `others` keys required by the active mode & deck config
+    def _extract_col_names(val, out_set):
+        if isinstance(val, str) and val.strip():
+            out_set.add(val.strip())
+        elif isinstance(val, list):
+            for item in val:
+                if isinstance(item, str) and item.strip():
+                    out_set.add(item.strip())
+                elif isinstance(item, dict):
+                    for dk in ("key", "column", "col", "name", "field"):
+                        if isinstance(item.get(dk), str) and item.get(dk).strip():
+                            out_set.add(item.get(dk).strip())
+
+    needed_others_keys: set[str] = {
+        "ai_explanation", "ai_responses", "explain", "explanation", "hint", "mnemonic"
+    }
+    if valid_sub_col:
+        needed_others_keys.add(valid_sub_col)
+
+    deck_ps_raw = deck.practice_settings if isinstance(deck.practice_settings, dict) else {}
+    user_ps_raw = user_sett.settings if (user_sett and isinstance(user_sett.settings, dict)) else {}
+    for ps_src in (deck_ps_raw, user_ps_raw):
+        sub_grp = ps_src.get("sub_lesson_grouping")
+        if isinstance(sub_grp, dict) and isinstance(sub_grp.get("column"), str) and sub_grp.get("column").strip():
+            needed_others_keys.add(sub_grp.get("column").strip())
+        _extract_col_names(ps_src.get("insight_columns"), needed_others_keys)
+        _extract_col_names(ps_src.get("insights_columns"), needed_others_keys)
+
+    eff_study = study_resolved.get("effective_study_settings") or {}
+    for sk in ("front_column", "back_column", "display_columns", "front_columns", "back_columns"):
+        _extract_col_names(eff_study.get(sk), needed_others_keys)
+
+    if is_practice or mode in ("mcq", "typing", "listening", "hybrid", "drill") or include_distractors:
+        migrated_ps = migrate_practice_settings(deck_ps_raw)
+        check_modes = [mode] if mode in ("mcq", "typing", "listening", "hybrid") else ["mcq", "typing", "listening", "hybrid"]
+        if mode == "hybrid":
+            check_modes = ["hybrid", "mcq", "typing", "listening"]
+        for m_name in check_modes:
+            m_cfg = migrated_ps.get(m_name) or {}
+            for pair in (m_cfg.get("active_pairs") or []):
+                if isinstance(pair, dict):
+                    for pk in ("question_key", "answer_key", "audio_key", "image_key", "subtext_key", "hint_key", "front_col", "back_col"):
+                        _extract_col_names(pair.get(pk), needed_others_keys)
+                    for pkl in ("question_keys", "answer_keys"):
+                        _extract_col_names(pair.get(pkl), needed_others_keys)
+            _extract_col_names(m_cfg.get("filter_column"), needed_others_keys)
+            _extract_col_names(m_cfg.get("category_column"), needed_others_keys)
+
     def clean_card_others(others_dict):
         if not others_dict or not isinstance(others_dict, dict):
             return others_dict
-        return {k: v for k, v in others_dict.items() if not k.startswith('_')}
+        pruned = {}
+        for k, v in others_dict.items():
+            if k.startswith('_') or v is None or v == "":
+                continue
+            kl = k.lower()
+            if k in needed_others_keys or any(tok in kl for tok in ("audio", "sound", "img", "image", "pic")):
+                pruned[k] = v
+        return pruned or None
 
     # Generate lightweight distractor pool across entire deck if practice, hybrid, or requested
     distractor_pool = []
@@ -963,18 +1030,6 @@ async def get_deck_play_data(
             "formulas": getattr(c, "formulas", None)
         })
         
-    if user_id:
-        user_global_sett_obj = await UserSettingsService.get_or_create_settings(db, user_id)
-        user_global_sett_dict = UserSettingsService.to_dict(user_global_sett_obj)
-    else:
-        user_global_sett_dict = {}
-
-    study_resolved = resolve_effective_study_settings(
-        deck.practice_settings,
-        user_sett.settings if user_sett else None,
-        user_global_sett_dict
-    )
-
     await resolve_play_cards(cards_list, db)
     final_result = {
         "id": deck.id,
@@ -1019,6 +1074,7 @@ async def get_deck_play_data(
         "effective_study_settings": study_resolved["effective_study_settings"],
         "setting_origin": study_resolved["setting_origin"],
         "is_study_customized": study_resolved["is_customized"],
+        "others_pruned": True,
         "sub_group": {
             "column": valid_sub_col,
             "value": valid_sub_val,

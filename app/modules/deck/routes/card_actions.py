@@ -111,3 +111,46 @@ async def get_deck_notes(request: Request, deck_id: int, db: AsyncSession = Depe
     notes = result.scalars().all()
     return {n.card_id: n.content for n in notes}
 
+
+@router.get("/card/{card_id}")
+@router.get("/question/{card_id}")
+@router.get("/flashcard/{card_id}")
+async def get_card_detail(request: Request, card_id: int, db: AsyncSession = Depends(get_db)):
+    from app.modules.deck.models import DeckCollaborator
+    from app.modules.deck.utils import fix_static_urls
+    user_id = AuthService.get_user_id(request)
+    card_res = await db.execute(select(Flashcard).where(Flashcard.id == card_id))
+    card = card_res.scalar_one_or_none()
+    if not card:
+        raise HTTPException(status_code=404, detail="Card not found")
+
+    deck_res = await db.execute(select(FlashcardDeck).where(FlashcardDeck.id == card.deck_id))
+    deck = deck_res.scalar_one_or_none()
+    if deck and not deck.is_public and deck.creator_id != user_id and user_id != 1:
+        collab_res = await db.execute(
+            select(DeckCollaborator).where(
+                DeckCollaborator.deck_id == deck.id,
+                DeckCollaborator.user_id == user_id
+            )
+        )
+        if not collab_res.scalar_one_or_none():
+            raise HTTPException(status_code=403, detail="Forbidden")
+
+    raw_others = card.others if isinstance(card.others, dict) else {}
+    clean_others = {k: v for k, v in raw_others.items() if not k.startswith("_")}
+    return {
+        "id": card.id,
+        "deck_id": card.deck_id,
+        "front": card.content,
+        "content": card.content,
+        "back": card.back,
+        "front_audio_content": card.front_audio_content,
+        "back_audio_content": card.back_audio_content,
+        "front_audio_url": card.front_audio_url,
+        "back_audio_url": card.back_audio_url,
+        "front_img": card.front_img,
+        "back_img": card.back_img,
+        "others": fix_static_urls(clean_others),
+        "formulas": card.formulas,
+    }
+

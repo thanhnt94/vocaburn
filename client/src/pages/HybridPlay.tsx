@@ -1647,6 +1647,16 @@ export default function HybridPlay() {
       others: others
     })
     setIsEditModalOpen(true)
+
+    if (cardToEdit.id) {
+      axios.get(`/api/v1/deck/card/${cardToEdit.id}`).then((res) => {
+        if (res.data?.others) {
+          const fullOthers = { ...res.data.others }
+          systemFields.forEach(f => delete fullOthers[f])
+          setEditFormData((prev: any) => prev && prev.id === cardToEdit.id ? { ...prev, others: fullOthers } : prev)
+        }
+      }).catch(() => {})
+    }
   }
 
   const handleSaveEdit = async (updatedCardData: any) => {
