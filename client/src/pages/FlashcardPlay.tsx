@@ -1136,9 +1136,9 @@ export default function FlashcardPlay() {
                 const mbTotal = (effectiveTotal / (1024 * 1024)).toFixed(1);
                 if (knownTotalCards > 0) {
                   const cardsLoaded = Math.min(knownTotalCards, Math.round((progressEvent.loaded / effectiveTotal) * knownTotalCards));
-                  setLoadingStatus(`Loading cards: ${cardsLoaded.toLocaleString()} / ${knownTotalCards.toLocaleString()} (${pct}%)...`);
+                  setLoadingStatus(`Downloading ${cardsLoaded.toLocaleString()} / ${knownTotalCards.toLocaleString()} cards...`);
                 } else {
-                  setLoadingStatus(`Downloading deck: ${mbLoaded} / ${mbTotal} MB (${pct}%)...`);
+                  setLoadingStatus(`Downloading deck (${mbLoaded} / ${mbTotal} MB)...`);
                 }
               } else {
                 const mbLoaded = (progressEvent.loaded / (1024 * 1024)).toFixed(1);
