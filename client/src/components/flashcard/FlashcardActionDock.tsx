@@ -154,17 +154,20 @@ export const FlashcardActionDock: React.FC<FlashcardActionDockProps> = ({
     >
       {/* Quick Settings Grabber Pill (Visible on mobile when no bottom tabs; on desktop always visible) */}
       {onOpenQuickSettings && (
-        <div 
+        <button
+          type="button"
           onClick={(e) => {
             e.stopPropagation();
             onOpenQuickSettings();
           }}
           className={cn(
-            "absolute -top-1.5 left-1/2 -translate-x-1/2 w-9 h-1.5 rounded-full bg-slate-300/80 hover:bg-slate-400 dark:bg-slate-600 cursor-pointer transition-all active:scale-95 z-30",
-            !showBottomNavTabs ? "block" : "hidden md:block"
+            "absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-t-xl bg-white/95 border-x border-t border-slate-200/80 shadow-[0_-2px_8px_rgba(15,23,42,0.04)] cursor-pointer transition-all hover:bg-slate-50 active:scale-95 z-30 flex items-center justify-center",
+            !showBottomNavTabs ? "flex" : "hidden md:flex"
           )}
-          title="Click or swipe up for Quick Settings"
-        />
+          title="Tap or swipe up for Quick Controls"
+        >
+          <span className="w-8 h-1 rounded-full bg-slate-300/90" />
+        </button>
       )}
       <div className="max-w-2xl mx-auto w-full flex flex-col">
         {activeBottomTab === 'flashcard' && (
@@ -596,14 +599,17 @@ export const FlashcardActionDock: React.FC<FlashcardActionDockProps> = ({
             title="Swipe up for Quick Settings"
           >
             {/* Subtle Pull-up Indicator Pill */}
-            <div 
+            <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 onOpenQuickSettings?.();
               }}
-              className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-9 h-1.5 rounded-full bg-slate-300/90 dark:bg-slate-600 cursor-pointer hover:bg-slate-400 active:scale-95 transition-all z-20"
-              title="Swipe up or tap for Quick Settings"
-            />
+              className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-t-xl bg-white/95 border-x border-t border-slate-200/80 shadow-[0_-2px_8px_rgba(15,23,42,0.04)] cursor-pointer hover:bg-slate-50 active:scale-95 transition-all z-20 flex items-center justify-center"
+              title="Swipe up or tap for Quick Controls"
+            >
+              <span className="w-8 h-1 rounded-full bg-slate-300/90" />
+            </button>
             {/* 1. Card Map Tab */}
             <button
               onClick={(e) => {
