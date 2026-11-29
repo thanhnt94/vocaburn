@@ -738,10 +738,18 @@ async def get_deck_play_data(
             m_cfg = migrated_ps.get(m_name) or {}
             for pair in (m_cfg.get("active_pairs") or []):
                 if isinstance(pair, dict):
-                    for pk in ("question_key", "answer_key", "audio_key", "image_key", "subtext_key", "hint_key", "front_col", "back_col"):
+                    for pk in (
+                        "question_key", "answer_key", "audio_key", "image_key", "subtext_key", "hint_key",
+                        "front_col", "back_col", "q", "a", "prompt_col", "answer_col",
+                        "audio_col", "img_col", "hint_col", "subtext_col",
+                        "progressive_hint_col", "char_hint_col"
+                    ):
                         _extract_col_names(pair.get(pk), needed_others_keys)
                     for pkl in ("question_keys", "answer_keys"):
                         _extract_col_names(pair.get(pkl), needed_others_keys)
+                    sd = pair.get("smart_distractor")
+                    if isinstance(sd, dict):
+                        _extract_col_names(sd.get("category_col"), needed_others_keys)
             _extract_col_names(m_cfg.get("filter_column"), needed_others_keys)
             _extract_col_names(m_cfg.get("category_column"), needed_others_keys)
 
