@@ -1203,131 +1203,132 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                         </div>
                       </div>
 
-                      {/* 2. Front & Back Card (2 side-by-side framed groups on 1 row, uniform button sizes) */}
-                      <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-100">
-                        {/* Left Frame: FRONT CARD */}
-                        <div className="bg-slate-50/70 border border-slate-200/70 rounded-xl p-1 flex flex-col gap-1">
-                          <span className="text-[8.5px] font-black uppercase tracking-wider text-slate-400 px-1 text-left">
-                            Front Card
-                          </span>
-                          <div className="grid grid-cols-2 gap-1">
-                            {/* 1. Front Font Size */}
-                            <button
-                              type="button"
-                              onClick={handleCycleFrontFontSize}
-                              className={cn(
-                                "flex flex-col items-center justify-center p-1 rounded-lg border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
-                                frontFontSizeMeta.container
-                              )}
-                              title={frontFontSizeMeta.title}
-                            >
-                              <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", frontFontSizeMeta.iconBox)}>
-                                {frontFontSizeMeta.icon}
-                              </div>
-                              <div className="flex flex-col items-center leading-none gap-0.5">
-                                <span className="text-[9px] font-bold tracking-tight">Size</span>
-                                <span className={cn("text-[7.5px] font-black uppercase tracking-wider", frontFontSizeMeta.color)}>
-                                  {frontFontSizeMeta.label}
-                                </span>
-                              </div>
-                            </button>
-
-                            {/* 2. Front Alignment */}
-                            {setFrontHalign !== undefined ? (
-                              <button
-                                type="button"
-                                onClick={handleCycleFrontTextAlign}
-                                className={cn(
-                                  "flex flex-col items-center justify-center p-1 rounded-lg border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
-                                  frontTextAlignMeta.container
-                                )}
-                                title={frontTextAlignMeta.title}
-                              >
-                                <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", frontTextAlignMeta.iconBox)}>
-                                  {frontTextAlignMeta.icon}
-                                </div>
-                                <div className="flex flex-col items-center leading-none gap-0.5">
-                                  <span className="text-[9px] font-bold tracking-tight">Align</span>
-                                  <span className={cn("text-[7.5px] font-black uppercase tracking-wider", frontTextAlignMeta.color)}>
-                                    {frontTextAlignMeta.label}
-                                  </span>
-                                </div>
-                              </button>
-                            ) : null}
-                          </div>
-                        </div>
-
-                        {/* Right Frame: BACK CARD */}
-                        <div className="bg-slate-50/70 border border-slate-200/70 rounded-xl p-1 flex flex-col gap-1">
-                          <span className="text-[8.5px] font-black uppercase tracking-wider text-slate-400 px-1 text-left">
-                            Back Card
-                          </span>
-                          <div className="grid grid-cols-2 gap-1">
-                            {/* 3. Back Font Size */}
-                            <button
-                              type="button"
-                              onClick={handleCycleBackFontSize}
-                              className={cn(
-                                "flex flex-col items-center justify-center p-1 rounded-lg border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
-                                backFontSizeMeta.container
-                              )}
-                              title={backFontSizeMeta.title}
-                            >
-                              <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", backFontSizeMeta.iconBox)}>
-                                {backFontSizeMeta.icon}
-                              </div>
-                              <div className="flex flex-col items-center leading-none gap-0.5">
-                                <span className="text-[9px] font-bold tracking-tight">Size</span>
-                                <span className={cn("text-[7.5px] font-black uppercase tracking-wider", backFontSizeMeta.color)}>
-                                  {backFontSizeMeta.label}
-                                </span>
-                              </div>
-                            </button>
-
-                            {/* 4. Back Alignment */}
-                            {setBackHalign !== undefined ? (
-                              <button
-                                type="button"
-                                onClick={handleCycleBackTextAlign}
-                                className={cn(
-                                  "flex flex-col items-center justify-center p-1 rounded-lg border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
-                                  backTextAlignMeta.container
-                                )}
-                                title={backTextAlignMeta.title}
-                              >
-                                <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", backTextAlignMeta.iconBox)}>
-                                  {backTextAlignMeta.icon}
-                                </div>
-                                <div className="flex flex-col items-center leading-none gap-0.5">
-                                  <span className="text-[9px] font-bold tracking-tight">Align</span>
-                                  <span className={cn("text-[7.5px] font-black uppercase tracking-wider", backTextAlignMeta.color)}>
-                                    {backTextAlignMeta.label}
-                                  </span>
-                                </div>
-                              </button>
-                            ) : null}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 3. Display & Gestures (Uniform 4-col row) */}
-                      <div className="flex flex-col gap-1 text-left px-0.5 pt-1 border-t border-slate-100">
+                      {/* 2. Display Section (Front/Back frames + 4 Display toggles) */}
+                      <div className="flex flex-col gap-1.5 text-left px-0.5 pt-1 border-t border-slate-100">
                         <div className="flex items-center justify-between px-1">
                           <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-500">
-                            Display & Gestures
+                            Display
                           </span>
                           <span className="text-[8.5px] font-bold text-slate-400">
-                            Visuals & Flow
+                            Card & Layout
                           </span>
                         </div>
 
+                        {/* Front & Back 2-frame row */}
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {/* Left Frame: FRONT CARD */}
+                          <div className="bg-slate-50/70 border border-slate-200/70 rounded-xl p-1 flex flex-col gap-1">
+                            <span className="text-[8.5px] font-black uppercase tracking-wider text-slate-400 px-1 text-left">
+                              Front Card
+                            </span>
+                            <div className="grid grid-cols-2 gap-1">
+                              {/* 1. Front Font Size */}
+                              <button
+                                type="button"
+                                onClick={handleCycleFrontFontSize}
+                                className={cn(
+                                  "flex flex-col items-center justify-center p-1 rounded-lg border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
+                                  frontFontSizeMeta.container
+                                )}
+                                title={frontFontSizeMeta.title}
+                              >
+                                <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", frontFontSizeMeta.iconBox)}>
+                                  {frontFontSizeMeta.icon}
+                                </div>
+                                <div className="flex flex-col items-center leading-none gap-0.5">
+                                  <span className="text-[9px] font-bold tracking-tight">Size</span>
+                                  <span className={cn("text-[7.5px] font-black uppercase tracking-wider", frontFontSizeMeta.color)}>
+                                    {frontFontSizeMeta.label}
+                                  </span>
+                                </div>
+                              </button>
+
+                              {/* 2. Front Alignment */}
+                              {setFrontHalign !== undefined ? (
+                                <button
+                                  type="button"
+                                  onClick={handleCycleFrontTextAlign}
+                                  className={cn(
+                                    "flex flex-col items-center justify-center p-1 rounded-lg border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
+                                    frontTextAlignMeta.container
+                                  )}
+                                  title={frontTextAlignMeta.title}
+                                >
+                                  <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", frontTextAlignMeta.iconBox)}>
+                                    {frontTextAlignMeta.icon}
+                                  </div>
+                                  <div className="flex flex-col items-center leading-none gap-0.5">
+                                    <span className="text-[9px] font-bold tracking-tight">Align</span>
+                                    <span className={cn("text-[7.5px] font-black uppercase tracking-wider", frontTextAlignMeta.color)}>
+                                      {frontTextAlignMeta.label}
+                                    </span>
+                                  </div>
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+
+                          {/* Right Frame: BACK CARD */}
+                          <div className="bg-slate-50/70 border border-slate-200/70 rounded-xl p-1 flex flex-col gap-1">
+                            <span className="text-[8.5px] font-black uppercase tracking-wider text-slate-400 px-1 text-left">
+                              Back Card
+                            </span>
+                            <div className="grid grid-cols-2 gap-1">
+                              {/* 3. Back Font Size */}
+                              <button
+                                type="button"
+                                onClick={handleCycleBackFontSize}
+                                className={cn(
+                                  "flex flex-col items-center justify-center p-1 rounded-lg border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
+                                  backFontSizeMeta.container
+                                )}
+                                title={backFontSizeMeta.title}
+                              >
+                                <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", backFontSizeMeta.iconBox)}>
+                                  {backFontSizeMeta.icon}
+                                </div>
+                                <div className="flex flex-col items-center leading-none gap-0.5">
+                                  <span className="text-[9px] font-bold tracking-tight">Size</span>
+                                  <span className={cn("text-[7.5px] font-black uppercase tracking-wider", backFontSizeMeta.color)}>
+                                    {backFontSizeMeta.label}
+                                  </span>
+                                </div>
+                              </button>
+
+                              {/* 4. Back Alignment */}
+                              {setBackHalign !== undefined ? (
+                                <button
+                                  type="button"
+                                  onClick={handleCycleBackTextAlign}
+                                  className={cn(
+                                    "flex flex-col items-center justify-center p-1 rounded-lg border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
+                                    backTextAlignMeta.container
+                                  )}
+                                  title={backTextAlignMeta.title}
+                                >
+                                  <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", backTextAlignMeta.iconBox)}>
+                                    {backTextAlignMeta.icon}
+                                  </div>
+                                  <div className="flex flex-col items-center leading-none gap-0.5">
+                                    <span className="text-[9px] font-bold tracking-tight">Align</span>
+                                    <span className={cn("text-[7.5px] font-black uppercase tracking-wider", backTextAlignMeta.color)}>
+                                      {backTextAlignMeta.label}
+                                    </span>
+                                  </div>
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* 4 Display Visibility Toggles */}
                         <div className="grid grid-cols-4 gap-1.5">
                           {/* 1. Card Images */}
                           <button
                             type="button"
                             onClick={handleCycleImages}
                             className={cn(
-                              "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[48px] gap-0.5 cursor-pointer select-none",
+                              "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
                               imagesMeta.container
                             )}
                             title={imagesMeta.title}
@@ -1353,7 +1354,7 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                                 showLocalToast?.(`FSRS Badges: ${nextVal ? 'SHOWN' : 'HIDDEN'}`, 'info')
                               }}
                               className={cn(
-                                "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[48px] gap-0.5 cursor-pointer select-none",
+                                "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
                                 showFsrs
                                   ? "bg-emerald-50 border-emerald-300 text-emerald-700 shadow-2xs"
                                   : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/70 text-slate-500"
@@ -1371,7 +1372,7 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                               </div>
                             </button>
                           ) : (
-                            <button type="button" className="flex flex-col items-center justify-center p-1 rounded-xl border transition-all text-center min-h-[48px] gap-0.5 select-none bg-slate-50 border-slate-200/70 opacity-50 pointer-events-none">
+                            <button type="button" className="flex flex-col items-center justify-center p-1 rounded-xl border transition-all text-center min-h-[46px] gap-0.5 select-none bg-slate-50 border-slate-200/70 opacity-50 pointer-events-none">
                               <div className="w-6 h-6 rounded-lg flex items-center justify-center bg-white text-slate-400 border border-slate-200/60">
                                 <Layers className="w-3 h-3" />
                               </div>
@@ -1382,13 +1383,77 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                             </button>
                           )}
 
-                          {/* 3. Tap to Flip Gesture */}
+                          {/* 3. Rating Buttons Dock Toggle */}
+                          {onToggleActionDock !== undefined ? (
+                            <button
+                              type="button"
+                              onClick={onToggleActionDock}
+                              className={cn(
+                                "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
+                                showActionDock
+                                  ? "bg-indigo-50 border-indigo-300 text-indigo-700 shadow-2xs"
+                                  : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/70 text-slate-500"
+                              )}
+                              title={`Rating Buttons Dock: ${showActionDock ? 'SHOWN' : 'HIDDEN'}`}
+                            >
+                              <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", showActionDock ? "bg-indigo-600 text-white shadow-2xs" : "bg-white text-slate-400 border border-slate-200/60")}>
+                                <Layers className="w-3 h-3" />
+                              </div>
+                              <div className="flex flex-col items-center leading-none gap-0.5">
+                                <span className="text-[9px] font-bold tracking-tight">Rating Dock</span>
+                                <span className={cn("text-[7.5px] font-black uppercase tracking-wider", showActionDock ? "text-indigo-600" : "text-slate-400")}>
+                                  {showActionDock ? "SHOW" : "HIDE"}
+                                </span>
+                              </div>
+                            </button>
+                          ) : null}
+
+                          {/* 4. Bottom Navigation Tabs Toggle */}
+                          {onToggleBottomNavTabs !== undefined && (
+                            <button
+                              type="button"
+                              onClick={onToggleBottomNavTabs}
+                              className={cn(
+                                "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
+                                showBottomNavTabs
+                                  ? "bg-amber-50 border-amber-300 text-amber-700 shadow-2xs"
+                                  : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/70 text-slate-500"
+                              )}
+                              title={`Bottom Navigation Tabs: ${showBottomNavTabs ? 'SHOWN' : 'HIDDEN'}`}
+                            >
+                              <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", showBottomNavTabs ? "bg-amber-500 text-white shadow-2xs" : "bg-white text-slate-400 border border-slate-200/60")}>
+                                <LayoutGrid className="w-3 h-3" />
+                              </div>
+                              <div className="flex flex-col items-center leading-none gap-0.5">
+                                <span className="text-[9px] font-bold tracking-tight">Bottom Tabs</span>
+                                <span className={cn("text-[7.5px] font-black uppercase tracking-wider", showBottomNavTabs ? "text-amber-600" : "text-slate-400")}>
+                                  {showBottomNavTabs ? "SHOW" : "HIDE"}
+                                </span>
+                              </div>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 3. Gestures & Flow Section */}
+                      <div className="flex flex-col gap-1 text-left px-0.5 pt-1 border-t border-slate-100">
+                        <div className="flex items-center justify-between px-1">
+                          <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-500">
+                            Gestures & Flow
+                          </span>
+                          <span className="text-[8.5px] font-bold text-slate-400">
+                            Interaction & Controls
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {/* 1. Tap to Flip Gesture */}
                           {onToggleTapToFlip !== undefined && (
                             <button
                               type="button"
                               onClick={onToggleTapToFlip}
                               className={cn(
-                                "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[48px] gap-0.5 cursor-pointer select-none",
+                                "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
                                 tapToFlip
                                   ? "bg-indigo-50 border-indigo-300 text-indigo-700 shadow-2xs"
                                   : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/70 text-slate-500"
@@ -1407,7 +1472,7 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                             </button>
                           )}
 
-                          {/* 4. Next Delay */}
+                          {/* 2. Next Delay */}
                           {(() => {
                             const isAutoOn = autoNextSec !== undefined ? autoNextSec > 0 : effectiveAutoAdvance
                             const autoBadgeText = autoNextSec !== undefined
@@ -1436,7 +1501,7 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                                 type="button"
                                 onClick={handleClick}
                                 className={cn(
-                                  "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[48px] gap-0.5 cursor-pointer select-none",
+                                  "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
                                   isAutoOn
                                     ? "bg-amber-50 border-amber-300 text-amber-700 shadow-2xs"
                                     : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/70 text-slate-500"
@@ -1463,28 +1528,14 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                               </button>
                             )
                           })()}
-                        </div>
-                      </div>
 
-                      {/* 4. Interface & Dock (Uniform 4-col row) */}
-                      <div className="flex flex-col gap-1 text-left px-0.5 pt-1 border-t border-slate-100">
-                        <div className="flex items-center justify-between px-1">
-                          <span className="text-[9.5px] font-black uppercase tracking-wider text-slate-500">
-                            Interface & Dock
-                          </span>
-                          <span className="text-[8.5px] font-bold text-slate-400">
-                            Controls & Navigation
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-4 gap-1.5">
-                          {/* 1. Rating Mode */}
+                          {/* 3. Rating Mode */}
                           {onCycleRatingMode !== undefined ? (
                             <button
                               type="button"
                               onClick={handleCycleRating}
                               className={cn(
-                                "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[48px] gap-0.5 cursor-pointer select-none",
+                                "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none",
                                 ratingModeMeta.container
                               )}
                               title={ratingModeMeta.title}
@@ -1500,7 +1551,7 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                               </div>
                             </button>
                           ) : (
-                            <button type="button" className="flex flex-col items-center justify-center p-1 rounded-xl border transition-all text-center min-h-[48px] gap-0.5 select-none bg-slate-50 border-slate-200/70 opacity-50 pointer-events-none">
+                            <button type="button" className="flex flex-col items-center justify-center p-1 rounded-xl border transition-all text-center min-h-[46px] gap-0.5 select-none bg-slate-50 border-slate-200/70 opacity-50 pointer-events-none">
                               <div className="w-6 h-6 rounded-lg flex items-center justify-center bg-white text-slate-400 border border-slate-200/60">
                                 <Sparkles className="w-3 h-3" />
                               </div>
@@ -1511,57 +1562,7 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                             </button>
                           )}
 
-                          {/* 2. Rating Buttons Dock Toggle */}
-                          {onToggleActionDock !== undefined ? (
-                            <button
-                              type="button"
-                              onClick={onToggleActionDock}
-                              className={cn(
-                                "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[48px] gap-0.5 cursor-pointer select-none",
-                                showActionDock
-                                  ? "bg-indigo-50 border-indigo-300 text-indigo-700 shadow-2xs"
-                                  : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/70 text-slate-500"
-                              )}
-                              title={`Rating Buttons Dock: ${showActionDock ? 'SHOWN' : 'HIDDEN'}`}
-                            >
-                              <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", showActionDock ? "bg-indigo-600 text-white shadow-2xs" : "bg-white text-slate-400 border border-slate-200/60")}>
-                                <Layers className="w-3 h-3" />
-                              </div>
-                              <div className="flex flex-col items-center leading-none gap-0.5">
-                                <span className="text-[9px] font-bold tracking-tight">Rating Dock</span>
-                                <span className={cn("text-[7.5px] font-black uppercase tracking-wider", showActionDock ? "text-indigo-600" : "text-slate-400")}>
-                                  {showActionDock ? "SHOW" : "HIDE"}
-                                </span>
-                              </div>
-                            </button>
-                          ) : null}
-
-                          {/* 3. Bottom Navigation Tabs Toggle */}
-                          {onToggleBottomNavTabs !== undefined && (
-                            <button
-                              type="button"
-                              onClick={onToggleBottomNavTabs}
-                              className={cn(
-                                "flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[48px] gap-0.5 cursor-pointer select-none",
-                                showBottomNavTabs
-                                  ? "bg-amber-50 border-amber-300 text-amber-700 shadow-2xs"
-                                  : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/70 text-slate-500"
-                              )}
-                              title={`Bottom Navigation Tabs: ${showBottomNavTabs ? 'SHOWN' : 'HIDDEN'}`}
-                            >
-                              <div className={cn("w-6 h-6 rounded-lg flex items-center justify-center", showBottomNavTabs ? "bg-amber-500 text-white shadow-2xs" : "bg-white text-slate-400 border border-slate-200/60")}>
-                                <LayoutGrid className="w-3 h-3" />
-                              </div>
-                              <div className="flex flex-col items-center leading-none gap-0.5">
-                                <span className="text-[9px] font-bold tracking-tight">Bottom Tabs</span>
-                                <span className={cn("text-[7.5px] font-black uppercase tracking-wider", showBottomNavTabs ? "text-amber-600" : "text-slate-400")}>
-                                  {showBottomNavTabs ? "SHOW" : "HIDE"}
-                                </span>
-                              </div>
-                            </button>
-                          )}
-
-                          {/* 4. Deck Settings (Fills 4th slot cleanly) */}
+                          {/* 4. Deck Settings */}
                           <button
                             type="button"
                             onClick={() => {
@@ -1572,7 +1573,7 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                                 setIsSettingsModalOpen(true)
                               }
                             }}
-                            className="flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[48px] gap-0.5 cursor-pointer select-none bg-slate-50 hover:bg-indigo-50/70 border-slate-200/70 hover:border-indigo-200 text-slate-600 hover:text-indigo-700"
+                            className="flex flex-col items-center justify-center p-1 rounded-xl border transition-all active:scale-95 text-center min-h-[46px] gap-0.5 cursor-pointer select-none bg-slate-50 hover:bg-indigo-50/70 border-slate-200/70 hover:border-indigo-200 text-slate-600 hover:text-indigo-700"
                             title="Open Deck Settings"
                           >
                             <div className="w-6 h-6 rounded-lg flex items-center justify-center bg-white text-slate-500 border border-slate-200/60">
@@ -1586,118 +1587,68 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                         </div>
                       </div>
 
-                      {/* Card Actions (Lightweight Icon Toolbar at Bottom) */}
-                      <div className="flex flex-col gap-1 text-left px-0.5 pt-1.5 border-t border-slate-100">
-                        <div className="flex items-center justify-between px-1">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                            Card Actions
-                          </span>
-                          <span className="text-[9px] font-bold text-slate-400">
-                            Quick Utilities
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-6 gap-1.5">
-                          {/* 1. Copy Face */}
-                          <button
-                            type="button"
-                            onClick={handleCopyCurrentFace}
-                            className={cn(
-                              "flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all active:scale-90 text-center min-h-[46px] gap-1 cursor-pointer select-none",
-                              copiedFace
-                                ? "bg-emerald-50 border-emerald-300 text-emerald-700 shadow-2xs"
-                                : "bg-slate-50 hover:bg-emerald-50/70 border-slate-200/80 text-slate-600 hover:text-emerald-700 hover:border-emerald-200"
-                            )}
-                            title={isFlipped ? "Copy Back Face (for AI)" : "Copy Front Face (for AI)"}
-                          >
-                            <div className={cn(
-                              "w-6 h-6 rounded-lg flex items-center justify-center transition-all",
-                              copiedFace ? "bg-emerald-600 text-white" : "bg-white text-slate-500 border border-slate-200/60"
-                            )}>
-                              {copiedFace ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                            </div>
-                            <span className="text-[8.5px] font-bold tracking-tight leading-none truncate max-w-full">
-                              {copiedFace ? "Copied" : isFlipped ? "Back" : "Front"}
-                            </span>
-                          </button>
-
-                          {/* 2. Copy Full */}
+                      {/* Compact Card Actions Strip */}
+                      <div className="pt-1 border-t border-slate-100">
+                        <div className="grid grid-cols-5 gap-1">
+                          {/* 1. Copy Full */}
                           <button
                             type="button"
                             onClick={handleCopyFullCard}
                             className={cn(
-                              "flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all active:scale-90 text-center min-h-[46px] gap-1 cursor-pointer select-none",
+                              "h-8 px-1.5 rounded-lg border flex items-center justify-center gap-1 text-[10px] font-bold transition-all active:scale-95 cursor-pointer select-none",
                               copiedFull
-                                ? "bg-indigo-50 border-indigo-300 text-indigo-700 shadow-2xs"
-                                : "bg-slate-50 hover:bg-indigo-50/70 border-slate-200/80 text-slate-600 hover:text-indigo-700 hover:border-indigo-200"
+                                ? "bg-indigo-50 border-indigo-300 text-indigo-700"
+                                : "bg-slate-50 hover:bg-indigo-50/70 border-slate-200/70 text-slate-600"
                             )}
-                            title="Copy Full Card (Front & Back for AI)"
+                            title="Copy Card (Front & Back)"
                           >
-                            <div className={cn(
-                              "w-6 h-6 rounded-lg flex items-center justify-center transition-all",
-                              copiedFull ? "bg-indigo-600 text-white" : "bg-white text-slate-500 border border-slate-200/60"
-                            )}>
-                              {copiedFull ? <Check className="w-3.5 h-3.5" /> : <ClipboardCopy className="w-3.5 h-3.5" />}
-                            </div>
-                            <span className="text-[8.5px] font-bold tracking-tight leading-none truncate max-w-full">
-                              {copiedFull ? "Copied" : "Full"}
-                            </span>
+                            {copiedFull ? <Check className="w-3 h-3 text-indigo-600" /> : <Copy className="w-3 h-3 text-slate-400" />}
+                            <span className="truncate">{copiedFull ? "Copied" : "Copy"}</span>
                           </button>
 
-                          {/* 3. Card Note */}
+                          {/* 2. Card Note */}
                           <button
                             type="button"
                             onClick={() => {
                               onClose()
                               onOpenCardHub?.('note')
                             }}
-                            className="flex flex-col items-center justify-center p-1.5 rounded-xl bg-slate-50 hover:bg-amber-50/70 border border-slate-200/80 hover:border-amber-200 text-slate-600 hover:text-amber-700 transition-all active:scale-90 text-center min-h-[46px] gap-1 cursor-pointer select-none"
+                            className="h-8 px-1.5 rounded-lg bg-slate-50 hover:bg-amber-50/70 border border-slate-200/70 hover:border-amber-200 text-slate-600 hover:text-amber-700 flex items-center justify-center gap-1 text-[10px] font-bold transition-all active:scale-95 cursor-pointer select-none"
                             title="Open Personal Notes Drawer"
                           >
-                            <div className="w-6 h-6 rounded-lg bg-white text-slate-500 border border-slate-200/60 flex items-center justify-center">
-                              <FileText className="w-3.5 h-3.5 text-amber-500" />
-                            </div>
-                            <span className="text-[8.5px] font-bold tracking-tight leading-none truncate max-w-full">
-                              Note
-                            </span>
+                            <FileText className="w-3 h-3 text-amber-500 shrink-0" />
+                            <span className="truncate">Note</span>
                           </button>
 
-                          {/* 4. AI Explain */}
+                          {/* 3. AI Explain */}
                           <button
                             type="button"
                             onClick={() => {
                               onClose()
                               onOpenCardHub?.('insight')
                             }}
-                            className="flex flex-col items-center justify-center p-1.5 rounded-xl bg-slate-50 hover:bg-purple-50/70 border border-slate-200/80 hover:border-purple-200 text-slate-600 hover:text-purple-700 transition-all active:scale-90 text-center min-h-[46px] gap-1 cursor-pointer select-none"
+                            className="h-8 px-1.5 rounded-lg bg-slate-50 hover:bg-purple-50/70 border border-slate-200/70 hover:border-purple-200 text-slate-600 hover:text-purple-700 flex items-center justify-center gap-1 text-[10px] font-bold transition-all active:scale-95 cursor-pointer select-none"
                             title="Open AI Explanations Drawer"
                           >
-                            <div className="w-6 h-6 rounded-lg bg-white text-slate-500 border border-slate-200/60 flex items-center justify-center">
-                              <Brain className="w-3.5 h-3.5 text-purple-500" />
-                            </div>
-                            <span className="text-[8.5px] font-bold tracking-tight leading-none truncate max-w-full">
-                              Explain
-                            </span>
+                            <Brain className="w-3 h-3 text-purple-500 shrink-0" />
+                            <span className="truncate">Explain</span>
                           </button>
 
-                          {/* 5. Card Stats */}
+                          {/* 4. Card Stats */}
                           <button
                             type="button"
                             onClick={() => {
                               onClose()
                               onOpenCardHub?.('stats')
                             }}
-                            className="flex flex-col items-center justify-center p-1.5 rounded-xl bg-slate-50 hover:bg-teal-50/70 border border-slate-200/80 hover:border-teal-200 text-slate-600 hover:text-teal-700 transition-all active:scale-90 text-center min-h-[46px] gap-1 cursor-pointer select-none"
-                            title="Open Card FSRS Stats & Review History"
+                            className="h-8 px-1.5 rounded-lg bg-slate-50 hover:bg-teal-50/70 border border-slate-200/70 hover:border-teal-200 text-slate-600 hover:text-teal-700 flex items-center justify-center gap-1 text-[10px] font-bold transition-all active:scale-95 cursor-pointer select-none"
+                            title="Open Card Stats"
                           >
-                            <div className="w-6 h-6 rounded-lg bg-white text-slate-500 border border-slate-200/60 flex items-center justify-center">
-                              <TrendingUp className="w-3.5 h-3.5 text-teal-500" />
-                            </div>
-                            <span className="text-[8.5px] font-bold tracking-tight leading-none truncate max-w-full">
-                              Stats
-                            </span>
+                            <TrendingUp className="w-3 h-3 text-teal-500 shrink-0" />
+                            <span className="truncate">Stats</span>
                           </button>
 
-                          {/* 6. Edit Card */}
+                          {/* 5. Edit Card */}
                           <button
                             type="button"
                             disabled={!canEdit}
@@ -1706,22 +1657,15 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                               onOpenEditModal?.()
                             }}
                             className={cn(
-                              "flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all active:scale-90 text-center min-h-[46px] gap-1 select-none",
+                              "h-8 px-1.5 rounded-lg border flex items-center justify-center gap-1 text-[10px] font-bold transition-all active:scale-95 select-none",
                               canEdit
-                                ? "bg-slate-50 hover:bg-blue-50/70 border-slate-200/80 hover:border-blue-200 text-slate-600 hover:text-blue-700 cursor-pointer"
+                                ? "bg-slate-50 hover:bg-blue-50/70 border-slate-200/70 hover:border-blue-200 text-slate-600 hover:text-blue-700 cursor-pointer"
                                 : "bg-slate-50/50 border-slate-200/40 text-slate-300 opacity-50 cursor-not-allowed"
                             )}
-                            title={canEdit ? "Edit Card Content" : "Editing locked"}
+                            title={canEdit ? "Edit Card" : "Editing locked"}
                           >
-                            <div className={cn(
-                              "w-6 h-6 rounded-lg flex items-center justify-center",
-                              canEdit ? "bg-white text-slate-500 border border-slate-200/60" : "bg-slate-100 text-slate-300 border border-slate-200/40"
-                            )}>
-                              <Pencil className={cn("w-3.5 h-3.5", canEdit && "text-blue-500")} />
-                            </div>
-                            <span className="text-[8.5px] font-bold tracking-tight leading-none truncate max-w-full">
-                              Edit
-                            </span>
+                            <Pencil className={cn("w-3 h-3 shrink-0", canEdit && "text-blue-500")} />
+                            <span className="truncate">Edit</span>
                           </button>
                         </div>
                       </div>
