@@ -3599,41 +3599,6 @@ export default function FlashcardPlay() {
 
   const [isStudyConsoleOpen, setIsStudyConsoleOpen] = useState(false);
 
-  // Mobile: strict left-edge swipe (<= 24px from left edge) to open Card Map drawer
-  useEffect(() => {
-    let start: { x: number; y: number } | null = null;
-    const onTouchStart = (e: TouchEvent) => {
-      if (window.innerWidth >= 1024) return;
-      if (isMapOpen || isStatsOpen || isStudyConsoleOpen || isEditModalOpen || isQuitModalOpen || isSessionSummaryOpen) return;
-      if (e.touches.length !== 1) return;
-      const t = e.touches[0];
-      if (t.clientX <= 24) {
-        start = { x: t.clientX, y: t.clientY };
-      }
-    };
-    const onTouchEnd = (e: TouchEvent) => {
-      if (!start) return;
-      const t = e.changedTouches[0];
-      const dx = t.clientX - start.x;
-      const dy = t.clientY - start.y;
-      start = null;
-      if (dx > 45 && Math.abs(dx) > Math.abs(dy) * 1.25) {
-        setIsMapOpen(true);
-      }
-    };
-    const onTouchCancel = () => {
-      start = null;
-    };
-    window.addEventListener('touchstart', onTouchStart, { passive: true });
-    window.addEventListener('touchend', onTouchEnd, { passive: true });
-    window.addEventListener('touchcancel', onTouchCancel, { passive: true });
-    return () => {
-      window.removeEventListener('touchstart', onTouchStart);
-      window.removeEventListener('touchend', onTouchEnd);
-      window.removeEventListener('touchcancel', onTouchCancel);
-    };
-  }, [isMapOpen, isStatsOpen, isStudyConsoleOpen, isEditModalOpen, isQuitModalOpen, isSessionSummaryOpen]);
-
   const shouldShowFsrsCompleteScreen = useMemo(() => {
     return Boolean(
       (activeMode === 'fsrs' || activeMode === 'new' || activeMode === 'roadmap' || activeMode === 'fsrs_review' || (activeMode === 'review' && fsrsCompletionData?.learned_cards === 0)) &&

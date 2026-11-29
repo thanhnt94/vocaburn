@@ -45,7 +45,6 @@ export const QuestionMapModal: React.FC<QuestionMapModalProps> = ({
     isOpen,
     drawerRef,
     backdropRef,
-    onClose,
   })
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -59,8 +58,8 @@ export const QuestionMapModal: React.FC<QuestionMapModalProps> = ({
     const dx = t.clientX - swipeStartRef.current.x
     const dy = t.clientY - swipeStartRef.current.y
     swipeStartRef.current = null
-    // Swipe left inside drawer to dismiss
-    if (dx < -55 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+    // Horizontal swipe (left-to-right or right-to-left) to dismiss Card Map; vertical scrolling never closes it
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
       onClose()
     }
   }
@@ -82,7 +81,6 @@ export const QuestionMapModal: React.FC<QuestionMapModalProps> = ({
 
           {/* Left-Edge Slide Drawer */}
           <motion.div
-            ref={drawerRef}
             initial={{ x: '-100%' }}
             animate={{ x: 0 }}
             exit={{ x: '-100%' }}
@@ -128,7 +126,7 @@ export const QuestionMapModal: React.FC<QuestionMapModalProps> = ({
             </header>
 
             {/* Grid Area (controls pinned, grid scrolls) */}
-            <div className="flex-1 min-h-0 flex flex-col p-3 overflow-hidden">
+            <div ref={drawerRef} className="flex-1 min-h-0 flex flex-col p-3 overflow-y-auto custom-scrollbar">
               <QuestionMapGrid
                 questions={questions}
                 mainTab={mainTab}
