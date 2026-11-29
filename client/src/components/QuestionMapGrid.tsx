@@ -284,29 +284,39 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
     setIsMapOpen(false)
   }
 
-  // ── 6. Category-Filtered Questions ──
+  // ── 6. Category-Filtered Questions (Sorted by canonical deck order: original_index) ──
   const categoryFilteredQuestions = useMemo(() => {
     if (!questions) return []
-    if (!activeCol || selectedGroupVal === 'all') {
-      return questions.map((q, idx) => ({ ...q, originalIndex: idx }))
-    }
+    const mapped = questions.map((q, idx) => ({
+      ...q,
+      sessionIndex: idx,
+      originalIndex: idx,
+      deckNumber: typeof q.original_index === 'number' && q.original_index > 0 ? q.original_index : idx + 1,
+    }))
 
-    return questions
-      .map((q, idx) => ({ ...q, originalIndex: idx }))
-      .filter((q) => {
-        let val = ''
-        const qAny = q as Record<string, any>
-        if (q.others && typeof q.others === 'object') {
-          val = String(q.others[activeCol] || '').trim()
-        } else if (qAny[activeCol]) {
-          val = String(qAny[activeCol] || '').trim()
-        }
-        if (selectedGroupVal === '__empty__') {
-          return !val
-        }
-        return val === selectedGroupVal
-      })
+    const filtered = (!activeCol || selectedGroupVal === 'all')
+      ? mapped
+      : mapped.filter((q) => {
+          let val = ''
+          const qAny = q as Record<string, any>
+          if (q.others && typeof q.others === 'object') {
+            val = String(q.others[activeCol] || '').trim()
+          } else if (qAny[activeCol]) {
+            val = String(qAny[activeCol] || '').trim()
+          }
+          if (selectedGroupVal === '__empty__') {
+            return !val
+          }
+          return val === selectedGroupVal
+        })
+
+    return filtered.sort((a, b) => a.deckNumber - b.deckNumber)
   }, [questions, activeCol, selectedGroupVal])
+
+  const maxDeckNumber = useMemo(() => {
+    if (categoryFilteredQuestions.length === 0) return 0
+    return categoryFilteredQuestions[categoryFilteredQuestions.length - 1].deckNumber
+  }, [categoryFilteredQuestions])
 
   // Automatically scroll to active card when map is viewed
   useEffect(() => {
@@ -384,11 +394,13 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
 
   const handleJumpSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    const targetIdx = parseInt(jumpInput, 10)
-    if (!isNaN(targetIdx) && targetIdx >= 1 && targetIdx <= categoryFilteredQuestions.length) {
-      const targetCard = categoryFilteredQuestions[targetIdx - 1]
+    const targetNum = parseInt(jumpInput, 10)
+    if (!isNaN(targetNum) && targetNum >= 1) {
+      const targetCard =
+        categoryFilteredQuestions.find((c) => c.deckNumber === targetNum) ||
+        categoryFilteredQuestions[targetNum - 1]
       if (targetCard) {
-        navigateToQuestion(targetCard.originalIndex)
+        navigateToQuestion(targetCard.sessionIndex)
         setIsMapOpen(false)
         setJumpInput('')
       }
@@ -568,37 +580,43 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
       )}
 
       {/* ── Retention Progress Distribution Bar ── */}
-      <div className="bg-white/90 backdrop-blur-sm border border-slate-200/80 rounded-2xl p-2.5 sm:p-3 shadow-xs flex-shrink-0 space-y-2">
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[9.5px] sm:text-[10px] font-bold">
-          <span className="flex items-center gap-1 text-emerald-700">
+      <div className="bg-white/95 backdrop-blur-sm border border-slate-200/80 rounded-2xl p-2.5 shadow-2xs flex-shrink-0 space-y-2">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] font-bold">
+          <span className="inline-flex items-center gap-1 text-emerald-700 whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
             <span>Retained:</span>
-            <span className="font-extrabold text-slate-800">{statusCounts.learn}</span>
+            <span className="font-extrabold text-slate-800 tabular-nums">{statusCounts.learn}</span>
           </span>
-          <span className="flex items-center gap-1 text-rose-700">
+          <span className="inline-flex items-center gap-1 text-rose-700 whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0 animate-pulse" />
             <span>Due:</span>
-            <span className="font-extrabold text-slate-800">{statusCounts.due}</span>
+            <span className="font-extrabold text-slate-800 tabular-nums">{statusCounts.due}</span>
           </span>
-          <span className="flex items-center gap-1 text-purple-700">
-            <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
-            <span>Drill:</span>
-            <span className="font-extrabold text-slate-800">{statusCounts.drill}</span>
-          </span>
-          <span className="flex items-center gap-1 text-sky-700">
-            <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
-            <span>Practice:</span>
-            <span className="font-extrabold text-slate-800">{statusCounts.practice}</span>
-          </span>
-          <span className="flex items-center gap-1 text-amber-700">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-            <span>Preview:</span>
-            <span className="font-extrabold text-slate-800">{statusCounts.skim}</span>
-          </span>
-          <span className="flex items-center gap-1 text-slate-600">
+          {statusCounts.drill > 0 && (
+            <span className="inline-flex items-center gap-1 text-purple-700 whitespace-nowrap">
+              <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
+              <span>Drill:</span>
+              <span className="font-extrabold text-slate-800 tabular-nums">{statusCounts.drill}</span>
+            </span>
+          )}
+          {statusCounts.practice > 0 && (
+            <span className="inline-flex items-center gap-1 text-sky-700 whitespace-nowrap">
+              <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
+              <span>Practice:</span>
+              <span className="font-extrabold text-slate-800 tabular-nums">{statusCounts.practice}</span>
+            </span>
+          )}
+          {statusCounts.skim > 0 && (
+            <span className="inline-flex items-center gap-1 text-amber-700 whitespace-nowrap">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+              <span>Preview:</span>
+              <span className="font-extrabold text-slate-800 tabular-nums">{statusCounts.skim}</span>
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1 text-slate-600 whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
             <span>Fresh:</span>
-            <span className="font-extrabold text-slate-800">{statusCounts.new}</span>
+            <span className="font-extrabold text-slate-800 tabular-nums">{statusCounts.new}</span>
           </span>
 
           {/* Quick Starred Chip in Retention Bar */}
@@ -607,17 +625,17 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
               type="button"
               onClick={() => activeSetFilterMode(activeFilterMode === 'starred' ? 'all' : 'starred')}
               className={cn(
-                "flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-black transition-all cursor-pointer active:scale-95 shadow-2xs",
+                "inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[10px] font-black transition-all cursor-pointer active:scale-95 shadow-2xs whitespace-nowrap",
                 activeFilterMode === 'starred'
                   ? "bg-amber-500 text-white border-amber-600 shadow-xs"
                   : "bg-amber-50 hover:bg-amber-100/80 text-amber-700 border-amber-200"
               )}
               title={activeFilterMode === 'starred' ? "Showing Starred cards (click to clear)" : "Filter by Starred cards"}
             >
-              <Star className={cn("w-3 h-3", activeFilterMode === 'starred' ? "fill-white text-white" : "fill-amber-500 text-amber-500")} />
+              <Star className={cn("w-2.5 h-2.5", activeFilterMode === 'starred' ? "fill-white text-white" : "fill-amber-500 text-amber-500")} />
               <span>Starred</span>
               <span className={cn(
-                "text-[9px] font-black px-1 rounded-md",
+                "text-[9px] font-black px-1 rounded-md tabular-nums",
                 activeFilterMode === 'starred' ? "bg-white/20 text-white" : "bg-amber-200/80 text-amber-800"
               )}>
                 {statusCounts.starred}
@@ -676,59 +694,68 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
       {/* ── Filter Chips & Quick Jump Input ── */}
       {showFiltersInline && (
         <div className="flex flex-col gap-2 flex-shrink-0">
-          <div className="flex items-center gap-2">
-            {/* Horizontal Filter Chips */}
-            <div className="flex-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-              {FILTER_PILLS.map((pill) => {
-                const isSelected = activeFilterMode === pill.id
-                const IconComponent = pill.icon
-                const isStarredPill = pill.id === 'starred'
-                return (
-                  <button
-                    key={pill.id}
-                    onClick={() => activeSetFilterMode(pill.id)}
-                    className={cn(
-                      "h-7.5 px-2.5 rounded-xl text-[11px] font-extrabold flex items-center gap-1.5 whitespace-nowrap transition-all duration-150 active:scale-95 cursor-pointer shrink-0 border",
-                      isSelected
-                        ? cn(pill.activeColor, "border-transparent")
-                        : isStarredPill
-                          ? "bg-amber-50/90 text-amber-700 hover:bg-amber-100/80 border-amber-200/90"
-                          : "bg-white/90 text-slate-600 hover:bg-slate-50 border-slate-200/80 hover:text-slate-900"
-                    )}
-                  >
-                    <IconComponent className={cn(
-                      "w-3 h-3 shrink-0",
-                      isStarredPill && !isSelected && "text-amber-500 fill-amber-500"
-                    )} />
-                    <span>{pill.label}</span>
-                    <span className={cn(
-                      "text-[9.5px] font-black px-1.5 py-0.2 rounded-md",
-                      isSelected
-                        ? "bg-white/20 text-white"
-                        : isStarredPill
-                          ? "bg-amber-200/70 text-amber-800"
-                          : "bg-slate-100 text-slate-500"
-                    )}>
-                      {pill.count}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-
-            {/* Jump to Card Input */}
-            <form onSubmit={handleJumpSubmit} className="relative flex items-center w-24 shrink-0">
+          {/* Row 1: Jump to Card Input + Locate Current */}
+          <div className="flex items-center gap-1.5">
+            <form onSubmit={handleJumpSubmit} className="relative flex items-center flex-1 min-w-0">
               <input
                 type="number"
                 min="1"
-                max={totalCards}
+                max={maxDeckNumber || totalCards}
                 value={jumpInput}
                 onChange={(e) => setJumpInput(e.target.value)}
-                placeholder={`#1-${totalCards}`}
-                className="w-full h-7.5 pl-6 pr-1.5 text-[10.5px] font-bold bg-white/90 border border-slate-200/80 rounded-xl placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-slate-700"
+                placeholder={`Jump to #1–${maxDeckNumber || totalCards}...`}
+                className="w-full h-8 pl-7 pr-2 text-[11px] font-bold bg-white/95 border border-slate-200/90 rounded-xl placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-slate-700 tabular-nums"
               />
-              <Search className="w-3 h-3 text-slate-400 absolute left-2 pointer-events-none" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
             </form>
+            <button
+              type="button"
+              onClick={() => activeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+              className="h-8 px-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[10.5px] font-black flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition-all whitespace-nowrap"
+              title="Scroll to current card"
+            >
+              <Target className="w-3 h-3" />
+              <span>Locate</span>
+            </button>
+          </div>
+
+          {/* Row 2: Horizontal Filter Chips */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+            {FILTER_PILLS.map((pill) => {
+              const isSelected = activeFilterMode === pill.id
+              const IconComponent = pill.icon
+              const isStarredPill = pill.id === 'starred'
+              return (
+                <button
+                  key={pill.id}
+                  onClick={() => activeSetFilterMode(pill.id)}
+                  className={cn(
+                    "h-7 px-2.5 rounded-xl text-[10.5px] font-extrabold flex items-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-95 cursor-pointer shrink-0 border",
+                    isSelected
+                      ? cn(pill.activeColor, "border-transparent")
+                      : isStarredPill
+                        ? "bg-amber-50/90 text-amber-700 hover:bg-amber-100/80 border-amber-200/90"
+                        : "bg-white/90 text-slate-600 hover:bg-slate-50 border-slate-200/80 hover:text-slate-900"
+                  )}
+                >
+                  <IconComponent className={cn(
+                    "w-3 h-3 shrink-0",
+                    isStarredPill && !isSelected && "text-amber-500 fill-amber-500"
+                  )} />
+                  <span>{pill.label}</span>
+                  <span className={cn(
+                    "text-[9px] font-black px-1.5 py-0.2 rounded-md tabular-nums",
+                    isSelected
+                      ? "bg-white/20 text-white"
+                      : isStarredPill
+                        ? "bg-amber-200/70 text-amber-800"
+                        : "bg-slate-100 text-slate-500"
+                  )}>
+                    {pill.count}
+                  </span>
+                </button>
+              )
+            })}
           </div>
         </div>
       )}
@@ -787,9 +814,10 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
             </div>
           )
         ) : (
-          <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-2.5 p-1 pb-6">
+          <div className="grid grid-cols-5 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-4 2xl:grid-cols-5 gap-1.5 p-1 pb-6">
             {filteredQuestions.map((item) => {
-              const i = item.originalIndex
+              const i = item.sessionIndex
+              const displayNum = item.deckNumber
               const q = item
               const isActive = currentIndex === i
               const st = getCardStatus(q)
@@ -868,14 +896,15 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
                     </span>
                   )}
 
-                  {/* Card Number */}
+                  {/* Card Number (canonical deck order) */}
                   <span className={cn(
-                    "font-black text-xs sm:text-sm tracking-tight leading-none",
+                    "font-black tracking-tight leading-none tabular-nums",
+                    displayNum >= 1000 ? "text-[11px]" : "text-xs sm:text-sm",
                     isActive
-                      ? "text-white text-sm"
+                      ? "text-white"
                       : (hasAttemptedThisSession && isPractice ? "text-white" : "text-slate-800")
                   )}>
-                    {i + 1}
+                    {displayNum}
                   </span>
 
                   {/* Micro Status Indicator */}
