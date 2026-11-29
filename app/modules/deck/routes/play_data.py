@@ -697,7 +697,7 @@ async def get_deck_play_data(
         user_global_sett_dict
     )
 
-    # Smart Mode-Aware Column Projection: only send `others` keys required by the active mode & deck config
+    # Smart Mode-Aware Column Projection: dynamically read deck/user config for the active mode (zero hardcoded columns)
     def _extract_col_names(val, out_set):
         if isinstance(val, str) and val.strip():
             out_set.add(val.strip())
@@ -710,6 +710,19 @@ async def get_deck_play_data(
                         if isinstance(item.get(dk), str) and item.get(dk).strip():
                             out_set.add(item.get(dk).strip())
 
+    def _collect_config_columns(obj, out_set):
+        if isinstance(obj, dict):
+            for ck, cv in obj.items():
+                ckl = str(ck).lower()
+                if ckl in ("q", "a", "column", "columns", "field", "fields") or ckl.endswith(("_col", "_cols", "_key", "_keys", "_column", "_columns")):
+                    _extract_col_names(cv, out_set)
+                elif isinstance(cv, (dict, list)):
+                    _collect_config_columns(cv, out_set)
+        elif isinstance(obj, list):
+            for item in obj:
+                if isinstance(item, (dict, list)):
+                    _collect_config_columns(item, out_set)
+
     needed_others_keys: set[str] = {
         "ai_explanation", "ai_responses", "explain", "explanation", "hint", "mnemonic"
     }
@@ -719,39 +732,22 @@ async def get_deck_play_data(
     deck_ps_raw = deck.practice_settings if isinstance(deck.practice_settings, dict) else {}
     user_ps_raw = user_sett.settings if (user_sett and isinstance(user_sett.settings, dict)) else {}
     for ps_src in (deck_ps_raw, user_ps_raw):
-        sub_grp = ps_src.get("sub_lesson_grouping")
-        if isinstance(sub_grp, dict) and isinstance(sub_grp.get("column"), str) and sub_grp.get("column").strip():
-            needed_others_keys.add(sub_grp.get("column").strip())
-        _extract_col_names(ps_src.get("insight_columns"), needed_others_keys)
-        _extract_col_names(ps_src.get("insights_columns"), needed_others_keys)
-
-    eff_study = study_resolved.get("effective_study_settings") or {}
-    for sk in ("front_column", "back_column", "display_columns", "front_columns", "back_columns"):
-        _extract_col_names(eff_study.get(sk), needed_others_keys)
+        _collect_config_columns(ps_src.get("sub_lesson_grouping"), needed_others_keys)
 
     if is_practice or mode in ("mcq", "typing", "listening", "hybrid", "drill") or include_distractors:
         migrated_ps = migrate_practice_settings(deck_ps_raw)
+        user_migrated_ps = migrate_practice_settings(user_ps_raw) if user_ps_raw else {}
         check_modes = [mode] if mode in ("mcq", "typing", "listening", "hybrid") else ["mcq", "typing", "listening", "hybrid"]
         if mode == "hybrid":
             check_modes = ["hybrid", "mcq", "typing", "listening"]
         for m_name in check_modes:
-            m_cfg = migrated_ps.get(m_name) or {}
-            for pair in (m_cfg.get("active_pairs") or []):
-                if isinstance(pair, dict):
-                    for pk in (
-                        "question_key", "answer_key", "audio_key", "image_key", "subtext_key", "hint_key",
-                        "front_col", "back_col", "q", "a", "prompt_col", "answer_col",
-                        "audio_col", "img_col", "hint_col", "subtext_col",
-                        "progressive_hint_col", "char_hint_col"
-                    ):
-                        _extract_col_names(pair.get(pk), needed_others_keys)
-                    for pkl in ("question_keys", "answer_keys"):
-                        _extract_col_names(pair.get(pkl), needed_others_keys)
-                    sd = pair.get("smart_distractor")
-                    if isinstance(sd, dict):
-                        _extract_col_names(sd.get("category_col"), needed_others_keys)
-            _extract_col_names(m_cfg.get("filter_column"), needed_others_keys)
-            _extract_col_names(m_cfg.get("category_column"), needed_others_keys)
+            _collect_config_columns(migrated_ps.get(m_name), needed_others_keys)
+            _collect_config_columns(user_migrated_ps.get(m_name), needed_others_keys)
+    else:
+        for ps_src in (deck_ps_raw, user_ps_raw):
+            _extract_col_names(ps_src.get("insight_columns"), needed_others_keys)
+            _extract_col_names(ps_src.get("insights_columns"), needed_others_keys)
+        _collect_config_columns(study_resolved.get("effective_study_settings"), needed_others_keys)
 
     def clean_card_others(others_dict):
         if not others_dict or not isinstance(others_dict, dict):
