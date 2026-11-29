@@ -390,6 +390,46 @@ async def save_sub_lessons_user_preference(
     await db.commit()
     return {"status": "ok", "sub_lesson_column": col}
 
+
+@router.get("/{deck_id}/sub-lessons/card-values")
+async def get_sub_lesson_card_values(
+    request: Request,
+    deck_id: int,
+    column: str = Query(...),
+    db: AsyncSession = Depends(get_db)
+):
+    """Return lightweight {card_id: group_value} map for dynamic CardMap grouping."""
+    col = clean_col_name(column)
+    if not col:
+        return {"column": column, "values": {}}
+
+    from app.modules.deck.models import Flashcard
+    rows = (await db.execute(
+        select(Flashcard.id, Flashcard.content, Flashcard.back, Flashcard.others)
+        .where(Flashcard.deck_id == deck_id)
+    )).all()
+
+    values = {}
+    for cid, content, back, others in rows:
+        val = ""
+        if col in ("front", "content"):
+            val = str(content or "").strip()
+        elif col in ("back", "explanation"):
+            val = str(back or "").strip()
+        elif isinstance(others, dict):
+            raw = others.get(col)
+            if raw is None:
+                # Case-insensitive fallback
+                col_l = col.lower()
+                for ok, ov in others.items():
+                    if str(ok).lower() == col_l:
+                        raw = ov
+                        break
+            val = str(raw or "").strip()
+        if val:
+            values[str(cid)] = val
+    return {"column": col, "values": values}
+
 @router.post("/{deck_id}/add-column")
 async def add_deck_column(request: Request, deck_id: int, payload: dict, db: AsyncSession = Depends(get_db)):
     user_id = AuthService.get_user_id(request)

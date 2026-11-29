@@ -733,6 +733,7 @@ async def get_deck_play_data(
     user_ps_raw = user_sett.settings if (user_sett and isinstance(user_sett.settings, dict)) else {}
     for ps_src in (deck_ps_raw, user_ps_raw):
         _collect_config_columns(ps_src.get("sub_lesson_grouping"), needed_others_keys)
+        _extract_col_names(ps_src.get("sub_lesson_column"), needed_others_keys)
 
     if is_practice or mode in ("mcq", "typing", "listening", "hybrid", "drill") or include_distractors:
         migrated_ps = migrate_practice_settings(deck_ps_raw)

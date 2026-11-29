@@ -209,6 +209,42 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
 
   const activeCol = selectedCol
 
+  // Dynamically fetch lightweight {card_id: val} map if user picks a Group column that wasn't preloaded in `others`
+  const needsRemoteGroupValues = useMemo(() => {
+    if (!activeCol || !questions || questions.length === 0) return false
+    return !questions.slice(0, 20).some((q: any) => {
+      if (q[activeCol] !== undefined && q[activeCol] !== null && String(q[activeCol]).trim() !== '') return true
+      return q.others && typeof q.others === 'object' && q.others[activeCol] !== undefined
+    })
+  }, [activeCol, questions])
+
+  const { data: remoteGroupValues } = useQuery({
+    queryKey: ['deck-sub-lesson-values', deckId, activeCol],
+    queryFn: async () => {
+      const res = await axios.get(`/api/v1/deck/${deckId}/sub-lessons/card-values`, {
+        params: { column: activeCol }
+      })
+      return (res.data?.values || {}) as Record<string, string>
+    },
+    enabled: isDeckValid && !!activeCol && needsRemoteGroupValues,
+    staleTime: 60 * 1000,
+  })
+
+  const getCardGroupVal = (q: Question): string => {
+    if (!activeCol) return ''
+    const qAny = q as Record<string, any>
+    if (q.others && typeof q.others === 'object' && q.others[activeCol] !== undefined && q.others[activeCol] !== null) {
+      return String(q.others[activeCol]).trim()
+    }
+    if (qAny[activeCol] !== undefined && qAny[activeCol] !== null) {
+      return String(qAny[activeCol]).trim()
+    }
+    if (remoteGroupValues && q.id !== undefined) {
+      return String(remoteGroupValues[String(q.id)] || '').trim()
+    }
+    return ''
+  }
+
   // ── 4. Groups List for Active Column ──
   const groupsList = useMemo(() => {
     if (!activeCol) return []
@@ -226,16 +262,10 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
       }))
     }
 
-    // Otherwise compute from questions locally
+    // Otherwise compute from questions + remoteGroupValues
     const counts: Record<string, number> = {}
     questions?.forEach((q) => {
-      let val = ''
-      const qAny = q as Record<string, any>
-      if (q.others && typeof q.others === 'object') {
-        val = String(q.others[activeCol] || '').trim()
-      } else if (qAny[activeCol]) {
-        val = String(qAny[activeCol] || '').trim()
-      }
+      const val = getCardGroupVal(q)
       const key = val || '__empty__'
       counts[key] = (counts[key] || 0) + 1
     })
@@ -251,7 +281,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
         if (b.value === '__empty__') return -1
         return a.label.localeCompare(b.label, undefined, { numeric: true })
       })
-  }, [activeCol, subLessonsData, questions])
+  }, [activeCol, subLessonsData, questions, remoteGroupValues])
 
   // ── 5. Category Selection State (within Card Map) ──
   const [selectedGroupVal, setSelectedGroupVal] = useState<string>(activeSessionSubVal || 'all')
@@ -297,13 +327,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
     const filtered = (!activeCol || selectedGroupVal === 'all')
       ? mapped
       : mapped.filter((q) => {
-          let val = ''
-          const qAny = q as Record<string, any>
-          if (q.others && typeof q.others === 'object') {
-            val = String(q.others[activeCol] || '').trim()
-          } else if (qAny[activeCol]) {
-            val = String(qAny[activeCol] || '').trim()
-          }
+          const val = getCardGroupVal(q)
           if (selectedGroupVal === '__empty__') {
             return !val
           }
@@ -311,7 +335,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
         })
 
     return filtered.sort((a, b) => a.deckNumber - b.deckNumber)
-  }, [questions, activeCol, selectedGroupVal])
+  }, [questions, activeCol, selectedGroupVal, remoteGroupValues])
 
   const maxDeckNumber = useMemo(() => {
     if (categoryFilteredQuestions.length === 0) return 0
@@ -420,16 +444,57 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
   ]
 
   return (
-    <div className="space-y-2 flex flex-col h-full min-h-0">
-      {/* ── Compact Sub-Lesson / Category Grouping ── */}
-      {availableColumns.length > 0 && (
-        <div className={cn(
-          "flex-shrink-0 transition-all",
-          activeCol ? "bg-slate-50/80 border border-slate-200/70 rounded-xl p-2 space-y-1.5" : ""
-        )}>
-          <div className="flex items-center justify-between gap-2 text-[11px]">
-            <div className="flex items-center gap-1.5 font-bold text-slate-600 min-w-0 flex-1">
-              <FolderTree className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+    <div className="space-y-1.5 flex flex-col h-full min-h-0">
+      {/* ── Compact Control Bar (Zero horizontal scroll, dropdown-first) ── */}
+      <div className="flex flex-col gap-1.5 flex-shrink-0">
+        {/* Row 1: Jump to Card Input + Locate Current */}
+        {showFiltersInline && (
+          <div className="flex items-center gap-1.5">
+            <form onSubmit={handleJumpSubmit} className="relative flex items-center flex-1 min-w-0">
+              <input
+                type="number"
+                min="1"
+                max={maxDeckNumber || totalCards}
+                value={jumpInput}
+                onChange={(e) => setJumpInput(e.target.value)}
+                placeholder={`Jump to #1–${maxDeckNumber || totalCards}...`}
+                className="w-full h-7.5 pl-7 pr-2 text-[11px] font-bold bg-slate-50/80 border border-slate-200/80 rounded-xl placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 text-slate-700 tabular-nums"
+              />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
+            </form>
+            <button
+              type="button"
+              onClick={() => activeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+              className="h-7.5 px-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[10.5px] font-black flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition-all whitespace-nowrap"
+              title="Scroll to current card"
+            >
+              <Target className="w-3 h-3" />
+              <span>Locate</span>
+            </button>
+          </div>
+        )}
+
+        {/* Row 2: Compact Status Filter Dropdown + Group By Dropdown */}
+        {(showFiltersInline || availableColumns.length > 0) && (
+          <div className="flex items-center gap-1.5">
+            {showFiltersInline && (
+              <div className="relative flex-1 min-w-0">
+                <select
+                  value={activeFilterMode}
+                  onChange={(e) => activeSetFilterMode(e.target.value as FilterMapMode)}
+                  className="w-full h-7.5 appearance-none bg-slate-50/90 hover:bg-slate-100/80 border border-slate-200/80 rounded-xl pl-2.5 pr-6 font-bold text-slate-700 hover:border-indigo-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-[11px] truncate tabular-nums"
+                >
+                  {FILTER_PILLS.map((pill) => (
+                    <option key={pill.id} value={pill.id}>
+                      {pill.label} ({pill.count})
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+            )}
+
+            {availableColumns.length > 0 && (
               <div className="relative flex-1 min-w-0">
                 <select
                   value={activeCol || 'none'}
@@ -445,209 +510,66 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
                       }
                     }
                   }}
-                  className="w-full appearance-none bg-slate-50 hover:bg-slate-100/80 border border-slate-200/80 rounded-xl pl-2.5 pr-6 py-1.5 font-bold text-slate-700 hover:border-indigo-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-[11px] truncate"
+                  className="w-full h-7.5 appearance-none bg-slate-50/90 hover:bg-slate-100/80 border border-slate-200/80 rounded-xl pl-2.5 pr-6 font-bold text-slate-700 hover:border-indigo-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-[11px] truncate"
                 >
-                  <option value="none">Group by: None (All Cards)</option>
+                  <option value="none">Group: None</option>
                   {availableColumns.map((c: any) => (
                     <option key={c.column} value={c.column}>
-                      Group: {c.label} ({c.distinctCount})
+                      {c.label} ({c.distinctCount})
                     </option>
                   ))}
                 </select>
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
-            </div>
-
-            {/* If currently studying a sub-group session */}
-            {activeSessionSubCol && activeSessionSubVal && (
-              <div className="flex items-center gap-1 shrink-0">
-                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 border border-indigo-200/80 text-[10px] font-black text-indigo-700">
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
-                  <span className="max-w-[90px] truncate" title={activeSessionSubVal === '__empty__' ? '(Uncategorized)' : activeSessionSubVal}>
-                    {activeSessionSubVal === '__empty__' ? '(Uncategorized)' : activeSessionSubVal}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleSwitchStudyGroup(null, null)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                  title="Study All Cards"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
             )}
           </div>
+        )}
 
-          {/* Horizontal Scrollable Group Pills (Only when active column is selected) */}
-          {activeCol && groupsList.length > 0 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-              <button
-                type="button"
-                onClick={() => setSelectedGroupVal('all')}
-                className={cn(
-                  "h-7 px-2.5 rounded-xl text-[10.5px] font-extrabold flex items-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-95 cursor-pointer shrink-0 border",
-                  selectedGroupVal === 'all'
-                    ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
-                    : "bg-white text-slate-600 hover:bg-slate-100/80 border-slate-200/90"
-                )}
+        {/* Row 3: Group Value Dropdown (Only shown when a Group column is selected) */}
+        {activeCol && groupsList.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            <div className="relative flex-1 min-w-0">
+              <select
+                value={selectedGroupVal}
+                onChange={(e) => setSelectedGroupVal(e.target.value)}
+                className="w-full h-7.5 appearance-none bg-indigo-50/60 hover:bg-indigo-50 border border-indigo-200/80 rounded-xl pl-2.5 pr-6 font-bold text-indigo-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-[11px] truncate tabular-nums"
               >
-                <span>All Cards</span>
-                <span className={cn(
-                  "text-[9px] font-black px-1.5 py-0.2 rounded-md",
-                  selectedGroupVal === 'all' ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
-                )}>
-                  {questions?.length || 0}
-                </span>
-              </button>
-
-              {groupsList.map((g: any) => {
-                const isSelected = selectedGroupVal === g.value
-                const isCurrentSessionGroup = activeSessionSubCol === activeCol && activeSessionSubVal === g.value
-                return (
-                  <button
-                    key={g.value}
-                    type="button"
-                    onClick={() => setSelectedGroupVal(g.value)}
-                    className={cn(
-                      "h-7 px-2.5 rounded-xl text-[10.5px] font-extrabold flex items-center gap-1.5 whitespace-nowrap transition-all duration-150 active:scale-95 cursor-pointer shrink-0 border",
-                      isSelected
-                        ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
-                        : isCurrentSessionGroup
-                          ? "bg-indigo-50/80 text-indigo-700 border-indigo-300 font-black"
-                          : "bg-white text-slate-600 hover:bg-slate-100/80 border-slate-200/90"
-                    )}
-                  >
-                    {isCurrentSessionGroup && <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />}
-                    <span className="max-w-[120px] truncate">{g.label}</span>
-                    <span className={cn(
-                      "text-[9px] font-black px-1.5 py-0.2 rounded-md",
-                      isSelected
-                        ? "bg-white/20 text-white"
-                        : isCurrentSessionGroup
-                          ? "bg-indigo-200/60 text-indigo-800"
-                          : "bg-slate-100 text-slate-500"
-                    )}>
-                      {g.totalCards}
-                    </span>
-                  </button>
-                )
-              })}
+                <option value="all">All in group ({questions?.length || 0})</option>
+                {groupsList.map((g: any) => (
+                  <option key={g.value} value={g.value}>
+                    {g.label} ({g.totalCards})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-indigo-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
-          )}
 
-          {/* Quick Study Switch Banner (High affordance CTA) */}
-          {activeCol && selectedGroupVal !== 'all' && !(activeSessionSubCol === activeCol && activeSessionSubVal === selectedGroupVal) && (
-            <div className="pt-0.5">
+            {selectedGroupVal !== 'all' && !(activeSessionSubCol === activeCol && activeSessionSubVal === selectedGroupVal) && (
               <button
                 type="button"
                 onClick={() => handleSwitchStudyGroup(activeCol, selectedGroupVal)}
-                className="w-full h-8 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white text-[11px] font-black flex items-center justify-between shadow-xs hover:shadow-indigo-500/25 transition-all active:scale-[0.99] cursor-pointer"
+                className="h-7.5 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[10.5px] font-black flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition-all whitespace-nowrap"
+                title="Study this group only"
               >
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                  <span className="shrink-0">Study this group only:</span>
-                  <span className="underline decoration-indigo-300 underline-offset-2 truncate">
-                    {groupsList.find((g: any) => g.value === selectedGroupVal)?.label || selectedGroupVal}
-                  </span>
-                </span>
-                <span className="flex items-center gap-1 text-[10px] uppercase font-black tracking-wider text-indigo-100 shrink-0">
-                  <span>Start</span>
-                  <ArrowRight className="w-3 h-3" />
-                </span>
+                <span>Study</span>
+                <ArrowRight className="w-3 h-3" />
               </button>
-            </div>
-          )}
+            )}
 
-          {/* If currently studying a sub-group and selected 'all', offer to switch back to full deck */}
-          {activeSessionSubCol && activeSessionSubVal && selectedGroupVal === 'all' && (
-            <div className="pt-0.5">
+            {activeSessionSubCol && activeSessionSubVal && (
               <button
                 type="button"
                 onClick={() => handleSwitchStudyGroup(null, null)}
-                className="w-full h-8 px-3 rounded-xl bg-gradient-to-r from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 text-white text-[11px] font-black flex items-center justify-between shadow-xs transition-all active:scale-[0.99] cursor-pointer"
+                className="h-7.5 px-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 text-[10.5px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                title="Switch back to All Cards"
               >
-                <span className="flex items-center gap-1.5">
-                  <span>🌐 Switch back to All Cards</span>
-                </span>
-                <span className="flex items-center gap-1 text-[10px] uppercase font-black tracking-wider text-slate-300">
-                  <span>Full Deck</span>
-                  <ArrowRight className="w-3 h-3" />
-                </span>
+                <X className="w-3 h-3" />
+                <span>Clear</span>
               </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── Filter Chips & Quick Jump Input ── */}
-      {showFiltersInline && (
-        <div className="flex flex-col gap-2 flex-shrink-0">
-          {/* Row 1: Jump to Card Input + Locate Current */}
-          <div className="flex items-center gap-1.5">
-            <form onSubmit={handleJumpSubmit} className="relative flex items-center flex-1 min-w-0">
-              <input
-                type="number"
-                min="1"
-                max={maxDeckNumber || totalCards}
-                value={jumpInput}
-                onChange={(e) => setJumpInput(e.target.value)}
-                placeholder={`Jump to #1–${maxDeckNumber || totalCards}...`}
-                className="w-full h-8 pl-7 pr-2 text-[11px] font-bold bg-white/95 border border-slate-200/90 rounded-xl placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-slate-700 tabular-nums"
-              />
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
-            </form>
-            <button
-              type="button"
-              onClick={() => activeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-              className="h-8 px-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[10.5px] font-black flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition-all whitespace-nowrap"
-              title="Scroll to current card"
-            >
-              <Target className="w-3 h-3" />
-              <span>Locate</span>
-            </button>
+            )}
           </div>
-
-          {/* Row 2: Horizontal Filter Chips */}
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
-            {FILTER_PILLS.map((pill) => {
-              const isSelected = activeFilterMode === pill.id
-              const IconComponent = pill.icon
-              const isStarredPill = pill.id === 'starred'
-              return (
-                <button
-                  key={pill.id}
-                  onClick={() => activeSetFilterMode(pill.id)}
-                  className={cn(
-                    "h-7 px-2.5 rounded-xl text-[10.5px] font-extrabold flex items-center gap-1 whitespace-nowrap transition-all duration-150 active:scale-95 cursor-pointer shrink-0 border",
-                    isSelected
-                      ? cn(pill.activeColor, "border-transparent")
-                      : isStarredPill
-                        ? "bg-amber-50/90 text-amber-700 hover:bg-amber-100/80 border-amber-200/90"
-                        : "bg-white/90 text-slate-600 hover:bg-slate-50 border-slate-200/80 hover:text-slate-900"
-                  )}
-                >
-                  <IconComponent className={cn(
-                    "w-3 h-3 shrink-0",
-                    isStarredPill && !isSelected && "text-amber-500 fill-amber-500"
-                  )} />
-                  <span>{pill.label}</span>
-                  <span className={cn(
-                    "text-[9px] font-black px-1.5 py-0.2 rounded-md tabular-nums",
-                    isSelected
-                      ? "bg-white/20 text-white"
-                      : isStarredPill
-                        ? "bg-amber-200/70 text-amber-800"
-                        : "bg-slate-100 text-slate-500"
-                  )}>
-                    {pill.count}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* ── Modern Squircle Card Grid ── */}
       <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 custom-scrollbar">
