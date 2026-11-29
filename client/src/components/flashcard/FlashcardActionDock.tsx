@@ -152,23 +152,6 @@ export const FlashcardActionDock: React.FC<FlashcardActionDockProps> = ({
       )}
       title={!showBottomNavTabs ? "Swipe up for Quick Settings" : undefined}
     >
-      {/* Quick Settings Grabber Pill (Visible on mobile when no bottom tabs; on desktop always visible) */}
-      {onOpenQuickSettings && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenQuickSettings();
-          }}
-          className={cn(
-            "absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-t-xl bg-white/95 border-x border-t border-slate-200/80 shadow-[0_-2px_8px_rgba(15,23,42,0.04)] cursor-pointer transition-all hover:bg-slate-50 active:scale-95 z-30 flex items-center justify-center",
-            !showBottomNavTabs ? "flex" : "hidden md:flex"
-          )}
-          title="Tap or swipe up for Quick Controls"
-        >
-          <span className="w-8 h-1 rounded-full bg-slate-300/90" />
-        </button>
-      )}
       <div className="max-w-2xl mx-auto w-full flex flex-col">
         {activeBottomTab === 'flashcard' && (
           <>
@@ -598,18 +581,6 @@ export const FlashcardActionDock: React.FC<FlashcardActionDockProps> = ({
             className="w-full h-12 grid grid-cols-3 bg-white border-t border-slate-100 p-0 relative md:hidden select-none touch-pan-x"
             title="Swipe up for Quick Settings"
           >
-            {/* Subtle Pull-up Indicator Pill */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenQuickSettings?.();
-              }}
-              className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-t-xl bg-white/95 border-x border-t border-slate-200/80 shadow-[0_-2px_8px_rgba(15,23,42,0.04)] cursor-pointer hover:bg-slate-50 active:scale-95 transition-all z-20 flex items-center justify-center"
-              title="Swipe up or tap for Quick Controls"
-            >
-              <span className="w-8 h-1 rounded-full bg-slate-300/90" />
-            </button>
             {/* 1. Card Map Tab */}
             <button
               onClick={(e) => {

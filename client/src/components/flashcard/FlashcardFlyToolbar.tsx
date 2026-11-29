@@ -370,7 +370,7 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
             onClick={(e) => e.stopPropagation()}
             onTouchStart={handleDrawerTouchStart}
             onTouchEnd={handleDrawerTouchEnd}
-            className="relative w-full max-w-lg mx-auto bg-[#F2F2F7]/95 backdrop-blur-2xl rounded-t-[2.2rem] border-t border-white/80 shadow-2xl p-3 sm:p-4 pb-5 sm:pb-6 flex flex-col gap-2.5 select-none z-10 max-h-[88vh] overflow-y-auto overscroll-contain overscroll-none touch-pan-y"
+            className="relative w-full max-w-lg mx-auto bg-white rounded-t-[2rem] border-t border-slate-200/90 shadow-2xl p-3 sm:p-4 pb-5 sm:pb-6 flex flex-col gap-2.5 select-none z-10 max-h-[88vh] overflow-y-auto overscroll-contain overscroll-none touch-pan-y"
           >
             {/* Drag Handle Bar & Pull-down Dismiss Area */}
             <div 
@@ -1042,8 +1042,8 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
 
               return (
                 <div className="flex flex-col gap-2.5">
-                  {/* 1. Audio & Haptics (iOS Control Center Module) */}
-                  <div className="bg-white/85 backdrop-blur-md rounded-2xl p-2 shadow-[0_1px_8px_rgba(15,23,42,0.04)] border border-white flex flex-col gap-1.5 text-left">
+                  {/* 1. Audio & Haptics */}
+                  <div className="flex flex-col gap-1 text-left px-0.5">
                         <div className="flex items-center justify-between px-1">
                           <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
                             Audio & Haptics
@@ -1203,29 +1203,29 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                         </div>
                       </div>
 
-                      {/* 2. Card Layout & Typography (3x2 Balanced iOS Module) */}
-                      <div className="bg-white/85 backdrop-blur-md rounded-2xl p-2 shadow-[0_1px_8px_rgba(15,23,42,0.04)] border border-white flex flex-col gap-1.5 text-left">
+                      {/* 2. Card Display (Uniform 4-col tiles) */}
+                      <div className="flex flex-col gap-1 text-left px-0.5 pt-1.5 border-t border-slate-100">
                         <div className="flex items-center justify-between px-1">
                           <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                            Card Layout & Visuals
+                            Card Display
                           </span>
                           <span className="text-[9px] font-bold text-slate-400">
-                            Typography & Badges
+                            Typography & Visuals
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-1.5">
+                        <div className="grid grid-cols-4 gap-1.5">
                           {/* 1. Front Font Size */}
                           <button
                             type="button"
                             onClick={handleCycleFrontFontSize}
                             className={cn(
-                              "flex flex-col items-center justify-center p-1.5 rounded-[14px] border transition-all active:scale-95 text-center min-h-[56px] gap-1 cursor-pointer select-none",
+                              "flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all active:scale-95 text-center min-h-[58px] gap-1 cursor-pointer select-none",
                               frontFontSizeMeta.container
                             )}
                             title={frontFontSizeMeta.title}
                           >
-                            <div className={cn("w-7 h-7 rounded-xl flex items-center justify-center", frontFontSizeMeta.iconBox)}>
+                            <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center", frontFontSizeMeta.iconBox)}>
                               {frontFontSizeMeta.icon}
                             </div>
                             <div className="flex flex-col items-center leading-none gap-0.5">
@@ -1242,12 +1242,12 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                               type="button"
                               onClick={handleCycleFrontTextAlign}
                               className={cn(
-                                "flex flex-col items-center justify-center p-1.5 rounded-[14px] border transition-all active:scale-95 text-center min-h-[56px] gap-1 cursor-pointer select-none",
+                                "flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all active:scale-95 text-center min-h-[58px] gap-1 cursor-pointer select-none",
                                 frontTextAlignMeta.container
                               )}
                               title={frontTextAlignMeta.title}
                             >
-                              <div className={cn("w-7 h-7 rounded-xl flex items-center justify-center", frontTextAlignMeta.iconBox)}>
+                              <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center", frontTextAlignMeta.iconBox)}>
                                 {frontTextAlignMeta.icon}
                               </div>
                               <div className="flex flex-col items-center leading-none gap-0.5">
@@ -1259,38 +1259,17 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                             </button>
                           ) : null}
 
-                          {/* 3. Card Images */}
-                          <button
-                            type="button"
-                            onClick={handleCycleImages}
-                            className={cn(
-                              "flex flex-col items-center justify-center p-1.5 rounded-[14px] border transition-all active:scale-95 text-center min-h-[56px] gap-1 cursor-pointer select-none",
-                              imagesMeta.container
-                            )}
-                            title={imagesMeta.title}
-                          >
-                            <div className={cn("w-7 h-7 rounded-xl flex items-center justify-center", imagesMeta.iconBox)}>
-                              {imagesMeta.icon}
-                            </div>
-                            <div className="flex flex-col items-center leading-none gap-0.5">
-                              <span className="text-[9.5px] font-bold tracking-tight">Images</span>
-                              <span className={cn("text-[8px] font-black uppercase tracking-wider", imagesMeta.color)}>
-                                {imagesMeta.label}
-                              </span>
-                            </div>
-                          </button>
-
-                          {/* 4. Back Font Size */}
+                          {/* 3. Back Font Size */}
                           <button
                             type="button"
                             onClick={handleCycleBackFontSize}
                             className={cn(
-                              "flex flex-col items-center justify-center p-1.5 rounded-[14px] border transition-all active:scale-95 text-center min-h-[56px] gap-1 cursor-pointer select-none",
+                              "flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all active:scale-95 text-center min-h-[58px] gap-1 cursor-pointer select-none",
                               backFontSizeMeta.container
                             )}
                             title={backFontSizeMeta.title}
                           >
-                            <div className={cn("w-7 h-7 rounded-xl flex items-center justify-center", backFontSizeMeta.iconBox)}>
+                            <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center", backFontSizeMeta.iconBox)}>
                               {backFontSizeMeta.icon}
                             </div>
                             <div className="flex flex-col items-center leading-none gap-0.5">
@@ -1301,18 +1280,18 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                             </div>
                           </button>
 
-                          {/* 5. Back Alignment */}
+                          {/* 4. Back Alignment */}
                           {setBackHalign !== undefined ? (
                             <button
                               type="button"
                               onClick={handleCycleBackTextAlign}
                               className={cn(
-                                "flex flex-col items-center justify-center p-1.5 rounded-[14px] border transition-all active:scale-95 text-center min-h-[56px] gap-1 cursor-pointer select-none",
+                                "flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all active:scale-95 text-center min-h-[58px] gap-1 cursor-pointer select-none",
                                 backTextAlignMeta.container
                               )}
                               title={backTextAlignMeta.title}
                             >
-                              <div className={cn("w-7 h-7 rounded-xl flex items-center justify-center", backTextAlignMeta.iconBox)}>
+                              <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center", backTextAlignMeta.iconBox)}>
                                 {backTextAlignMeta.icon}
                               </div>
                               <div className="flex flex-col items-center leading-none gap-0.5">
@@ -1324,6 +1303,27 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                             </button>
                           ) : null}
 
+                          {/* 5. Card Images */}
+                          <button
+                            type="button"
+                            onClick={handleCycleImages}
+                            className={cn(
+                              "flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all active:scale-95 text-center min-h-[58px] gap-1 cursor-pointer select-none",
+                              imagesMeta.container
+                            )}
+                            title={imagesMeta.title}
+                          >
+                            <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center", imagesMeta.iconBox)}>
+                              {imagesMeta.icon}
+                            </div>
+                            <div className="flex flex-col items-center leading-none gap-0.5">
+                              <span className="text-[9.5px] font-bold tracking-tight">Images</span>
+                              <span className={cn("text-[8px] font-black uppercase tracking-wider", imagesMeta.color)}>
+                                {imagesMeta.label}
+                              </span>
+                            </div>
+                          </button>
+
                           {/* 6. FSRS Badges */}
                           {setShowFsrs !== undefined ? (
                             <button
@@ -1334,14 +1334,14 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                                 showLocalToast?.(`FSRS Badges: ${nextVal ? 'SHOWN' : 'HIDDEN'}`, 'info')
                               }}
                               className={cn(
-                                "flex flex-col items-center justify-center p-1.5 rounded-[14px] border transition-all active:scale-95 text-center min-h-[56px] gap-1 cursor-pointer select-none",
+                                "flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all active:scale-95 text-center min-h-[58px] gap-1 cursor-pointer select-none",
                                 showFsrs
                                   ? "bg-emerald-50 border-emerald-300 text-emerald-700 shadow-2xs"
                                   : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/70 text-slate-500"
                               )}
                               title={`FSRS Badges: ${showFsrs ? 'SHOWN' : 'HIDDEN'}`}
                             >
-                              <div className={cn("w-7 h-7 rounded-xl flex items-center justify-center", showFsrs ? "bg-emerald-600 text-white shadow-2xs" : "bg-white text-slate-400 border border-slate-200/60")}>
+                              <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center", showFsrs ? "bg-emerald-600 text-white shadow-2xs" : "bg-white text-slate-400 border border-slate-200/60")}>
                                 <Layers className="w-3.5 h-3.5" />
                               </div>
                               <div className="flex flex-col items-center leading-none gap-0.5">
@@ -1352,8 +1352,8 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                               </div>
                             </button>
                           ) : (
-                            <button type="button" className="flex flex-col items-center justify-center p-1.5 rounded-[14px] border transition-all text-center min-h-[56px] gap-1 select-none bg-slate-50 border-slate-200/70 opacity-50 pointer-events-none">
-                              <div className="w-7 h-7 rounded-xl flex items-center justify-center bg-white text-slate-400 border border-slate-200/60">
+                            <button type="button" className="flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all text-center min-h-[58px] gap-1 select-none bg-slate-50 border-slate-200/70 opacity-50 pointer-events-none">
+                              <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-white text-slate-400 border border-slate-200/60">
                                 <Layers className="w-3.5 h-3.5" />
                               </div>
                               <div className="flex flex-col items-center leading-none gap-0.5">
@@ -1365,11 +1365,11 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                         </div>
                       </div>
 
-                      {/* 3. Gestures & Interface (4-tile row + sleek Auto-Next pill) */}
-                      <div className="bg-white/85 backdrop-blur-md rounded-2xl p-2 shadow-[0_1px_8px_rgba(15,23,42,0.04)] border border-white flex flex-col gap-1.5 text-left">
+                      {/* 3. Gestures & Flow (Uniform 4-col tiles) */}
+                      <div className="flex flex-col gap-1 text-left px-0.5 pt-1.5 border-t border-slate-100">
                         <div className="flex items-center justify-between px-1">
                           <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                            Gestures & Interface
+                            Gestures & Flow
                           </span>
                           <span className="text-[9px] font-bold text-slate-400">
                             Interaction & Dock
@@ -1377,20 +1377,77 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                         </div>
 
                         <div className="grid grid-cols-4 gap-1.5">
-                          {/* 1. Tap to Flip Gesture */}
+                          {/* 1. Next Delay */}
+                          {(() => {
+                            const isAutoOn = autoNextSec !== undefined ? autoNextSec > 0 : effectiveAutoAdvance
+                            const autoBadgeText = autoNextSec !== undefined
+                              ? (autoNextSec > 0 ? `${autoNextSec}s` : 'OFF')
+                              : (effectiveAutoAdvance ? 'ON' : 'OFF')
+
+                            const handleClick = () => {
+                              if (onCycleAutoNext) {
+                                const currentSec = autoNextSec !== undefined ? autoNextSec : (effectiveAutoAdvance ? 2 : 0)
+                                let nextSec = 0
+                                if (currentSec === 0) nextSec = 1
+                                else if (currentSec === 1) nextSec = 2
+                                else if (currentSec === 2) nextSec = 3
+                                else if (currentSec === 3) nextSec = 5
+                                else nextSec = 0
+                                onCycleAutoNext(nextSec)
+                              } else {
+                                const nextVal = !effectiveAutoAdvance
+                                setIsAutoAdvance(nextVal)
+                                showLocalToast?.(`Next Delay: ${nextVal ? 'ON' : 'OFF'}`, 'info')
+                              }
+                            }
+
+                            return (
+                              <button
+                                type="button"
+                                onClick={handleClick}
+                                className={cn(
+                                  "flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all active:scale-95 text-center min-h-[58px] gap-1 cursor-pointer select-none",
+                                  isAutoOn
+                                    ? "bg-amber-50 border-amber-300 text-amber-700 shadow-2xs"
+                                    : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/70 text-slate-500"
+                                )}
+                                title={`Next Delay: ${autoBadgeText}`}
+                              >
+                                <div className={cn(
+                                  "w-7 h-7 rounded-lg flex items-center justify-center",
+                                  isAutoOn
+                                    ? "bg-amber-500 text-white shadow-2xs"
+                                    : "bg-white text-slate-400 border border-slate-200/60"
+                                )}>
+                                  <Zap className="w-3.5 h-3.5" />
+                                </div>
+                                <div className="flex flex-col items-center leading-none gap-0.5">
+                                  <span className="text-[9.5px] font-bold tracking-tight">Next Delay</span>
+                                  <span className={cn(
+                                    "text-[8px] font-black uppercase tracking-wider",
+                                    isAutoOn ? "text-amber-600" : "text-slate-400"
+                                  )}>
+                                    {autoBadgeText}
+                                  </span>
+                                </div>
+                              </button>
+                            )
+                          })()}
+
+                          {/* 2. Tap to Flip Gesture */}
                           {onToggleTapToFlip !== undefined && (
                             <button
                               type="button"
                               onClick={onToggleTapToFlip}
                               className={cn(
-                                "flex flex-col items-center justify-center p-1.5 rounded-[14px] border transition-all active:scale-95 text-center min-h-[56px] gap-1 cursor-pointer select-none",
+                                "flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all active:scale-95 text-center min-h-[58px] gap-1 cursor-pointer select-none",
                                 tapToFlip
                                   ? "bg-indigo-50 border-indigo-300 text-indigo-700 shadow-2xs"
                                   : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/70 text-slate-500"
                               )}
                               title={`Tap Card to Flip: ${tapToFlip ? 'ON' : 'OFF (Buttons Only)'}`}
                             >
-                              <div className={cn("w-7 h-7 rounded-xl flex items-center justify-center", tapToFlip ? "bg-indigo-600 text-white shadow-2xs" : "bg-white text-slate-400 border border-slate-200/60")}>
+                              <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center", tapToFlip ? "bg-indigo-600 text-white shadow-2xs" : "bg-white text-slate-400 border border-slate-200/60")}>
                                 <Hand className="w-3.5 h-3.5" />
                               </div>
                               <div className="flex flex-col items-center leading-none gap-0.5">
@@ -1402,18 +1459,18 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                             </button>
                           )}
 
-                          {/* 2. Rating Mode */}
+                          {/* 3. Rating Mode */}
                           {onCycleRatingMode !== undefined ? (
                             <button
                               type="button"
                               onClick={handleCycleRating}
                               className={cn(
-                                "flex flex-col items-center justify-center p-1.5 rounded-[14px] border transition-all active:scale-95 text-center min-h-[56px] gap-1 cursor-pointer select-none",
+                                "flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all active:scale-95 text-center min-h-[58px] gap-1 cursor-pointer select-none",
                                 ratingModeMeta.container
                               )}
                               title={ratingModeMeta.title}
                             >
-                              <div className={cn("w-7 h-7 rounded-xl flex items-center justify-center", ratingModeMeta.iconBox)}>
+                              <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center", ratingModeMeta.iconBox)}>
                                 {ratingModeMeta.icon}
                               </div>
                               <div className="flex flex-col items-center leading-none gap-0.5">
@@ -1424,8 +1481,8 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                               </div>
                             </button>
                           ) : (
-                            <button type="button" className="flex flex-col items-center justify-center p-1.5 rounded-[14px] border transition-all text-center min-h-[56px] gap-1 select-none bg-slate-50 border-slate-200/70 opacity-50 pointer-events-none">
-                              <div className="w-7 h-7 rounded-xl flex items-center justify-center bg-white text-slate-400 border border-slate-200/60">
+                            <button type="button" className="flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all text-center min-h-[58px] gap-1 select-none bg-slate-50 border-slate-200/70 opacity-50 pointer-events-none">
+                              <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-white text-slate-400 border border-slate-200/60">
                                 <Sparkles className="w-3.5 h-3.5" />
                               </div>
                               <div className="flex flex-col items-center leading-none gap-0.5">
@@ -1435,20 +1492,20 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                             </button>
                           )}
 
-                          {/* 3. Rating Buttons Dock Toggle */}
+                          {/* 4. Rating Buttons Dock Toggle */}
                           {onToggleActionDock !== undefined ? (
                             <button
                               type="button"
                               onClick={onToggleActionDock}
                               className={cn(
-                                "flex flex-col items-center justify-center p-1.5 rounded-[14px] border transition-all active:scale-95 text-center min-h-[56px] gap-1 cursor-pointer select-none",
+                                "flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all active:scale-95 text-center min-h-[58px] gap-1 cursor-pointer select-none",
                                 showActionDock
                                   ? "bg-indigo-50 border-indigo-300 text-indigo-700 shadow-2xs"
                                   : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/70 text-slate-500"
                               )}
                               title={`Rating Buttons Dock: ${showActionDock ? 'SHOWN' : 'HIDDEN'}`}
                             >
-                              <div className={cn("w-7 h-7 rounded-xl flex items-center justify-center", showActionDock ? "bg-indigo-600 text-white shadow-2xs" : "bg-white text-slate-400 border border-slate-200/60")}>
+                              <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center", showActionDock ? "bg-indigo-600 text-white shadow-2xs" : "bg-white text-slate-400 border border-slate-200/60")}>
                                 <Layers className="w-3.5 h-3.5" />
                               </div>
                               <div className="flex flex-col items-center leading-none gap-0.5">
@@ -1460,20 +1517,20 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                             </button>
                           ) : null}
 
-                          {/* 4. Bottom Navigation Tabs Toggle */}
+                          {/* 5. Bottom Navigation Tabs Toggle */}
                           {onToggleBottomNavTabs !== undefined && (
                             <button
                               type="button"
                               onClick={onToggleBottomNavTabs}
                               className={cn(
-                                "flex flex-col items-center justify-center p-1.5 rounded-[14px] border transition-all active:scale-95 text-center min-h-[56px] gap-1 cursor-pointer select-none",
+                                "flex flex-col items-center justify-center p-1.5 rounded-xl border transition-all active:scale-95 text-center min-h-[58px] gap-1 cursor-pointer select-none",
                                 showBottomNavTabs
                                   ? "bg-amber-50 border-amber-300 text-amber-700 shadow-2xs"
                                   : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/70 text-slate-500"
                               )}
                               title={`Bottom Navigation Tabs: ${showBottomNavTabs ? 'SHOWN' : 'HIDDEN'}`}
                             >
-                              <div className={cn("w-7 h-7 rounded-xl flex items-center justify-center", showBottomNavTabs ? "bg-amber-500 text-white shadow-2xs" : "bg-white text-slate-400 border border-slate-200/60")}>
+                              <div className={cn("w-7 h-7 rounded-lg flex items-center justify-center", showBottomNavTabs ? "bg-amber-500 text-white shadow-2xs" : "bg-white text-slate-400 border border-slate-200/60")}>
                                 <LayoutGrid className="w-3.5 h-3.5" />
                               </div>
                               <div className="flex flex-col items-center leading-none gap-0.5">
@@ -1485,65 +1542,10 @@ export const FlashcardQuickControlsSheet: React.FC<FlashcardQuickControlsSheetPr
                             </button>
                           )}
                         </div>
-
-                        {/* Sleek Full-Width iOS Pill: Auto-Next Delay */}
-                        {(() => {
-                          const isAutoOn = autoNextSec !== undefined ? autoNextSec > 0 : effectiveAutoAdvance
-                          const autoBadgeText = autoNextSec !== undefined
-                            ? (autoNextSec > 0 ? `${autoNextSec}s` : 'OFF')
-                            : (effectiveAutoAdvance ? 'ON' : 'OFF')
-
-                          const handleClick = () => {
-                            if (onCycleAutoNext) {
-                              const currentSec = autoNextSec !== undefined ? autoNextSec : (effectiveAutoAdvance ? 2 : 0)
-                              let nextSec = 0
-                              if (currentSec === 0) nextSec = 1
-                              else if (currentSec === 1) nextSec = 2
-                              else if (currentSec === 2) nextSec = 3
-                              else if (currentSec === 3) nextSec = 5
-                              else nextSec = 0
-                              onCycleAutoNext(nextSec)
-                            } else {
-                              const nextVal = !effectiveAutoAdvance
-                              setIsAutoAdvance(nextVal)
-                              showLocalToast?.(`Next Delay: ${nextVal ? 'ON' : 'OFF'}`, 'info')
-                            }
-                          }
-
-                          return (
-                            <button
-                              type="button"
-                              onClick={handleClick}
-                              className={cn(
-                                "w-full h-9 px-3 rounded-[14px] border flex items-center justify-between transition-all active:scale-[0.99] cursor-pointer select-none",
-                                isAutoOn
-                                  ? "bg-amber-50/90 border-amber-300 text-amber-800 shadow-2xs"
-                                  : "bg-slate-50 hover:bg-slate-100/80 border-slate-200/70 text-slate-600"
-                              )}
-                              title={`Auto-Next Delay: ${autoBadgeText}`}
-                            >
-                              <span className="flex items-center gap-2">
-                                <span className={cn(
-                                  "w-6 h-6 rounded-lg flex items-center justify-center",
-                                  isAutoOn ? "bg-amber-500 text-white" : "bg-white text-slate-400 border border-slate-200/60"
-                                )}>
-                                  <Zap className="w-3.5 h-3.5" />
-                                </span>
-                                <span className="text-[11px] font-bold">Auto-Next Delay</span>
-                              </span>
-                              <span className={cn(
-                                "px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider",
-                                isAutoOn ? "bg-amber-500 text-white" : "bg-slate-200/80 text-slate-500"
-                              )}>
-                                {autoBadgeText}
-                              </span>
-                            </button>
-                          )
-                        })()}
                       </div>
 
                       {/* Card Actions (Lightweight Icon Toolbar at Bottom) */}
-                      <div className="bg-white/85 backdrop-blur-md rounded-2xl p-2 shadow-[0_1px_8px_rgba(15,23,42,0.04)] border border-white flex flex-col gap-1.5 text-left">
+                      <div className="flex flex-col gap-1 text-left px-0.5 pt-1.5 border-t border-slate-100">
                         <div className="flex items-center justify-between px-1">
                           <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">
                             Card Actions
