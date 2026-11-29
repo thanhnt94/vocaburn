@@ -152,6 +152,23 @@ export const FlashcardActionDock: React.FC<FlashcardActionDockProps> = ({
       )}
       title={!showBottomNavTabs ? "Swipe up for Quick Settings" : undefined}
     >
+      {/* Android-style Wide Grabber Pill (Flush, sleek, easy to click on desktop & swipe up on mobile) */}
+      {onOpenQuickSettings && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenQuickSettings();
+          }}
+          className={cn(
+            "w-full pt-1.5 pb-0.5 flex items-center justify-center cursor-pointer group focus:outline-none",
+            !showBottomNavTabs ? "flex" : "hidden md:flex"
+          )}
+          title="Tap or swipe up for Quick Controls"
+        >
+          <span className="w-20 h-1 rounded-full bg-slate-300/80 group-hover:bg-indigo-400 transition-colors" />
+        </button>
+      )}
       <div className="max-w-2xl mx-auto w-full flex flex-col">
         {activeBottomTab === 'flashcard' && (
           <>
@@ -581,6 +598,18 @@ export const FlashcardActionDock: React.FC<FlashcardActionDockProps> = ({
             className="w-full h-12 grid grid-cols-3 bg-white border-t border-slate-100 p-0 relative md:hidden select-none touch-pan-x"
             title="Swipe up for Quick Settings"
           >
+            {/* Android-style Wide Pull-up Pill */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenQuickSettings?.();
+              }}
+              className="absolute top-0.5 left-1/2 -translate-x-1/2 px-6 py-1 flex items-center justify-center cursor-pointer group z-20 focus:outline-none"
+              title="Swipe up or tap for Quick Controls"
+            >
+              <span className="w-20 h-1 rounded-full bg-slate-300/80 group-hover:bg-indigo-400 transition-colors" />
+            </button>
             {/* 1. Card Map Tab */}
             <button
               onClick={(e) => {
