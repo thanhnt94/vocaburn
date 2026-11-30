@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { Clock, Flame, Trophy, Zap, X, Target, Sparkles, Brain, Gauge, ArrowRightLeft, ArrowUpDown, Shuffle, RotateCcw, Filter } from 'lucide-react'
+import { Clock, Flame, Trophy, Zap, X, Target, Sparkles, Brain, Gauge, ArrowRightLeft, ArrowUpDown, Shuffle, RotateCcw, Filter, ChevronDown, ChevronsUpDown } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 
@@ -436,22 +436,22 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
     ? progressPillText
     : `${hasSubProg ? subProgressCurr : (currentIndex + 1)}/${hasSubProg ? subProgressTotal : (totalCards || '--')}`
 
-  const flushModeGradient = useMemo(() => {
+  const modeAccent = useMemo(() => {
     switch (activeMode) {
       case 'fsrs':
-        return 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white'
+        return { dot: 'bg-emerald-500', text: 'text-emerald-700', ring: 'border-emerald-200/70' }
       case 'new':
-        return 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white'
+        return { dot: 'bg-indigo-500', text: 'text-indigo-700', ring: 'border-indigo-200/70' }
       case 'review':
-        return 'bg-gradient-to-r from-sky-500 to-blue-600 text-white'
+        return { dot: 'bg-sky-500', text: 'text-sky-700', ring: 'border-sky-200/70' }
       case 'skim':
       case 'speed_skim':
       case 'flip':
-        return 'bg-gradient-to-r from-amber-500 to-orange-500 text-white'
+        return { dot: 'bg-amber-500', text: 'text-amber-700', ring: 'border-amber-200/70' }
       case 'autoplay':
-        return 'bg-gradient-to-r from-cyan-500 to-teal-500 text-white'
+        return { dot: 'bg-cyan-500', text: 'text-cyan-700', ring: 'border-cyan-200/70' }
       default:
-        return 'bg-gradient-to-r from-teal-500 to-emerald-600 text-white'
+        return { dot: 'bg-teal-500', text: 'text-teal-700', ring: 'border-teal-200/70' }
     }
   }, [activeMode])
 
@@ -512,14 +512,14 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
             }}
             onClick={handleExitClick}
             className={cn(
-              "w-7.5 h-7.5 sm:w-8 sm:h-8 rounded-xl border flex items-center justify-center transition-all active:scale-95 shrink-0 shadow-xs cursor-pointer",
+              "w-8.5 h-8.5 rounded-full border flex items-center justify-center transition-all active:scale-95 shrink-0 cursor-pointer",
               reloadMode
-                ? "bg-orange-50 hover:bg-orange-100 text-orange-600 border-orange-300 ring-2 ring-orange-200/80"
-                : "bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border-slate-200/90 hover:border-rose-200"
+                ? "bg-orange-500 hover:bg-orange-600 text-white border-orange-400 shadow-sm shadow-orange-500/25"
+                : "bg-slate-100/90 hover:bg-rose-50 text-slate-500 hover:text-rose-600 border-slate-200/70 hover:border-rose-200"
             )}
             title={reloadMode ? "Tap to clear cache & reload" : "Exit session (Hold to reload cache)"}
           >
-            {reloadMode ? <RotateCcw className="w-4 h-4" /> : <X className="w-4 h-4" />}
+            {reloadMode ? <RotateCcw className="w-3.5 h-3.5" /> : <X className="w-4 h-4" />}
           </button>
         )}
       </div>
@@ -530,7 +530,7 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
         className="flex-1 flex items-center min-w-0 h-full cursor-pointer z-[140] group"
         title="Click to toggle between Deck Info ⇄ Live HUD Stats"
       >
-        <div className="w-full h-full flex items-center rounded-full bg-white/90 hover:bg-white border border-slate-200/90 hover:border-indigo-200/90 pl-2.5 sm:pl-3.5 pr-0 backdrop-blur-md shadow-xs shadow-indigo-100/30 transition-all overflow-hidden relative">
+        <div className="w-full h-full flex items-center rounded-full bg-slate-100/85 hover:bg-slate-100 border border-slate-200/75 p-1 backdrop-blur-md shadow-[inset_0_1px_1px_rgba(255,255,255,0.8)] transition-all overflow-hidden relative">
           {/* Micro Dynamic Reward Banner inside Quick Bar */}
           <AnimatePresence>
             {badgeVisible && (badgeMessage || (xpFloat?.visible && (xpFloat?.amount ?? 0) > 0)) && (
@@ -579,16 +579,16 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
                 transition={{ duration: 0.18, ease: "easeInOut" }}
                 className="w-full h-full flex items-center justify-between gap-2 min-w-0"
               >
-                {/* Left side of Face 1: Deck Title with vibrant accent dot */}
-                <div className="flex items-center min-w-0 flex-1 pl-0.5 gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 shadow-[0_0_6px_rgba(99,102,241,0.5)] shrink-0 animate-pulse" />
-                  <h1 className="text-xs sm:text-sm font-extrabold text-slate-800 tracking-tight truncate" title={deckTitle}>
+                {/* Left side of Face 1: Deck Title + subtle flip hint */}
+                <div className="flex items-center min-w-0 flex-1 pl-2 gap-1.5">
+                  <ChevronsUpDown className="w-3 h-3 text-slate-400/80 shrink-0 group-hover:text-indigo-500 transition-colors" />
+                  <h1 className="text-xs sm:text-[13px] font-bold text-slate-700 tracking-tight truncate" title={deckTitle}>
                     {deckTitle || 'Vocaburn Study Session'}
                   </h1>
                 </div>
 
-                {/* Right side of Face 1: Step Dots + Combo + Flush Edge Mode Pill */}
-                <div className="flex items-center gap-2 shrink-0 h-full">
+                {/* Right side of Face 1: Step Dots + Combo + Elevated Inset Mode Pill */}
+                <div className="flex items-center gap-1.5 shrink-0 h-full">
                   {/* Step Stepper Dots */}
                   {effectivePipeline.length > 1 && (
                     <div className="flex items-center gap-1 shrink-0" title={`Step ${(currentStepIndex || 0) + 1}/${effectivePipeline.length}`}>
@@ -611,15 +611,15 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
                   {/* Combo Streak Flame Badge */}
                   {comboStreak >= 3 && (
                     <div 
-                      className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[10px] font-black shrink-0 animate-pulse shadow-2xs"
+                      className="flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 text-white text-[10px] font-black shrink-0 animate-pulse shadow-2xs"
                       title={`${comboStreak} consecutive correct answers!`}
                     >
-                      <Flame className="w-3 h-3 fill-white text-white animate-bounce" />
+                      <Flame className="w-2.5 h-2.5 fill-white text-white" />
                       <span>{comboStreak}x</span>
                     </div>
                   )}
 
-                  {/* Flush Right-End Mode & Progress Button (Tap: switch mode, Hold: show card count) */}
+                  {/* Inset Elevated Mode Pill (Tap: switch mode, Hold: show card count) */}
                   <button 
                     type="button"
                     onPointerDown={handleModePointerDown}
@@ -629,10 +629,10 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
                     onContextMenu={(e) => e.preventDefault()}
                     onClick={handleModeClick}
                     className={cn(
-                      "h-full flex items-center gap-1.5 pl-3.5 pr-4 text-xs font-black shrink-0 tracking-tight transition-all cursor-pointer active:brightness-95",
+                      "h-full flex items-center gap-1.5 px-2.5 rounded-full border text-xs font-extrabold shrink-0 tracking-tight transition-all cursor-pointer active:scale-95 shadow-xs",
                       showModeCount
-                        ? "bg-slate-800 text-white"
-                        : flushModeGradient
+                        ? "bg-slate-900 text-white border-slate-800"
+                        : cn("bg-white hover:bg-slate-50/90", modeAccent.text, modeAccent.ring)
                     )}
                     title={showModeCount ? `${modeProgressLabel} • Tap to switch mode` : `${currentStep?.label || meta.label} (${modeProgressLabel}) • Tap: switch mode • Hold: show progress`}
                   >
@@ -642,17 +642,19 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
                       </span>
                     ) : (
                       <>
+                        <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", modeAccent.dot)} />
                         {isRandom ? (
-                          <Shuffle className="w-3 h-3 stroke-[2.5] text-white/95 shrink-0" />
+                          <Shuffle className="w-3 h-3 stroke-[2.4] text-violet-500 shrink-0" />
                         ) : (
-                          <ArrowRightLeft className="w-3 h-3 stroke-[2.2] text-white/85 shrink-0" />
+                          <ArrowRightLeft className="w-3 h-3 stroke-[2] text-slate-400 shrink-0" />
                         )}
                         {hasActiveFilter && (
-                          <Filter className="w-2.5 h-2.5 text-amber-200 shrink-0" />
+                          <Filter className="w-2.5 h-2.5 text-amber-500 shrink-0" />
                         )}
-                        <span className="text-[11px] font-black tracking-tight whitespace-nowrap">
+                        <span className="text-[11px] font-extrabold tracking-tight whitespace-nowrap">
                           {meta.short}
                         </span>
+                        <ChevronDown className="w-3 h-3 opacity-50 shrink-0 -ml-0.5" />
                       </>
                     )}
                   </button>
