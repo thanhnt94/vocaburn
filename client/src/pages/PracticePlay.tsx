@@ -10,6 +10,7 @@ import { QuitSessionModal } from '@/components/flashcard/QuitSessionModal'
 import { ImageZoomOverlay } from '@/components/flashcard/ImageZoomOverlay'
 import { resolveMediaUrl } from '@/components/common/MediaUrlInput'
 import axios from 'axios'
+import { normalizePlayCards } from '@/lib/cardNormalizer'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
@@ -1389,8 +1390,7 @@ export default function PracticePlay() {
         `/api/v1/deck/${id}/play-data${modeParam}&limit=30&offset=${p.next_offset}${subParam}${scopeParam}${orderParam}&include_distractors=true`
       )
       if (res.data?.questions && res.data.questions.length > 0) {
-        const newQuestions = res.data.questions
-        newQuestions.forEach((q: any) => { if (!q.explanation && q.back) q.explanation = q.back })
+        const newQuestions = normalizePlayCards(res.data.questions)
         paginationRef.current = res.data.pagination
 
         setSession((prev: any) => {
@@ -1581,8 +1581,7 @@ export default function PracticePlay() {
         setRandomEnabled(false)
       }
 
-      let questions = quizRes.data.questions || []
-      questions.forEach((q: any) => { if (!q.explanation && q.back) q.explanation = q.back })
+      let questions = normalizePlayCards(quizRes.data.questions || [])
       if (isEffectiveRandom && questions.length > 1) {
         // True Fisher-Yates shuffle on client so entire deck is randomized
         questions = [...questions]

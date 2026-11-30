@@ -3,6 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import confetti from 'canvas-confetti'
 import axios from 'axios'
+import { normalizePlayCards } from '@/lib/cardNormalizer'
 import {
   RotateCcw,
   RotateCw,
@@ -483,8 +484,7 @@ export default function HybridPlay() {
         if (!isMounted) return
 
         paginationRef.current = quizRes.data.pagination || null
-        const questions: Question[] = quizRes.data.questions || quizRes.data.cards || []
-        questions.forEach((q: any) => { if (!q.explanation && q.back) q.explanation = q.back })
+        const questions: Question[] = normalizePlayCards(quizRes.data.questions || quizRes.data.cards || [])
 
         // If returned 0 questions but attempt < 3, retry once after 600ms (handles server warm-up/DB lock)
         if (questions.length === 0 && attempt < 3) {
@@ -709,8 +709,7 @@ export default function HybridPlay() {
         `/api/v1/deck/${id}/play-data?mode=hybrid&limit=25&offset=${p.next_offset}${scopeParam}${subParam}&include_distractors=true`
       )
       if (res.data?.questions && res.data.questions.length > 0) {
-        const newQuestions: Question[] = res.data.questions
-        newQuestions.forEach((q: any) => { if (!q.explanation && q.back) q.explanation = q.back })
+        const newQuestions: Question[] = normalizePlayCards(res.data.questions)
         paginationRef.current = res.data.pagination
 
         setRawQuestions(prev => {
@@ -905,8 +904,7 @@ export default function HybridPlay() {
           const res = await axios.get(
             `/api/v1/deck/${id}/play-data?mode=hybrid${scopeParam}${subParam}&include_distractors=true`
           )
-          const questions: Question[] = res.data.questions || res.data.cards || []
-          questions.forEach((q: any) => { if (!q.explanation && q.back) q.explanation = q.back })
+          const questions: Question[] = normalizePlayCards(res.data.questions || res.data.cards || [])
           paginationRef.current = res.data.pagination || null
 
           setRawQuestions(prev => {

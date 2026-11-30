@@ -39,6 +39,29 @@ def format_utc_iso(dt):
     s = dt.isoformat()
     return s if (s.endswith("Z") or "+" in s) else f"{s}Z"
 
+
+async def compute_deck_content_version(db: AsyncSession, deck_id: int, deck) -> str:
+    """Compute a fast fingerprint of deck cards + settings so client IndexedDB auto-invalidates on any edit."""
+    from app.modules.deck.models import Flashcard
+    import orjson
+    res = await db.execute(
+        select(
+            func.count(Flashcard.id),
+            func.coalesce(
+                func.sum(
+                    func.length(Flashcard.content)
+                    + func.length(func.coalesce(Flashcard.back, ""))
+                    + func.length(func.coalesce(Flashcard.others, ""))
+                ),
+                0
+            )
+        ).where(Flashcard.deck_id == deck_id)
+    )
+    cnt, total_len = res.one()
+    ps_bytes = len(orjson.dumps(deck.practice_settings or {})) if getattr(deck, "practice_settings", None) else 0
+    upd = int(deck.updated_at.timestamp()) if getattr(deck, "updated_at", None) else 0
+    return f"{cnt}:{total_len}:{ps_bytes}:{upd}"
+
 router = APIRouter(tags=["Deck Play"])
 
 @router.get("/{deck_id}/data")
@@ -975,23 +998,38 @@ async def get_deck_play_data(
 
         correct_ans = ans_row["correct"] if ans_row else (m.consecutive_correct if m and m.consecutive_correct else 0)
 
-        cards_list.append({
+        card_dict = {
             "id": c.id,
             "original_index": card_original_index_map.get(c.id, idx + 1),
             "content": c.content,
-            "front": c.content,
             "back": c.back,
-            "ai_explanation": c.others.get("ai_explanation") if c.others else None,
-            "hint": c.others.get("hint") if c.others else None,
-            "mnemonic": c.others.get("mnemonic") if c.others else None,
-            "front_audio_content": c.front_audio_content,
-            "back_audio_content": c.back_audio_content,
-            "front_audio_url": c.front_audio_url,
-            "back_audio_url": c.back_audio_url,
-            "front_img": c.front_img,
-            "back_img": c.back_img,
-            "practice_summary": practice_summary,
-            "stats": {
+        }
+        ai_exp = c.others.get("ai_explanation") if isinstance(c.others, dict) else None
+        hint_val = c.others.get("hint") if isinstance(c.others, dict) else None
+        mnem_val = c.others.get("mnemonic") if isinstance(c.others, dict) else None
+        if ai_exp:
+            card_dict["ai_explanation"] = ai_exp
+        if hint_val:
+            card_dict["hint"] = hint_val
+        if mnem_val:
+            card_dict["mnemonic"] = mnem_val
+        if c.front_audio_content:
+            card_dict["front_audio_content"] = c.front_audio_content
+        if c.back_audio_content:
+            card_dict["back_audio_content"] = c.back_audio_content
+        if c.front_audio_url:
+            card_dict["front_audio_url"] = c.front_audio_url
+        if c.back_audio_url:
+            card_dict["back_audio_url"] = c.back_audio_url
+        if c.front_img:
+            card_dict["front_img"] = c.front_img
+        if c.back_img:
+            card_dict["back_img"] = c.back_img
+
+        if total_attempts > 0 or drill_correct > 0 or has_hybrid_drill or has_practice:
+            card_dict["practice_summary"] = practice_summary
+        if total_encounters > 0 or correct_ans > 0 or card_study_count > 0 or m is not None:
+            card_dict["stats"] = {
                 "total": total_encounters,
                 "correct": correct_ans,
                 "wrong": max(0, total_encounters - correct_ans),
@@ -1007,37 +1045,44 @@ async def get_deck_play_data(
                 "total_practice": total_attempts,
                 "consecutive_correct": m.consecutive_correct if m else 0,
                 "last_answered": m.last_answered.isoformat() if (m and m.last_answered) else None
-            },
-            "box_level": m_box_level,
-            "is_ignored": m.is_ignored if m else False,
-            "is_starred": m.is_starred if m else False,
-            "fsrs": {
+            }
+        if m_box_level != 1:
+            card_dict["box_level"] = m_box_level
+        if m and m.is_ignored:
+            card_dict["is_ignored"] = True
+        if m and m.is_starred:
+            card_dict["is_starred"] = True
+        if m is not None:
+            card_dict["fsrs"] = {
                 "state": m_state,
                 "stability": m_stability,
                 "difficulty": m_difficulty,
                 "due": format_utc_iso(m_due),
                 "last_review": format_utc_iso(m_last_review),
-                "first_learned": format_utc_iso(m.last_answered) if (m and m.state > 0) else None,
+                "first_learned": format_utc_iso(m.last_answered) if m.state > 0 else None,
                 "last_reviewed": format_utc_iso(m_last_review),
                 "intervals": intervals
-            } if m else {
-                "state": 0,
-                "stability": None,
-                "difficulty": None,
-                "due": None,
-                "last_review": None,
-                "intervals": default_new_intervals
-            },
-            "options": [],
-            "image": fix_static_urls(c.back_img),
-            "audio": fix_static_urls(c.front_audio_url),
-            "others": fix_static_urls(clean_card_others(c.others)),
-            "formulas": getattr(c, "formulas", None)
-        })
+            }
+        img_url = fix_static_urls(c.back_img)
+        if img_url:
+            card_dict["image"] = img_url
+        aud_url = fix_static_urls(c.front_audio_url)
+        if aud_url:
+            card_dict["audio"] = aud_url
+        cleaned_others = fix_static_urls(clean_card_others(c.others))
+        if cleaned_others:
+            card_dict["others"] = cleaned_others
+        formulas_val = getattr(c, "formulas", None)
+        if formulas_val:
+            card_dict["formulas"] = formulas_val
+
+        cards_list.append(card_dict)
         
     await resolve_play_cards(cards_list, db)
+    content_version = await compute_deck_content_version(db, deck_id, deck)
     final_result = {
         "id": deck.id,
+        "content_version": content_version,
         "title": deck.title,
         "description": deck.description,
         "ai_prompts": deck.practice_settings.get("ai_prompts", []) if (deck.practice_settings and isinstance(deck.practice_settings, dict)) else [],
@@ -1099,5 +1144,229 @@ async def get_deck_play_data(
     except Exception as e:
         logger.warning(f"orjson dump fallback in play_data: {e}")
         return final_result
+
+
+@router.get("/{deck_id}/play-state")
+async def get_deck_play_state(
+    request: Request,
+    deck_id: int,
+    db: AsyncSession = Depends(get_db)
+):
+    """Lightweight delta sync endpoint returning deck content_version, settings, and active user mastery/stats."""
+    user_id = AuthService.get_user_id(request)
+    from app.modules.deck.models import (
+        FlashcardDeck, Flashcard, DeckCollaborator, UserCardMastery, UserDeckSettings,
+        UserPracticeStats, UserAnswer, DeckAttempt
+    )
+    from app.modules.auth.models import User as UserDB
+    from app.modules.gamification.models import UserGamification
+
+    deck = (await db.execute(select(FlashcardDeck).where(FlashcardDeck.id == deck_id))).scalar_one_or_none()
+    if not deck:
+        return JSONResponse(status_code=404, content={"error": "Deck not found"})
+
+    is_collaborator = False
+    is_admin = False
+    if user_id:
+        collab_res = await db.execute(
+            select(DeckCollaborator.id).where(
+                DeckCollaborator.deck_id == deck_id,
+                DeckCollaborator.user_id == user_id
+            )
+        )
+        is_collaborator = collab_res.scalar() is not None
+        user_role = (await db.execute(select(UserDB.role).where(UserDB.id == user_id))).scalar_one_or_none()
+        is_admin = (user_role == "admin")
+
+    if not deck.is_public and deck.creator_id != user_id and user_id != 1 and not is_collaborator and not is_admin:
+        return JSONResponse(status_code=403, content={"error": "This is a private deck"})
+
+    content_version = await compute_deck_content_version(db, deck_id, deck)
+
+    user_sett = None
+    user_total_xp = 0
+    mastery_map = {}
+    if user_id:
+        user_sett = (await db.execute(
+            select(UserDeckSettings).where(
+                UserDeckSettings.user_id == user_id,
+                UserDeckSettings.deck_id == deck_id
+            ).order_by(UserDeckSettings.id.desc()).limit(1)
+        )).scalar_one_or_none()
+        user_total_xp = (await db.execute(
+            select(UserGamification.xp).where(UserGamification.user_id == user_id)
+        )).scalar() or 0
+
+        m_rows = (await db.execute(
+            select(UserCardMastery).join(Flashcard, UserCardMastery.card_id == Flashcard.id).where(
+                UserCardMastery.user_id == user_id,
+                Flashcard.deck_id == deck_id
+            )
+        )).scalars().all()
+        mastery_records = {m.card_id: m for m in m_rows}
+
+        p_rows = (await db.execute(
+            select(UserPracticeStats).join(Flashcard, UserPracticeStats.card_id == Flashcard.id).where(
+                UserPracticeStats.user_id == user_id,
+                Flashcard.deck_id == deck_id
+            )
+        )).scalars().all()
+        practice_records = {}
+        for ps in p_rows:
+            practice_records.setdefault(ps.card_id, []).append(ps)
+
+        ans_res = await db.execute(
+            select(
+                UserAnswer.card_id,
+                func.count(UserAnswer.id).label("total_answers"),
+                func.sum(case((or_(UserAnswer.is_correct == True, UserAnswer.rating >= 3), 1), else_=0)).label("correct_answers"),
+                func.sum(case((or_(
+                    UserAnswer.rating.isnot(None),
+                    DeckAttempt.mode.in_(["play", "fsrs", "sequential", "random", "review", "new", "flip", "speed_skim", "skim", "mastery"])
+                ), 1), else_=0)).label("card_study_answers")
+            ).join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id).where(
+                DeckAttempt.user_id == user_id,
+                DeckAttempt.deck_id == deck_id
+            ).group_by(UserAnswer.card_id)
+        )
+        card_ans_stats = {
+            r.card_id: {
+                "total": r.total_answers or 0,
+                "correct": r.correct_answers or 0,
+                "card_study": getattr(r, "card_study_answers", 0) or 0
+            }
+            for r in ans_res.all()
+        }
+
+        default_new_intervals = {"1": "1m", "2": "5m", "3": "10m", "4": "4d"}
+        active_ids = set(mastery_records.keys()) | set(practice_records.keys()) | set(card_ans_stats.keys())
+        for cid in active_ids:
+            m = mastery_records.get(cid)
+            m_state = m.state if m else 0
+            m_stability = m.stability if m else None
+            m_difficulty = m.difficulty if m else None
+            m_due = m.due if m else datetime.utcnow()
+            m_last_review = m.last_review if m else None
+            m_box_level = m.box_level if m else 1
+            is_new = (m is None) or (m_state == 0 and m_last_review is None)
+            if is_new or not (m_stability and m_stability > 0):
+                intervals = default_new_intervals
+            else:
+                intervals = {
+                    "1": "10m",
+                    "2": f"{max(1, round(m_stability * 1.2))}d",
+                    "3": f"{max(2, round(m_stability * 2.5))}d",
+                    "4": f"{max(4, round(m_stability * 4.0))}d"
+                }
+
+            card_p_stats = practice_records.get(cid, [])
+            mcq_stat = next((ps for ps in card_p_stats if ps.practice_mode in ("mcq", "roadmap_mcq")), None)
+            typing_stat = next((ps for ps in card_p_stats if ps.practice_mode in ("typing", "roadmap_typing")), None)
+            listening_stat = next((ps for ps in card_p_stats if ps.practice_mode == "listening"), None)
+            mcq_count = ((mcq_stat.correct_count or 0) + (mcq_stat.wrong_count or 0)) if mcq_stat else 0
+            mcq_correct = (mcq_stat.correct_count or 0) if mcq_stat else 0
+            typing_count = ((typing_stat.correct_count or 0) + (typing_stat.wrong_count or 0)) if typing_stat else 0
+            typing_correct = (typing_stat.correct_count or 0) if typing_stat else 0
+            listening_count = ((listening_stat.correct_count or 0) + (listening_stat.wrong_count or 0)) if listening_stat else 0
+            listening_correct = (listening_stat.correct_count or 0) if listening_stat else 0
+            total_attempts = sum((ps.correct_count or 0) + (ps.wrong_count or 0) for ps in card_p_stats)
+            drill_correct = sum((ps.correct_count or 0) for ps in card_p_stats if ps.practice_mode == "hybrid_drill")
+            has_hybrid_drill = any(ps.practice_mode == "hybrid_drill" for ps in card_p_stats)
+            has_practice = any(ps.practice_mode != "hybrid_drill" for ps in card_p_stats)
+            p_dates = [ps.last_practiced for ps in card_p_stats if ps.last_practiced]
+            last_practiced_dt = max(p_dates) if p_dates else None
+
+            ans_row = card_ans_stats.get(cid)
+            raw_card_study = ans_row["card_study"] if ans_row else 0
+            if raw_card_study == 0 and m and (m.last_review is not None or (m.state or 0) > 0):
+                raw_card_study = max(1, m.consecutive_correct or 1)
+            card_study_count = raw_card_study
+            total_encounters = card_study_count + mcq_count + typing_count + listening_count
+            if ans_row and ans_row.get("total", 0) > total_encounters:
+                card_study_count += (ans_row["total"] - total_encounters)
+                total_encounters = ans_row["total"]
+            correct_ans = ans_row["correct"] if ans_row else (m.consecutive_correct if m and m.consecutive_correct else 0)
+
+            entry: dict = {
+                "box_level": m_box_level,
+                "is_ignored": bool(m.is_ignored) if m else False,
+                "is_starred": bool(m.is_starred) if m else False,
+                "stats": {
+                    "total": total_encounters,
+                    "correct": correct_ans,
+                    "wrong": max(0, total_encounters - correct_ans),
+                    "encounter_count": total_encounters,
+                    "card_count": card_study_count,
+                    "flashcard_count": card_study_count,
+                    "mcq_count": mcq_count,
+                    "mcq_correct": mcq_correct,
+                    "typing_count": typing_count,
+                    "typing_correct": typing_correct,
+                    "listening_count": listening_count,
+                    "listening_correct": listening_correct,
+                    "total_practice": total_attempts,
+                    "consecutive_correct": m.consecutive_correct if m else 0,
+                    "last_answered": m.last_answered.isoformat() if (m and m.last_answered) else None
+                },
+                "practice_summary": {
+                    "total_attempts": total_attempts,
+                    "drill_correct": drill_correct,
+                    "mcq_count": mcq_count,
+                    "mcq_correct": mcq_correct,
+                    "typing_count": typing_count,
+                    "typing_correct": typing_correct,
+                    "listening_count": listening_count,
+                    "listening_correct": listening_correct,
+                    "has_hybrid_drill": has_hybrid_drill,
+                    "has_practice": has_practice,
+                    "last_practiced": last_practiced_dt.isoformat() if last_practiced_dt else None
+                },
+            }
+            if m:
+                entry["fsrs"] = {
+                    "state": m_state,
+                    "stability": m_stability,
+                    "difficulty": m_difficulty,
+                    "due": format_utc_iso(m_due),
+                    "last_review": format_utc_iso(m_last_review),
+                    "first_learned": format_utc_iso(m.last_answered) if m.state > 0 else None,
+                    "last_reviewed": format_utc_iso(m_last_review),
+                    "intervals": intervals
+                }
+            mastery_map[str(cid)] = entry
+
+    user_global_sett_dict = UserSettingsService.to_dict(
+        await UserSettingsService.get_or_create_settings(db, user_id)
+    ) if user_id else {}
+    study_resolved = resolve_effective_study_settings(
+        deck.practice_settings,
+        user_sett.settings if user_sett else None,
+        user_global_sett_dict
+    )
+
+    return {
+        "id": deck.id,
+        "content_version": content_version,
+        "is_collaborator": is_collaborator,
+        "user_total_xp": user_total_xp,
+        "enabled_practice_modes": get_enabled_practice_modes(deck.practice_settings),
+        "has_practice_setup": check_has_practice_setup(deck.practice_settings),
+        "has_mcq_setup": check_has_mcq_setup(deck.practice_settings),
+        "practice_settings": deck.practice_settings,
+        "insight_columns": (deck.practice_settings or {}).get("insight_columns") or (deck.practice_settings or {}).get("insights_columns"),
+        "insights_columns": (deck.practice_settings or {}).get("insight_columns") or (deck.practice_settings or {}).get("insights_columns"),
+        "ai_prompts": deck.practice_settings.get("ai_prompts", []) if (deck.practice_settings and isinstance(deck.practice_settings, dict)) else [],
+        "user_settings": user_sett.settings if user_sett else None,
+        "study_defaults": study_resolved["creator_study_defaults"],
+        "creator_study_defaults": study_resolved["creator_study_defaults"],
+        "user_study_settings": study_resolved["user_study_settings"],
+        "user_global_settings": study_resolved["user_global_settings"],
+        "study_profiles": study_resolved["study_profiles"],
+        "active_profile_id": study_resolved["active_profile_id"],
+        "effective_study_settings": study_resolved["effective_study_settings"],
+        "setting_origin": study_resolved["setting_origin"],
+        "is_study_customized": study_resolved["is_customized"],
+        "mastery_map": mastery_map
+    }
 
 

@@ -15,6 +15,8 @@ import { playCorrectSound, playIncorrectSound, speakWithEdgeTTS, cancelAllAudio,
 import { triggerHaptic } from '@/lib/haptic'
 import { parseBBCodeToHtml, stripBBCode, isJapanese, getJpPattern, extractTokens, tokensOverlapHigh } from '@/lib/text'
 import { compileGrammarBackFormula } from '@/lib/grammar-formula'
+import { normalizePlayCards, mergePlayStateIntoCards } from '@/lib/cardNormalizer'
+import { getCachedDeck, setCachedDeck, invalidateDeckCache } from '@/lib/deckCache'
 import { selectDistractors } from '@/lib/distractor'
 import { MarkdownComponents } from '@/lib/markdown'
 import {
@@ -1114,53 +1116,99 @@ export default function FlashcardPlay() {
           });
 
       let quizRes: any, nextCardRes: any;
-      try {
-        const results = await Promise.all([
-          axios.get(fetchUrl, {
-            onDownloadProgress: (progressEvent) => {
-              const xhr = progressEvent.event?.target;
-              if (!knownTotalBytes && xhr && typeof xhr.getResponseHeader === 'function') {
-                const headerBytes = xhr.getResponseHeader('x-total-bytes') || xhr.getResponseHeader('content-length');
-                if (headerBytes) knownTotalBytes = parseInt(headerBytes, 10);
-                const headerCards = xhr.getResponseHeader('x-total-cards');
-                if (headerCards) knownTotalCards = parseInt(headerCards, 10);
-              }
+      const canUseDeckCache = !isPractice && !isSpecialDeck && !subCol && urlScope === 'all' && Boolean(id);
+      const cacheKey = `v1:deck:${id}:mode:${effectiveMode}`;
 
-              const effectiveTotal = progressEvent.total || knownTotalBytes;
-
-              if (effectiveTotal > 0) {
-                const pct = Math.min(99, Math.max(5, Math.round((progressEvent.loaded * 100) / effectiveTotal)));
-                currentProgress = pct;
-                setLoadingProgress(pct);
-                const mbLoaded = (progressEvent.loaded / (1024 * 1024)).toFixed(1);
-                const mbTotal = (effectiveTotal / (1024 * 1024)).toFixed(1);
-                if (knownTotalCards > 0) {
-                  const cardsLoaded = Math.min(knownTotalCards, Math.round((progressEvent.loaded / effectiveTotal) * knownTotalCards));
-                  setLoadingStatus(`Downloading ${cardsLoaded.toLocaleString()} / ${knownTotalCards.toLocaleString()} cards...`);
-                } else {
-                  setLoadingStatus(`Downloading deck (${mbLoaded} / ${mbTotal} MB)...`);
+      let servedFromCache = false;
+      if (canUseDeckCache) {
+        const cached = await getCachedDeck(cacheKey);
+        if (cached && cached.content_version && Array.isArray(cached.data?.questions) && cached.data.questions.length > 0) {
+          try {
+            setLoadingProgress(35);
+            setLoadingStatus('Syncing study progress...');
+            const [stateRes, nextRes] = await Promise.all([
+              axios.get(`/api/v1/deck/${id}/play-state`),
+              nextCardPromise
+            ]);
+            if (stateRes.data?.content_version && stateRes.data.content_version === cached.content_version) {
+              const mergedQuestions = mergePlayStateIntoCards(cached.data.questions, stateRes.data.mastery_map || {});
+              quizRes = {
+                data: {
+                  ...cached.data,
+                  ...stateRes.data,
+                  questions: mergedQuestions,
                 }
-              } else {
-                const mbLoaded = (progressEvent.loaded / (1024 * 1024)).toFixed(1);
-                const estPct = Math.min(95, Math.max(8, Math.round((progressEvent.loaded / (12 * 1024 * 1024)) * 100)));
-                currentProgress = estPct;
-                setLoadingProgress(estPct);
-                setLoadingStatus(`Downloading cards (${mbLoaded} MB)...`);
-              }
+              };
+              nextCardRes = nextRes;
+              servedFromCache = true;
             }
-          }),
-          nextCardPromise
-        ]);
-        quizRes = results[0];
-        nextCardRes = results[1];
-      } finally {
-        // Real progress tracking — no fake timer to clear
+          } catch {
+            // Fall back to full /play-data fetch if /play-state fails
+          }
+        }
+      }
+
+      if (!servedFromCache) {
+        try {
+          const results = await Promise.all([
+            axios.get(fetchUrl, {
+              onDownloadProgress: (progressEvent) => {
+                const xhr = progressEvent.event?.target;
+                if (!knownTotalBytes && xhr && typeof xhr.getResponseHeader === 'function') {
+                  const headerBytes = xhr.getResponseHeader('x-total-bytes') || xhr.getResponseHeader('content-length');
+                  if (headerBytes) knownTotalBytes = parseInt(headerBytes, 10);
+                  const headerCards = xhr.getResponseHeader('x-total-cards');
+                  if (headerCards) knownTotalCards = parseInt(headerCards, 10);
+                }
+
+                const effectiveTotal = progressEvent.total || knownTotalBytes;
+
+                if (effectiveTotal > 0) {
+                  const pct = Math.min(99, Math.max(5, Math.round((progressEvent.loaded * 100) / effectiveTotal)));
+                  currentProgress = pct;
+                  setLoadingProgress(pct);
+                  const mbLoaded = (progressEvent.loaded / (1024 * 1024)).toFixed(1);
+                  const mbTotal = (effectiveTotal / (1024 * 1024)).toFixed(1);
+                  if (knownTotalCards > 0) {
+                    const cardsLoaded = Math.min(knownTotalCards, Math.round((progressEvent.loaded / effectiveTotal) * knownTotalCards));
+                    setLoadingStatus(`Downloading ${cardsLoaded.toLocaleString()} / ${knownTotalCards.toLocaleString()} cards...`);
+                  } else {
+                    setLoadingStatus(`Downloading deck (${mbLoaded} / ${mbTotal} MB)...`);
+                  }
+                } else {
+                  const mbLoaded = (progressEvent.loaded / (1024 * 1024)).toFixed(1);
+                  const estPct = Math.min(95, Math.max(8, Math.round((progressEvent.loaded / (12 * 1024 * 1024)) * 100)));
+                  currentProgress = estPct;
+                  setLoadingProgress(estPct);
+                  setLoadingStatus(`Downloading cards (${mbLoaded} MB)...`);
+                }
+              }
+            }),
+            nextCardPromise
+          ]);
+          quizRes = results[0];
+          nextCardRes = results[1];
+        } finally {
+          // Real progress tracking — no fake timer to clear
+        }
       }
       setLoadingProgress(100);
       setLoadingStatus('Ready! Launching study session...');
       paginationRef.current = quizRes.data?.pagination || null;
-      let questions = quizRes.data.questions || quizRes.data.cards || [];
-      questions.forEach((q: any) => { if (!q.explanation && q.back) q.explanation = q.back; });
+      let questions = normalizePlayCards(quizRes.data.questions || quizRes.data.cards || []);
+
+      if (!servedFromCache && canUseDeckCache && quizRes.data?.content_version && questions.length > 0) {
+        setCachedDeck({
+          key: cacheKey,
+          deck_id: String(id),
+          content_version: quizRes.data.content_version,
+          cached_at: Date.now(),
+          data: {
+            ...quizRes.data,
+            questions: quizRes.data.questions || quizRes.data.cards || [],
+          }
+        });
+      }
 
       const effectiveStudy = quizRes.data.effective_study_settings || quizRes.data.user_settings || {};
       const creatorStudyDefs = quizRes.data.creator_study_defaults || quizRes.data.study_defaults || {};
@@ -2918,6 +2966,7 @@ export default function FlashcardPlay() {
       };
 
       await axios.patch(`/api/v1/deck/question/${targetId}`, payload)
+      if (id) invalidateDeckCache(id)
       
       // Update local state
       setSession((prev: any) => {
