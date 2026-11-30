@@ -1344,7 +1344,7 @@ async def get_deck_play_state(
         user_global_sett_dict
     )
 
-    return {
+    result_payload = {
         "id": deck.id,
         "content_version": content_version,
         "is_collaborator": is_collaborator,
@@ -1368,5 +1368,12 @@ async def get_deck_play_state(
         "is_study_customized": study_resolved["is_customized"],
         "mastery_map": mastery_map
     }
+    try:
+        import orjson
+        content_bytes = orjson.dumps(result_payload, option=orjson.OPT_NON_STR_KEYS)
+        return Response(content=content_bytes, media_type="application/json")
+    except Exception as e:
+        logger.warning(f"orjson dump fallback in play_state: {e}")
+        return result_payload
 
 

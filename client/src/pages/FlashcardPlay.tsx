@@ -1036,7 +1036,10 @@ export default function FlashcardPlay() {
 
 
 
-  const fetchSession = async (activeTab: 'fsrs' | 'practice' = mainTab, subMode = practiceSubMode) => {
+  const fetchSeqRef = useRef(0);
+
+  const fetchSession = async (activeTab: 'fsrs' | 'practice' = mainTab, subMode = practiceSubMode, forceRefresh = false) => {
+    const seq = ++fetchSeqRef.current;
     try {
       const modeParam = activeTab === 'practice' ? `?mode=${subMode}` : ''
       const isPractice = activeTab === 'practice'
@@ -1120,8 +1123,9 @@ export default function FlashcardPlay() {
       const cacheKey = `v1:deck:${id}:mode:${effectiveMode}`;
 
       let servedFromCache = false;
-      if (canUseDeckCache) {
+      if (canUseDeckCache && !forceRefresh) {
         const cached = await getCachedDeck(cacheKey);
+        if (seq !== fetchSeqRef.current) return;
         if (cached && cached.content_version && Array.isArray(cached.data?.questions) && cached.data.questions.length > 0) {
           try {
             setLoadingProgress(35);
@@ -1130,6 +1134,7 @@ export default function FlashcardPlay() {
               axios.get(`/api/v1/deck/${id}/play-state`),
               nextCardPromise
             ]);
+            if (seq !== fetchSeqRef.current) return;
             if (stateRes.data?.content_version && stateRes.data.content_version === cached.content_version) {
               const mergedQuestions = mergePlayStateIntoCards(cached.data.questions, stateRes.data.mastery_map || {});
               quizRes = {
@@ -1188,6 +1193,7 @@ export default function FlashcardPlay() {
           ]);
           quizRes = results[0];
           nextCardRes = results[1];
+          if (seq !== fetchSeqRef.current) return;
         } finally {
           // Real progress tracking — no fake timer to clear
         }
@@ -3682,6 +3688,13 @@ export default function FlashcardPlay() {
     )
   };
 
+  const handleForceRefreshCache = async () => {
+    if (id) {
+      await invalidateDeckCache(id);
+    }
+    await fetchSession(mainTab, practiceSubMode, true);
+  };
+
   if (!session || currentIndex < 0) {
     const rawMode = searchParams.get('mode') || activeMode || 'fsrs';
     const modeLabel = rawMode === 'skim' || rawMode === 'speed_skim' || rawMode === 'flip'
@@ -3701,6 +3714,7 @@ export default function FlashcardPlay() {
         subText={session?.total_cards ? `Preparing ${session.total_cards} cards` : 'Loading study cards'}
         modeTitle={modeLabel}
         onCancel={() => navigate(`/decks/${id}`)}
+        onForceRefresh={handleForceRefreshCache}
       />
     )
   }
