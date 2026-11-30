@@ -1018,13 +1018,13 @@ async def get_deck_play_data(
         if c.back_audio_content:
             card_dict["back_audio_content"] = c.back_audio_content
         if c.front_audio_url:
-            card_dict["front_audio_url"] = c.front_audio_url
+            card_dict["front_audio_url"] = fix_static_urls(c.front_audio_url)
         if c.back_audio_url:
-            card_dict["back_audio_url"] = c.back_audio_url
+            card_dict["back_audio_url"] = fix_static_urls(c.back_audio_url)
         if c.front_img:
-            card_dict["front_img"] = c.front_img
+            card_dict["front_img"] = fix_static_urls(c.front_img)
         if c.back_img:
-            card_dict["back_img"] = c.back_img
+            card_dict["back_img"] = fix_static_urls(c.back_img)
 
         if total_attempts > 0 or drill_correct > 0 or has_hybrid_drill or has_practice:
             card_dict["practice_summary"] = practice_summary
@@ -1063,13 +1063,12 @@ async def get_deck_play_data(
                 "last_reviewed": format_utc_iso(m_last_review),
                 "intervals": intervals
             }
-        img_url = fix_static_urls(c.back_img)
-        if img_url:
-            card_dict["image"] = img_url
-        aud_url = fix_static_urls(c.front_audio_url)
-        if aud_url:
-            card_dict["audio"] = aud_url
         cleaned_others = fix_static_urls(clean_card_others(c.others))
+        if isinstance(cleaned_others, dict):
+            cleaned_others = {
+                k: v for k, v in cleaned_others.items()
+                if k not in ("ai_explanation", "hint", "mnemonic")
+            }
         if cleaned_others:
             card_dict["others"] = cleaned_others
         formulas_val = getattr(c, "formulas", None)

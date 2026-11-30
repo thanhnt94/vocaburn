@@ -50,6 +50,8 @@ export function normalizePlayCard<T extends Record<string, any>>(q: T): T {
   if (!q.front && q.content) (q as any).front = q.content;
   if (!q.content && q.front) (q as any).content = q.front;
   if (!q.explanation && q.back) (q as any).explanation = q.back;
+  if (!q.image && q.back_img) (q as any).image = q.back_img;
+  if (!q.audio && q.front_audio_url) (q as any).audio = q.front_audio_url;
   if (!q.options) (q as any).options = [];
   if (q.box_level === undefined) (q as any).box_level = 1;
   if (q.is_ignored === undefined) (q as any).is_ignored = false;

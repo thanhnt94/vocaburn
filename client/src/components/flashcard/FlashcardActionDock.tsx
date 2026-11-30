@@ -45,6 +45,7 @@ export interface FlashcardActionDockProps {
   handleNext: () => void
   handleUndoRating: () => void
   activelyRatedCurrentCard: boolean
+  canUndoLastRating?: boolean
   isAutoPlayPaused?: boolean
   onToggleAutoPlayPause?: () => void
   onPrevCard?: () => void
@@ -83,6 +84,7 @@ export const FlashcardActionDock: React.FC<FlashcardActionDockProps> = ({
   handleNext,
   handleUndoRating,
   activelyRatedCurrentCard,
+  canUndoLastRating = false,
   isAutoPlayPaused = false,
   onToggleAutoPlayPause,
   onPrevCard,
@@ -359,6 +361,22 @@ export const FlashcardActionDock: React.FC<FlashcardActionDockProps> = ({
                       title="Card Insights & AI Explanation (💡)"
                     >
                       <Lightbulb className="w-4 h-4 text-amber-500 fill-amber-400/20" />
+                    </button>
+                  )}
+
+                  {/* 2b. Undo Last Rating (works even right after auto-advancing to next card) */}
+                  {canUndoLastRating && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleUndoRating()
+                      }}
+                      className="w-10 sm:w-11 h-full rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 flex items-center justify-center transition-all active:scale-95 cursor-pointer shrink-0 shadow-xs"
+                      title="Undo Last Rating"
+                      aria-label="Undo Last Rating"
+                    >
+                      <Undo2 className="w-4 h-4 text-slate-600" />
                     </button>
                   )}
 

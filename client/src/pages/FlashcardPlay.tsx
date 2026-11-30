@@ -690,6 +690,8 @@ export default function FlashcardPlay() {
   const [availableColumns, setAvailableColumns] = useState<string[]>([])
 
   const undoInProgressRef = useRef<boolean>(false)
+  const [lastRatedCard, setLastRatedCard] = useState<{ index: number; cardId: number; prevStreak: number; optionIndex: number } | null>(null)
+  const prefetchedAudioUrlsRef = useRef<Set<string>>(new Set())
   const touchStartXRef = useRef<number | null>(null)
   const touchStartYRef = useRef<number | null>(null)
 
@@ -1022,6 +1024,28 @@ export default function FlashcardPlay() {
   }, [isMapOpen, isStatsOpen, isEditModalOpen, isQuitModalOpen, isSessionSummaryOpen])
 
   useEffect(() => {
+    const qs = session?.questions;
+    if (!Array.isArray(qs) || currentIndex < 0) return;
+    for (let offset = 1; offset <= 2; offset++) {
+      const nextQ = qs[currentIndex + offset];
+      if (!nextQ) continue;
+      for (const rawUrl of [nextQ.front_audio_url, nextQ.back_audio_url, nextQ.audio]) {
+        if (typeof rawUrl === 'string' && rawUrl.startsWith('/') || typeof rawUrl === 'string' && rawUrl.startsWith('http')) {
+          if (!prefetchedAudioUrlsRef.current.has(rawUrl)) {
+            prefetchedAudioUrlsRef.current.add(rawUrl);
+            try {
+              const audio = new Audio(rawUrl);
+              audio.preload = 'auto';
+            } catch {
+              // Ignore prefetch errors
+            }
+          }
+        }
+      }
+    }
+  }, [currentIndex, session]);
+
+  useEffect(() => {
     if (mainTab === 'practice' && practiceSubMode === 'listening' && currentPracticeData) {
       const { question, question_key } = currentPracticeData;
       if (question_key === 'front') {
@@ -1119,12 +1143,13 @@ export default function FlashcardPlay() {
           });
 
       let quizRes: any, nextCardRes: any;
-      const canUseDeckCache = !isPractice && !isSpecialDeck && !subCol && urlScope === 'all' && Boolean(id);
-      const cacheKey = `v1:deck:${id}:mode:${effectiveMode}`;
+      const canUseDeckCache = !isPractice && !isSpecialDeck && !subCol && Boolean(id);
+      const fullCacheKey = `v1:deck:${id}:mode:${effectiveMode}`;
+      const cacheKey = urlScope === 'all' ? fullCacheKey : `v1:deck:${id}:mode:${effectiveMode}:scope:${urlScope}`;
 
       let servedFromCache = false;
       if (canUseDeckCache && !forceRefresh) {
-        const cached = await getCachedDeck(cacheKey);
+        const cached = (await getCachedDeck(fullCacheKey)) || (urlScope !== 'all' ? await getCachedDeck(cacheKey) : null);
         if (seq !== fetchSeqRef.current) return;
         if (cached && cached.content_version && Array.isArray(cached.data?.questions) && cached.data.questions.length > 0) {
           try {
@@ -1733,6 +1758,7 @@ export default function FlashcardPlay() {
 
       newQs[currentIndex] = q
       newSession.questions = newQs
+      setLastRatedCard({ index: currentIndex, cardId: q.id, prevStreak: prevStreakBeforeRating, optionIndex: rating - 1 })
       return newSession
     })
 
@@ -1947,38 +1973,44 @@ export default function FlashcardPlay() {
       clearTimeout(autoAdvanceTimerRef.current);
       autoAdvanceTimerRef.current = null;
     }
-    if (!currentQuestion || undoInProgressRef.current) return;
+    const targetUndo = (activelyRatedCurrentCard && currentQuestion)
+      ? { index: currentIndex, cardId: currentQuestion.id, prevStreak: prevStreakBeforeRating, optionIndex: selectedOption ?? 0 }
+      : lastRatedCard;
+    if (!targetUndo || undoInProgressRef.current) return;
     undoInProgressRef.current = true;
     try {
       const res = await axios.post('/api/v1/deck/undo_answer', {
-        card_id: currentQuestion.id
+        card_id: targetUndo.cardId
       });
       
       if (res.data.status === 'ok') {
-        const optionToRevert = selectedOption;
-        
+        const optionToRevert = targetUndo.optionIndex;
+        if (targetUndo.index !== currentIndex) {
+          setCurrentIndex(targetUndo.index);
+        }
+        setLastRatedCard(null);
         // 1. Revert local state — ensure isFlipped=true so FSRS buttons appear on the back face
         setIsFlipped(true);
         setActivelyRatedCurrentCard(false);
         setJustAnswered(false);
         setSelectedOption(null);
-        setStreak(prevStreakBeforeRating);
+        setStreak(targetUndo.prevStreak);
         // Reset showFeedback so the card is in "awaiting rating" state
         setShowFeedback(true);
         
         // Remove this rating from sessionAnswers (handle both array and legacy number formats)
-        const prevRatings = sessionAnswers[currentIndex];
+        const prevRatings = sessionAnswers[targetUndo.index];
         const newAnswers = { ...sessionAnswers };
         if (Array.isArray(prevRatings) && prevRatings.length > 0) {
           const newRatings = prevRatings.slice(0, -1);
           if (newRatings.length > 0) {
-            newAnswers[currentIndex] = newRatings;
+            newAnswers[targetUndo.index] = newRatings;
           } else {
-            delete newAnswers[currentIndex];
+            delete newAnswers[targetUndo.index];
           }
         } else if (prevRatings !== undefined) {
           // Handle legacy single-number format
-          delete newAnswers[currentIndex];
+          delete newAnswers[targetUndo.index];
         }
         setSessionAnswers(newAnswers);
         
@@ -2060,7 +2092,7 @@ export default function FlashcardPlay() {
             };
           }
           
-          newQs[currentIndex] = q;
+          newQs[targetUndo.index] = q;
           newSession.questions = newQs;
           return newSession;
         });
@@ -4183,6 +4215,7 @@ export default function FlashcardPlay() {
         handleNext={handleNext}
         handleUndoRating={handleUndoRating}
         activelyRatedCurrentCard={activelyRatedCurrentCard}
+        canUndoLastRating={Boolean(lastRatedCard) || (activelyRatedCurrentCard && selectedOption !== null)}
         isAutoPlayPaused={isAutoPlayPaused}
         onToggleAutoPlayPause={() => setIsAutoPlayPaused(prev => !prev)}
         onPrevCard={handlePrev}
