@@ -78,6 +78,8 @@ export interface FlashcardModalsContainerProps {
   // Study Console
   isStudyConsoleOpen: boolean
   setIsStudyConsoleOpen: (open: boolean) => void
+  cardScope?: 'all' | 'review' | 'new'
+  onSelectCardScope?: (scope: 'all' | 'review' | 'new') => void
 }
 
 export const FlashcardModalsContainer: React.FC<FlashcardModalsContainerProps> = ({
@@ -128,7 +130,9 @@ export const FlashcardModalsContainer: React.FC<FlashcardModalsContainerProps> =
   zoomedImage,
   setZoomedImage,
   isStudyConsoleOpen,
-  setIsStudyConsoleOpen
+  setIsStudyConsoleOpen,
+  cardScope = 'all',
+  onSelectCardScope
 }) => {
   return (
     <>
@@ -234,6 +238,8 @@ export const FlashcardModalsContainer: React.FC<FlashcardModalsContainerProps> =
         deckId={id}
         currentMode={activeMode}
         currentOrder={randomEnabled ? 'random' : 'sequential'}
+        currentFilter={cardScope}
+        onSelectFilter={onSelectCardScope}
         onSelectMode={(selectedMode, selectedOrder) => {
           setIsStudyConsoleOpen(false);
           applyLearningMode(selectedMode, selectedOrder);

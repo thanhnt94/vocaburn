@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Brain, X, Shuffle, ArrowRightLeft, Check } from 'lucide-react'
+import { Brain, X, Shuffle, ArrowRightLeft, Check, Filter } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { usePreventPullToRefresh } from '@/hooks/usePreventPullToRefresh'
 
@@ -12,6 +12,8 @@ export interface StudyConsoleModalProps {
   deckId: string | undefined
   currentMode?: string
   currentOrder?: 'sequential' | 'random'
+  currentFilter?: 'all' | 'review' | 'new'
+  onSelectFilter?: (scope: 'all' | 'review' | 'new') => void
   onSelectMode: (mode: string, order: 'sequential' | 'random') => void
 }
 
@@ -21,6 +23,8 @@ export const StudyConsoleModal: React.FC<StudyConsoleModalProps> = ({
   session,
   currentMode = 'fsrs',
   currentOrder = 'sequential',
+  currentFilter = 'all',
+  onSelectFilter,
   onSelectMode
 }) => {
   const [cardOrder, setCardOrder] = useState<'sequential' | 'random'>(currentOrder)
@@ -131,39 +135,67 @@ export const StudyConsoleModal: React.FC<StudyConsoleModalProps> = ({
               </button>
             </div>
 
-            {/* Compact Card Order Switcher */}
-            <div className="flex items-center justify-between py-2.5 flex-shrink-0">
-              <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">
-                Card Order
-              </span>
-              <div className="inline-flex items-center p-0.5 bg-slate-100 rounded-xl border border-slate-200/70 gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => setCardOrder('sequential')}
-                  className={cn(
-                    'flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer',
-                    cardOrder === 'sequential'
-                      ? 'bg-white text-slate-800 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  )}
-                >
-                  <ArrowRightLeft className="w-3 h-3" />
-                  <span>Sequential</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCardOrder('random')}
-                  className={cn(
-                    'flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer',
-                    cardOrder === 'random'
-                      ? 'bg-white text-violet-600 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  )}
-                >
-                  <Shuffle className="w-3 h-3" />
-                  <span>Random</span>
-                </button>
+            {/* Compact Card Order & Filter Controls */}
+            <div className="space-y-2 py-2.5 flex-shrink-0">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">
+                  Card Order
+                </span>
+                <div className="inline-flex items-center p-0.5 bg-slate-100 rounded-xl border border-slate-200/70 gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setCardOrder('sequential')}
+                    className={cn(
+                      'flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer',
+                      cardOrder === 'sequential'
+                        ? 'bg-white text-slate-800 shadow-2xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    )}
+                  >
+                    <ArrowRightLeft className="w-3 h-3" />
+                    <span>Sequential</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCardOrder('random')}
+                    className={cn(
+                      'flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer',
+                      cardOrder === 'random'
+                        ? 'bg-white text-violet-600 shadow-2xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    )}
+                  >
+                    <Shuffle className="w-3 h-3" />
+                    <span>Random</span>
+                  </button>
+                </div>
               </div>
+
+              {onSelectFilter && (
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider inline-flex items-center gap-1">
+                    <Filter className="w-3 h-3 text-amber-500" />
+                    Card Filter
+                  </span>
+                  <div className="inline-flex items-center p-0.5 bg-slate-100 rounded-xl border border-slate-200/70 gap-0.5">
+                    {(['all', 'review', 'new'] as const).map(scope => (
+                      <button
+                        key={scope}
+                        type="button"
+                        onClick={() => onSelectFilter(scope)}
+                        className={cn(
+                          'px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize transition-all cursor-pointer',
+                          currentFilter === scope
+                            ? 'bg-white text-orange-600 shadow-2xs'
+                            : 'text-slate-500 hover:text-slate-800'
+                        )}
+                      >
+                        {scope === 'all' ? 'All' : scope === 'review' ? 'Review' : 'New'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Compact 2-Column Mode Grid */}

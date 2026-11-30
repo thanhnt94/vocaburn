@@ -436,6 +436,25 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
     ? progressPillText
     : `${hasSubProg ? subProgressCurr : (currentIndex + 1)}/${hasSubProg ? subProgressTotal : (totalCards || '--')}`
 
+  const flushModeGradient = useMemo(() => {
+    switch (activeMode) {
+      case 'fsrs':
+        return 'bg-gradient-to-r from-emerald-500 to-teal-500 text-white'
+      case 'new':
+        return 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white'
+      case 'review':
+        return 'bg-gradient-to-r from-sky-500 to-blue-600 text-white'
+      case 'skim':
+      case 'speed_skim':
+      case 'flip':
+        return 'bg-gradient-to-r from-amber-500 to-orange-500 text-white'
+      case 'autoplay':
+        return 'bg-gradient-to-r from-cyan-500 to-teal-500 text-white'
+      default:
+        return 'bg-gradient-to-r from-teal-500 to-emerald-600 text-white'
+    }
+  }, [activeMode])
+
   const clearLongPressTimer = () => {
     if (longPressTimerRef.current) {
       clearTimeout(longPressTimerRef.current)
@@ -558,7 +577,7 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
                 animate={{ opacity: 1, rotateX: 0 }}
                 exit={{ opacity: 0, rotateX: -90 }}
                 transition={{ duration: 0.18, ease: "easeInOut" }}
-                className="w-full flex items-center justify-between gap-2 min-w-0"
+                className="w-full h-full flex items-center justify-between gap-2 min-w-0"
               >
                 {/* Left side of Face 1: Deck Title with vibrant accent dot */}
                 <div className="flex items-center min-w-0 flex-1 pl-0.5 gap-1.5">
@@ -610,10 +629,10 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
                     onContextMenu={(e) => e.preventDefault()}
                     onClick={handleModeClick}
                     className={cn(
-                      "h-full flex items-center gap-1.5 pl-3 pr-3.5 rounded-r-full border-l text-xs font-black shrink-0 tracking-tight transition-all cursor-pointer active:brightness-95",
+                      "h-full flex items-center gap-1.5 pl-3.5 pr-4 text-xs font-black shrink-0 tracking-tight transition-all cursor-pointer active:brightness-95",
                       showModeCount
-                        ? "bg-slate-800 text-white border-slate-700"
-                        : (meta.style || "bg-amber-50 text-amber-950 border-amber-300/80")
+                        ? "bg-slate-800 text-white"
+                        : flushModeGradient
                     )}
                     title={showModeCount ? `${modeProgressLabel} • Tap to switch mode` : `${currentStep?.label || meta.label} (${modeProgressLabel}) • Tap: switch mode • Hold: show progress`}
                   >
@@ -624,12 +643,12 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
                     ) : (
                       <>
                         {isRandom ? (
-                          <Shuffle className="w-3 h-3 stroke-[2.5] text-violet-600 shrink-0" />
+                          <Shuffle className="w-3 h-3 stroke-[2.5] text-white/95 shrink-0" />
                         ) : (
-                          <ArrowRightLeft className="w-3 h-3 stroke-[2] opacity-60 shrink-0" />
+                          <ArrowRightLeft className="w-3 h-3 stroke-[2.2] text-white/85 shrink-0" />
                         )}
                         {hasActiveFilter && (
-                          <Filter className="w-2.5 h-2.5 text-amber-600 shrink-0" />
+                          <Filter className="w-2.5 h-2.5 text-amber-200 shrink-0" />
                         )}
                         <span className="text-[11px] font-black tracking-tight whitespace-nowrap">
                           {meta.short}

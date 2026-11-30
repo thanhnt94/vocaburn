@@ -4318,6 +4318,8 @@ export default function FlashcardPlay() {
         // Study Console
         isStudyConsoleOpen={isStudyConsoleOpen}
         setIsStudyConsoleOpen={setIsStudyConsoleOpen}
+        cardScope={cardScope}
+        onSelectCardScope={handleSelectCardScope}
       />
 
       {/* ═══════════ FLOATING EXIT BUTTON FOR SELECT TEXT MODE ═══════════ */}
