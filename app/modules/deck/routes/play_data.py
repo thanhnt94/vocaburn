@@ -1169,7 +1169,7 @@ async def get_deck_play_state(
     is_admin = False
     if user_id:
         collab_res = await db.execute(
-            select(DeckCollaborator.id).where(
+            select(DeckCollaborator.user_id).where(
                 DeckCollaborator.deck_id == deck_id,
                 DeckCollaborator.user_id == user_id
             )
