@@ -80,6 +80,10 @@ export interface FlashcardModalsContainerProps {
   setIsStudyConsoleOpen: (open: boolean) => void
   cardScope?: 'all' | 'review' | 'new'
   onSelectCardScope?: (scope: 'all' | 'review' | 'new') => void
+  scopeCounts?: { all?: number; review?: number; due?: number; new?: number } | null
+  subCol?: string | null
+  subVal?: string | null
+  onSelectSubGroup?: (col: string | null, val: string | null) => void
 }
 
 export const FlashcardModalsContainer: React.FC<FlashcardModalsContainerProps> = ({
@@ -132,7 +136,11 @@ export const FlashcardModalsContainer: React.FC<FlashcardModalsContainerProps> =
   isStudyConsoleOpen,
   setIsStudyConsoleOpen,
   cardScope = 'all',
-  onSelectCardScope
+  onSelectCardScope,
+  scopeCounts,
+  subCol,
+  subVal,
+  onSelectSubGroup
 }) => {
   return (
     <>
@@ -239,7 +247,11 @@ export const FlashcardModalsContainer: React.FC<FlashcardModalsContainerProps> =
         currentMode={activeMode}
         currentOrder={randomEnabled ? 'random' : 'sequential'}
         currentFilter={cardScope}
+        scopeCounts={scopeCounts}
+        subCol={subCol}
+        subVal={subVal}
         onSelectFilter={onSelectCardScope}
+        onSelectSubGroup={onSelectSubGroup}
         onSelectMode={(selectedMode, selectedOrder) => {
           setIsStudyConsoleOpen(false);
           applyLearningMode(selectedMode, selectedOrder);

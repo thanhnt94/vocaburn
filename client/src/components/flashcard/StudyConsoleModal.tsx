@@ -1,7 +1,22 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Brain, X, Shuffle, ArrowRightLeft, Check, Filter } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import axios from 'axios'
+import {
+  Brain,
+  Flame,
+  Zap,
+  Headphones,
+  BookOpen,
+  Sparkles,
+  X,
+  Shuffle,
+  ArrowRightLeft,
+  Check,
+  Filter,
+  FolderKanban
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { usePreventPullToRefresh } from '@/hooks/usePreventPullToRefresh'
 
@@ -13,7 +28,11 @@ export interface StudyConsoleModalProps {
   currentMode?: string
   currentOrder?: 'sequential' | 'random'
   currentFilter?: 'all' | 'review' | 'new'
+  scopeCounts?: { all?: number; review?: number; due?: number; new?: number } | null
+  subCol?: string | null
+  subVal?: string | null
   onSelectFilter?: (scope: 'all' | 'review' | 'new') => void
+  onSelectSubGroup?: (col: string | null, val: string | null) => void
   onSelectMode: (mode: string, order: 'sequential' | 'random') => void
 }
 
@@ -21,13 +40,19 @@ export const StudyConsoleModal: React.FC<StudyConsoleModalProps> = ({
   isOpen,
   onClose,
   session,
+  deckId,
   currentMode = 'fsrs',
   currentOrder = 'sequential',
   currentFilter = 'all',
+  scopeCounts,
+  subCol,
+  subVal,
   onSelectFilter,
+  onSelectSubGroup,
   onSelectMode
 }) => {
   const [cardOrder, setCardOrder] = useState<'sequential' | 'random'>(currentOrder)
+  const [selectedCol, setSelectedCol] = useState<string>(subCol || '')
   const drawerRef = useRef<HTMLDivElement>(null)
   const backdropRef = useRef<HTMLDivElement>(null)
 
@@ -41,43 +66,75 @@ export const StudyConsoleModal: React.FC<StudyConsoleModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setCardOrder(currentOrder)
+      setSelectedCol(subCol || '')
     }
-  }, [isOpen, currentOrder])
+  }, [isOpen, currentOrder, subCol])
+
+  const isNumericDeck = Boolean(deckId && /^\d+$/.test(String(deckId)))
+
+  const { data: subLessonsData } = useQuery({
+    queryKey: ['deck-sub-lessons-console', String(deckId), selectedCol],
+    queryFn: async () => {
+      const url = selectedCol
+        ? `/api/v1/deck/${deckId}/sub-lessons?column=${encodeURIComponent(selectedCol)}`
+        : `/api/v1/deck/${deckId}/sub-lessons`
+      const res = await axios.get(url)
+      return res.data
+    },
+    enabled: isOpen && isNumericDeck,
+    staleTime: 60_000
+  })
+
+  const availableColumns: Array<{ key: string; label: string }> = subLessonsData?.available_columns || []
+  const activeColumnKey: string = selectedCol || subLessonsData?.active_column || availableColumns[0]?.key || ''
+  const subGroups: Array<{ value: string; label?: string; total_cards?: number }> = subLessonsData?.groups || []
 
   const modes = [
     {
       mode: 'fsrs',
-      icon: '🧠',
+      Icon: Brain,
+      iconClass: 'bg-emerald-50 text-emerald-600',
+      activeIconClass: 'bg-emerald-500/20 text-emerald-300',
       title: 'FSRS Review',
-      desc: '4-button spaced repetition'
+      desc: 'Smart spaced repetition'
     },
     {
       mode: 'hybrid',
-      icon: '🔥',
+      Icon: Flame,
+      iconClass: 'bg-rose-50 text-rose-600',
+      activeIconClass: 'bg-rose-500/20 text-rose-300',
       title: 'Hybrid Recall',
       desc: '5-card preview + drill'
     },
     {
       mode: 'skim',
-      icon: '⚡',
+      Icon: Zap,
+      iconClass: 'bg-amber-50 text-amber-600',
+      activeIconClass: 'bg-amber-500/20 text-amber-300',
       title: 'Speed Skim',
-      desc: '1-tap rapid scanning'
+      desc: 'Rapid 1-tap scanning'
     },
     {
       mode: 'autoplay',
-      icon: '🎧',
+      Icon: Headphones,
+      iconClass: 'bg-cyan-50 text-cyan-600',
+      activeIconClass: 'bg-cyan-500/20 text-cyan-300',
       title: 'Auto Play',
       desc: 'Hands-free audio flip'
     },
     {
       mode: 'review',
-      icon: '📚',
+      Icon: BookOpen,
+      iconClass: 'bg-sky-50 text-sky-600',
+      activeIconClass: 'bg-sky-500/20 text-sky-300',
       title: 'Review Due',
-      desc: 'Learned & due cards only'
+      desc: 'Learned & due cards'
     },
     {
       mode: 'new',
-      icon: '✨',
+      Icon: Sparkles,
+      iconClass: 'bg-indigo-50 text-indigo-600',
+      activeIconClass: 'bg-indigo-500/20 text-indigo-300',
       title: 'Learn New',
       desc: 'Unlearned cards only'
     }
@@ -99,32 +156,27 @@ export const StudyConsoleModal: React.FC<StudyConsoleModalProps> = ({
           />
           <motion.div
             ref={drawerRef}
-            initial={{ y: '100%', opacity: 0.85 }}
+            initial={{ y: '100%', opacity: 0.9 }}
             animate={{ y: 0, opacity: 1 }}
-            exit={{ y: '100%', opacity: 0.85 }}
+            exit={{ y: '100%', opacity: 0.9 }}
             transition={{ type: 'spring', damping: 30, stiffness: 360 }}
             style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
-            className="w-full sm:max-w-md bg-white rounded-t-[28px] sm:rounded-[28px] shadow-2xl relative z-10 px-4 pt-2.5 border-t sm:border border-slate-200/80 text-left overflow-hidden flex flex-col max-h-[82dvh] pointer-events-auto text-slate-800"
+            className="w-full sm:max-w-md bg-white rounded-t-[28px] sm:rounded-[28px] shadow-2xl relative z-10 px-4 pt-2.5 border-t sm:border border-slate-200/80 text-left overflow-hidden flex flex-col max-h-[85dvh] pointer-events-auto text-slate-800"
           >
-            {/* Android-style wide grabber bar */}
+            {/* Grabber Bar */}
             <div className="w-full flex justify-center pb-2.5 flex-shrink-0">
-              <div className="w-14 h-1.5 rounded-full bg-slate-300/80" />
+              <div className="w-12 h-1 rounded-full bg-slate-300/90" />
             </div>
 
-            {/* Compact Header */}
+            {/* Header */}
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 flex-shrink-0">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-orange-50 border border-orange-200/70 flex items-center justify-center text-orange-500 shrink-0">
-                  <Brain className="w-4.5 h-4.5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-black text-slate-800 uppercase tracking-tight leading-none">
-                    Study Mode
-                  </h3>
-                  <p className="text-[11px] font-bold text-slate-400 truncate mt-1">
-                    {session?.title ? `${session.title} • ${totalCards} cards` : `${totalCards} cards in deck`}
-                  </p>
-                </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-black text-slate-900 tracking-tight leading-none">
+                  Study Mode & Filters
+                </h3>
+                <p className="text-[11px] font-semibold text-slate-400 truncate mt-1">
+                  {session?.title ? `${session.title} • ${totalCards} cards` : `${totalCards} cards in deck`}
+                </p>
               </div>
               <button
                 type="button"
@@ -135,25 +187,24 @@ export const StudyConsoleModal: React.FC<StudyConsoleModalProps> = ({
               </button>
             </div>
 
-            {/* Compact Card Order & Filter Controls */}
-            <div className="space-y-2 py-2.5 flex-shrink-0">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider">
-                  Card Order
-                </span>
-                <div className="inline-flex items-center p-0.5 bg-slate-100 rounded-xl border border-slate-200/70 gap-0.5">
+            {/* Compact Filters & Order Panel */}
+            <div className="my-3 p-2.5 rounded-2xl bg-slate-50/90 border border-slate-200/70 space-y-2 flex-shrink-0">
+              {/* Row 1: Order + Scope */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Order Toggle */}
+                <div className="inline-flex items-center p-0.5 bg-slate-200/70 rounded-xl gap-0.5">
                   <button
                     type="button"
                     onClick={() => setCardOrder('sequential')}
                     className={cn(
                       'flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer',
                       cardOrder === 'sequential'
-                        ? 'bg-white text-slate-800 shadow-2xs'
+                        ? 'bg-white text-slate-900 shadow-2xs'
                         : 'text-slate-500 hover:text-slate-800'
                     )}
                   >
                     <ArrowRightLeft className="w-3 h-3" />
-                    <span>Sequential</span>
+                    <span>Seq</span>
                   </button>
                   <button
                     type="button"
@@ -169,38 +220,89 @@ export const StudyConsoleModal: React.FC<StudyConsoleModalProps> = ({
                     <span>Random</span>
                   </button>
                 </div>
-              </div>
 
-              {onSelectFilter && (
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider inline-flex items-center gap-1">
-                    <Filter className="w-3 h-3 text-amber-500" />
-                    Card Filter
-                  </span>
-                  <div className="inline-flex items-center p-0.5 bg-slate-100 rounded-xl border border-slate-200/70 gap-0.5">
-                    {(['all', 'review', 'new'] as const).map(scope => (
+                {/* Scope Filter */}
+                {onSelectFilter && (
+                  <div className="inline-flex items-center p-0.5 bg-slate-200/70 rounded-xl gap-0.5">
+                    {([
+                      { id: 'all', label: 'All', count: scopeCounts?.all },
+                      { id: 'review', label: 'Review', count: scopeCounts?.review ?? scopeCounts?.due },
+                      { id: 'new', label: 'New', count: scopeCounts?.new }
+                    ] as const).map(item => (
                       <button
-                        key={scope}
+                        key={item.id}
                         type="button"
-                        onClick={() => onSelectFilter(scope)}
+                        onClick={() => onSelectFilter(item.id)}
                         className={cn(
-                          'px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize transition-all cursor-pointer',
-                          currentFilter === scope
-                            ? 'bg-white text-orange-600 shadow-2xs'
+                          'px-2 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer tabular-nums',
+                          currentFilter === item.id
+                            ? 'bg-white text-indigo-600 shadow-2xs'
                             : 'text-slate-500 hover:text-slate-800'
                         )}
                       >
-                        {scope === 'all' ? 'All' : scope === 'review' ? 'Review' : 'New'}
+                        {item.label}
+                        {typeof item.count === 'number' ? ` · ${item.count}` : ''}
                       </button>
                     ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Row 2: Category / Sub-Lesson Filter (shown when deck has grouping columns) */}
+              {onSelectSubGroup && (availableColumns.length > 0 || subGroups.length > 0) && (
+                <div className="flex items-center gap-1.5 pt-1.5 border-t border-slate-200/70">
+                  <FolderKanban className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                  {availableColumns.length > 1 && (
+                    <select
+                      value={activeColumnKey}
+                      onChange={(e) => {
+                        const nextCol = e.target.value
+                        setSelectedCol(nextCol)
+                        if (subVal !== null && subVal !== undefined) {
+                          onSelectSubGroup(null, null)
+                        }
+                      }}
+                      className="text-[11px] font-bold text-slate-700 bg-white border border-slate-200 rounded-xl px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 max-w-[120px] truncate"
+                    >
+                      {availableColumns.map(col => (
+                        <option key={col.key} value={col.key}>
+                          {col.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <div className="relative flex-1 min-w-0 flex items-center gap-1.5">
+                    <Filter className="w-3 h-3 text-slate-400 absolute left-2.5 pointer-events-none" />
+                    <select
+                      value={subVal ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value
+                        if (!val) {
+                          onSelectSubGroup(null, null)
+                        } else {
+                          onSelectSubGroup(activeColumnKey, val)
+                        }
+                        onClose()
+                      }}
+                      className="w-full text-[11px] font-bold text-slate-700 bg-white border border-slate-200 rounded-xl pl-7 pr-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 truncate cursor-pointer"
+                    >
+                      <option value="">All Categories ({totalCards})</option>
+                      {subGroups.map(g => (
+                        <option key={g.value} value={g.value}>
+                          {g.label || (g.value === '__empty__' ? '(Uncategorized)' : g.value)}
+                          {typeof g.total_cards === 'number' ? ` (${g.total_cards})` : ''}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Compact 2-Column Mode Grid */}
+            {/* Sleek 2-Column Mode Grid */}
             <div className="grid grid-cols-2 gap-2 overflow-y-auto pb-1">
               {modes.map(item => {
+                const Icon = item.Icon
                 const isCurrent =
                   currentMode === item.mode ||
                   (currentMode === 'speed_skim' && item.mode === 'skim')
@@ -210,30 +312,39 @@ export const StudyConsoleModal: React.FC<StudyConsoleModalProps> = ({
                     type="button"
                     onClick={() => onSelectMode(item.mode, cardOrder)}
                     className={cn(
-                      'group relative flex flex-col items-start p-3 rounded-2xl border transition-all text-left cursor-pointer active:scale-[0.98]',
+                      'group relative flex items-center gap-2.5 p-2.5 rounded-2xl border transition-all text-left cursor-pointer active:scale-[0.98]',
                       isCurrent
-                        ? 'border-orange-400 bg-orange-50/70 ring-1 ring-orange-300/60'
-                        : 'border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-indigo-300'
+                        ? 'bg-slate-900 border-slate-900 text-white shadow-md shadow-slate-900/15'
+                        : 'bg-white border-slate-200/90 hover:border-slate-300 hover:bg-slate-50/70 text-slate-800'
                     )}
                   >
-                    <div className="w-full flex items-center justify-between mb-1.5">
-                      <span className="text-lg leading-none">{item.icon}</span>
-                      {isCurrent && (
-                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-orange-500 text-white text-[9px] font-black uppercase tracking-wider">
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
-                          Active
-                        </span>
+                    <div
+                      className={cn(
+                        'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105',
+                        isCurrent ? item.activeIconClass : item.iconClass
                       )}
+                    >
+                      <Icon className="w-4.5 h-4.5 stroke-[2.2]" />
                     </div>
-                    <span className={cn(
-                      'text-xs font-extrabold leading-tight',
-                      isCurrent ? 'text-orange-900' : 'text-slate-800 group-hover:text-indigo-700'
-                    )}>
-                      {item.title}
-                    </span>
-                    <span className="text-[10px] font-medium text-slate-400 mt-0.5 leading-snug line-clamp-1">
-                      {item.desc}
-                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className={cn(
+                          'text-[12.5px] font-extrabold leading-tight truncate',
+                          isCurrent ? 'text-white' : 'text-slate-800'
+                        )}>
+                          {item.title}
+                        </span>
+                        {isCurrent && (
+                          <Check className="w-3.5 h-3.5 text-emerald-400 stroke-[3] shrink-0" />
+                        )}
+                      </div>
+                      <span className={cn(
+                        'text-[10px] font-medium block mt-0.5 truncate',
+                        isCurrent ? 'text-slate-300' : 'text-slate-400'
+                      )}>
+                        {item.desc}
+                      </span>
+                    </div>
                   </button>
                 )
               })}

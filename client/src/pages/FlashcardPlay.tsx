@@ -4320,6 +4320,20 @@ export default function FlashcardPlay() {
         setIsStudyConsoleOpen={setIsStudyConsoleOpen}
         cardScope={cardScope}
         onSelectCardScope={handleSelectCardScope}
+        scopeCounts={scopeCounts}
+        subCol={subCol}
+        subVal={subVal}
+        onSelectSubGroup={(col, val) => {
+          const nextParams = new URLSearchParams(searchParams);
+          if (col && val !== null && val !== '') {
+            nextParams.set('sub_col', col);
+            nextParams.set('sub_val', val);
+          } else {
+            nextParams.delete('sub_col');
+            nextParams.delete('sub_val');
+          }
+          setSearchParams(nextParams, { replace: true });
+        }}
       />
 
       {/* ═══════════ FLOATING EXIT BUTTON FOR SELECT TEXT MODE ═══════════ */}
