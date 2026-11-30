@@ -3689,6 +3689,8 @@ export default function FlashcardPlay() {
   };
 
   const handleForceRefreshCache = async () => {
+    setCurrentIndex(-1);
+    setSession(null);
     if (id) {
       await invalidateDeckCache(id);
     }
@@ -3953,6 +3955,7 @@ export default function FlashcardPlay() {
               onSurgeChange={setIsHeaderSurging}
               onViewModeChange={setHeaderViewMode}
               onExit={() => navigate('/')}
+              onForceRefresh={handleForceRefreshCache}
               timeMode={timeMode as any}
               onToggleTimeMode={toggleTimeMode}
               initialTodayTime={initialTodayTime}

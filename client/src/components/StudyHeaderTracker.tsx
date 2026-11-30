@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { Clock, Flame, Trophy, Zap, X, Target, Sparkles, Brain, Gauge, ArrowRightLeft, ArrowUpDown, Shuffle } from 'lucide-react'
+import { Clock, Flame, Trophy, Zap, X, Target, Sparkles, Brain, Gauge, ArrowRightLeft, ArrowUpDown, Shuffle, RotateCcw } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 
@@ -27,6 +27,7 @@ export interface StudyHeaderTrackerProps {
 
   // Navigation & Exit
   onExit?: () => void
+  onForceRefresh?: () => void | Promise<void>
 
   // Timer Props
   timeMode?: 'card' | 'today' | 'all'
@@ -219,6 +220,7 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
   onSurgeChange,
   onViewModeChange,
   onExit,
+  onForceRefresh,
   timeMode = 'card',
   onToggleTimeMode,
   initialTodayTime = 0,
@@ -373,17 +375,83 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
     })
   }
 
+  const [reloadMode, setReloadMode] = useState(false)
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const reloadResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const skipNextExitClickRef = useRef(false)
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current)
+      if (reloadResetTimerRef.current) clearTimeout(reloadResetTimerRef.current)
+    }
+  }, [])
+
+  const clearLongPressTimer = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current)
+      longPressTimerRef.current = null
+    }
+  }
+
+  const handleExitPointerDown = () => {
+    if (!onForceRefresh || reloadMode) return
+    clearLongPressTimer()
+    longPressTimerRef.current = setTimeout(() => {
+      skipNextExitClickRef.current = true
+      setReloadMode(true)
+      try {
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate(20)
+        }
+      } catch {
+        // Ignore vibration errors
+      }
+      if (reloadResetTimerRef.current) clearTimeout(reloadResetTimerRef.current)
+      reloadResetTimerRef.current = setTimeout(() => {
+        setReloadMode(false)
+      }, 4000)
+    }, 500)
+  }
+
+  const handleExitClick = () => {
+    if (skipNextExitClickRef.current) {
+      skipNextExitClickRef.current = false
+      return
+    }
+    if (reloadMode && onForceRefresh) {
+      if (reloadResetTimerRef.current) clearTimeout(reloadResetTimerRef.current)
+      setReloadMode(false)
+      onForceRefresh()
+      return
+    }
+    onExit?.()
+  }
+
   return (
     <div className={cn("relative w-full flex items-center gap-2 select-none min-w-0 h-9", className)}>
-      {/* 1. LEFT: Exit button (always on top and clickable) */}
+      {/* 1. LEFT: Exit button (hold 500ms to morph into Clear Cache & Reload) */}
       <div className="flex items-center shrink-0 z-[260] relative pointer-events-auto">
         {onExit && (
           <button
-            onClick={onExit}
-            className="w-7.5 h-7.5 sm:w-8 sm:h-8 rounded-xl bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200/90 hover:border-rose-200 flex items-center justify-center transition-all active:scale-95 shrink-0 shadow-xs cursor-pointer"
-            title="Exit session"
+            type="button"
+            onPointerDown={handleExitPointerDown}
+            onPointerUp={clearLongPressTimer}
+            onPointerLeave={clearLongPressTimer}
+            onPointerCancel={clearLongPressTimer}
+            onContextMenu={(e) => {
+              if (onForceRefresh) e.preventDefault()
+            }}
+            onClick={handleExitClick}
+            className={cn(
+              "w-7.5 h-7.5 sm:w-8 sm:h-8 rounded-xl border flex items-center justify-center transition-all active:scale-95 shrink-0 shadow-xs cursor-pointer",
+              reloadMode
+                ? "bg-orange-50 hover:bg-orange-100 text-orange-600 border-orange-300 ring-2 ring-orange-200/80"
+                : "bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border-slate-200/90 hover:border-rose-200"
+            )}
+            title={reloadMode ? "Tap to clear cache & reload" : "Exit session (Hold to reload cache)"}
           >
-            <X className="w-4 h-4" />
+            {reloadMode ? <RotateCcw className="w-4 h-4" /> : <X className="w-4 h-4" />}
           </button>
         )}
       </div>

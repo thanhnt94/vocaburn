@@ -18,6 +18,7 @@ export interface FlashcardHeaderProps {
   onSurgeChange: (isSurging: boolean) => void
   onViewModeChange?: (viewMode: 0 | 1) => void
   onExit: () => void
+  onForceRefresh?: () => void | Promise<void>
   timeMode?: 'card' | 'today' | 'all'
   onToggleTimeMode?: () => void
   initialTodayTime?: number
@@ -65,6 +66,7 @@ export const FlashcardHeader: React.FC<FlashcardHeaderProps> = ({
   onSurgeChange,
   onViewModeChange,
   onExit,
+  onForceRefresh,
   timeMode,
   onToggleTimeMode,
   initialTodayTime,
@@ -116,6 +118,7 @@ export const FlashcardHeader: React.FC<FlashcardHeaderProps> = ({
             onSurgeChange={onSurgeChange}
             onViewModeChange={onViewModeChange}
             onExit={onExit}
+            onForceRefresh={onForceRefresh}
             timeMode={timeMode}
             onToggleTimeMode={onToggleTimeMode}
             initialTodayTime={initialTodayTime}
