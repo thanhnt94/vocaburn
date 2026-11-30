@@ -3657,7 +3657,7 @@ export default function FlashcardPlay() {
   }
 
   return (
-    <div className="h-screen h-[100dvh] flex flex-col bg-gradient-to-br from-slate-50 via-indigo-50/20 to-slate-50 text-slate-900 font-sans overflow-hidden relative touch-pan-y">
+    <div className="h-[100dvh] max-h-[100dvh] w-full max-w-[100vw] flex flex-col bg-gradient-to-br from-slate-50 via-indigo-50/20 to-slate-50 text-slate-900 font-sans overflow-hidden relative touch-manipulation">
       <FloatingToasts
         badgeVisible={badgeVisible}
         selectedOption={selectedOption}

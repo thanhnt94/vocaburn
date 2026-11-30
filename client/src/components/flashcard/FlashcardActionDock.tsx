@@ -145,8 +145,9 @@ export const FlashcardActionDock: React.FC<FlashcardActionDockProps> = ({
       onTouchEnd={!showBottomNavTabs ? handleBarTouchEnd : undefined}
       onPointerDown={!showBottomNavTabs ? handleBarTouchStart : undefined}
       onPointerUp={!showBottomNavTabs ? handleBarTouchEnd : undefined}
+      style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       className={cn(
-        "w-full flex-shrink-0 bg-white/95 backdrop-blur-2xl border-t border-slate-100/80 px-0 pt-0 pb-0 z-[250] shadow-[0_-4px_24px_rgba(99,102,241,0.06)] relative touch-pan-x",
+        "w-full flex-shrink-0 bg-white/95 backdrop-blur-2xl border-t border-slate-100/80 px-0 pt-0 z-[250] shadow-[0_-4px_24px_rgba(99,102,241,0.06)] relative touch-manipulation",
         (activeBottomTab === 'map' || activeBottomTab === 'stats') ? "fixed bottom-0 inset-x-0 md:relative" : "relative",
         !hasActionButtons && "md:hidden"
       )}
