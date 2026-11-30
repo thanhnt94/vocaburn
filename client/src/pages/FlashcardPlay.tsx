@@ -3820,6 +3820,7 @@ export default function FlashcardPlay() {
             const reviewedCount = (roadmapStatus?.review_completed_today ?? 0) + Object.keys(sessionAnswers).length;
             subTotal = learnedTotal > 0 ? learnedTotal : (session?.questions?.length || 15);
             subCurr = reviewedCount;
+            progressPillText = `${Math.max(0, subTotal - subCurr)} due`;
           } else if (activeMode === 'new') {
             const newCardsIdx = rawPipeline.findIndex((s: any) => s.type === 'new_cards');
             if (newCardsIdx !== -1) displayStepIdx = newCardsIdx;
@@ -3842,6 +3843,7 @@ export default function FlashcardPlay() {
             }).length : Object.keys(sessionAnswers).length;
 
             subCurr = initialLearnedCount + newlyAnsweredCount;
+            progressPillText = `${Math.max(0, subTotal - subCurr)} new`;
           } else if (activeMode === 'autoplay') {
             modeBadge = {
               emoji: '🎧',
@@ -3977,6 +3979,7 @@ export default function FlashcardPlay() {
               cardsRemaining={cardsRemaining}
               comboStreak={comboStreak}
               isRandom={randomEnabled}
+              filterScope={cardScope !== 'all' ? cardScope : (subCol ? 'sub' : 'all')}
               onToggleOrder={() => handleToggleRandom(!randomEnabled)}
               onOpenStudyConsole={() => setIsStudyConsoleOpen(true)}
               xpFloat={xpFloat}

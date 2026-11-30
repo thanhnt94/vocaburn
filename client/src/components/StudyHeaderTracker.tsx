@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { Clock, Flame, Trophy, Zap, X, Target, Sparkles, Brain, Gauge, ArrowRightLeft, ArrowUpDown, Shuffle, RotateCcw } from 'lucide-react'
+import { Clock, Flame, Trophy, Zap, X, Target, Sparkles, Brain, Gauge, ArrowRightLeft, ArrowUpDown, Shuffle, RotateCcw, Filter } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 
@@ -28,6 +28,7 @@ export interface StudyHeaderTrackerProps {
   // Navigation & Exit
   onExit?: () => void
   onForceRefresh?: () => void | Promise<void>
+  filterScope?: string
 
   // Timer Props
   timeMode?: 'card' | 'today' | 'all'
@@ -217,6 +218,7 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
   subProgressCurr,
   subProgressTotal,
   streakCount = 0,
+  filterScope = 'all',
   onSurgeChange,
   onViewModeChange,
   onExit,
@@ -376,16 +378,63 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
   }
 
   const [reloadMode, setReloadMode] = useState(false)
+  const [showModeCount, setShowModeCount] = useState(false)
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const reloadResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const skipNextExitClickRef = useRef(false)
+  const modeLongPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const modeResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const skipNextModeClickRef = useRef(false)
 
   useEffect(() => {
     return () => {
       if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current)
       if (reloadResetTimerRef.current) clearTimeout(reloadResetTimerRef.current)
+      if (modeLongPressTimerRef.current) clearTimeout(modeLongPressTimerRef.current)
+      if (modeResetTimerRef.current) clearTimeout(modeResetTimerRef.current)
     }
   }, [])
+
+  const clearModeLongPressTimer = () => {
+    if (modeLongPressTimerRef.current) {
+      clearTimeout(modeLongPressTimerRef.current)
+      modeLongPressTimerRef.current = null
+    }
+  }
+
+  const handleModePointerDown = (e: React.PointerEvent) => {
+    e.stopPropagation()
+    clearModeLongPressTimer()
+    modeLongPressTimerRef.current = setTimeout(() => {
+      skipNextModeClickRef.current = true
+      setShowModeCount(prev => !prev)
+      try {
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate(15)
+        }
+      } catch {
+        // Ignore vibration errors
+      }
+      if (modeResetTimerRef.current) clearTimeout(modeResetTimerRef.current)
+      modeResetTimerRef.current = setTimeout(() => {
+        setShowModeCount(false)
+      }, 3500)
+    }, 400)
+  }
+
+  const handleModeClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (skipNextModeClickRef.current) {
+      skipNextModeClickRef.current = false
+      return
+    }
+    onOpenStudyConsole?.()
+  }
+
+  const hasActiveFilter = Boolean(filterScope && filterScope !== 'all')
+  const modeProgressLabel = progressPillText
+    ? progressPillText
+    : `${hasSubProg ? subProgressCurr : (currentIndex + 1)}/${hasSubProg ? subProgressTotal : (totalCards || '--')}`
 
   const clearLongPressTimer = () => {
     if (longPressTimerRef.current) {
@@ -462,7 +511,7 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
         className="flex-1 flex items-center min-w-0 h-full cursor-pointer z-[140] group"
         title="Click to toggle between Deck Info ⇄ Live HUD Stats"
       >
-        <div className="w-full h-full flex items-center rounded-full bg-white/90 hover:bg-white border border-slate-200/90 hover:border-indigo-200/90 px-2.5 sm:px-3.5 backdrop-blur-md shadow-xs shadow-indigo-100/30 transition-all overflow-hidden relative">
+        <div className="w-full h-full flex items-center rounded-full bg-white/90 hover:bg-white border border-slate-200/90 hover:border-indigo-200/90 pl-2.5 sm:pl-3.5 pr-0 backdrop-blur-md shadow-xs shadow-indigo-100/30 transition-all overflow-hidden relative">
           {/* Micro Dynamic Reward Banner inside Quick Bar */}
           <AnimatePresence>
             {badgeVisible && (badgeMessage || (xpFloat?.visible && (xpFloat?.amount ?? 0) > 0)) && (
@@ -519,8 +568,8 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
                   </h1>
                 </div>
 
-                {/* Right side of Face 1: Mode + Step Dots + Progress */}
-                <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                {/* Right side of Face 1: Step Dots + Combo + Flush Edge Mode Pill */}
+                <div className="flex items-center gap-2 shrink-0 h-full">
                   {/* Step Stepper Dots */}
                   {effectivePipeline.length > 1 && (
                     <div className="flex items-center gap-1 shrink-0" title={`Step ${(currentStepIndex || 0) + 1}/${effectivePipeline.length}`}>
@@ -540,29 +589,6 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
                     </div>
                   )}
 
-                  {/* Ultra-Compact Mode & Order Badge */}
-                  <button 
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      onOpenStudyConsole?.()
-                    }}
-                    className={cn(
-                      "flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-black shrink-0 tracking-tight transition-all cursor-pointer shadow-2xs hover:opacity-90 active:scale-95",
-                      meta.style || "bg-amber-50 text-amber-950 border border-amber-300/80"
-                    )}
-                    title={onOpenStudyConsole ? `${currentStep?.label || meta.label} • ${isRandom ? 'Shuffle: ON (Random)' : 'Order: Sequential'} • Click to switch mode` : currentStep?.label || meta.label}
-                  >
-                    {isRandom ? (
-                      <Shuffle className="w-2.5 h-2.5 sm:w-3 sm:h-3 stroke-[2.5] text-violet-600 shrink-0" />
-                    ) : (
-                      <ArrowRightLeft className="w-2.5 h-2.5 sm:w-3 sm:h-3 stroke-[2] opacity-60 shrink-0" />
-                    )}
-                    <span className="text-[10px] sm:text-[11px] font-black tracking-tight">
-                      {meta.short}
-                    </span>
-                  </button>
-
                   {/* Combo Streak Flame Badge */}
                   {comboStreak >= 3 && (
                     <div 
@@ -574,28 +600,43 @@ export const StudyHeaderTracker: React.FC<StudyHeaderTrackerProps> = ({
                     </div>
                   )}
 
-                  {/* Micro Progress Counter Pill */}
-                  <div className="flex items-center gap-1 text-[10px] sm:text-xs font-black font-mono tracking-tight text-slate-700 bg-slate-50/90 px-2.5 py-0.5 rounded-lg border border-slate-200/90 shadow-2xs shrink-0">
-                    {progressPillText ? (
-                      <span className={cn(
-                        isOverachieved ? "text-cyan-600" : isGoalReached ? "text-emerald-600" : "text-amber-600 font-bold"
-                      )}>
-                        {progressPillText}
+                  {/* Flush Right-End Mode & Progress Button (Tap: switch mode, Hold: show card count) */}
+                  <button 
+                    type="button"
+                    onPointerDown={handleModePointerDown}
+                    onPointerUp={clearModeLongPressTimer}
+                    onPointerLeave={clearModeLongPressTimer}
+                    onPointerCancel={clearModeLongPressTimer}
+                    onContextMenu={(e) => e.preventDefault()}
+                    onClick={handleModeClick}
+                    className={cn(
+                      "h-full flex items-center gap-1.5 pl-3 pr-3.5 rounded-r-full border-l text-xs font-black shrink-0 tracking-tight transition-all cursor-pointer active:brightness-95",
+                      showModeCount
+                        ? "bg-slate-800 text-white border-slate-700"
+                        : (meta.style || "bg-amber-50 text-amber-950 border-amber-300/80")
+                    )}
+                    title={showModeCount ? `${modeProgressLabel} • Tap to switch mode` : `${currentStep?.label || meta.label} (${modeProgressLabel}) • Tap: switch mode • Hold: show progress`}
+                  >
+                    {showModeCount ? (
+                      <span className="text-[11px] font-black tracking-tight tabular-nums whitespace-nowrap">
+                        {modeProgressLabel}
                       </span>
                     ) : (
                       <>
-                        <span className={cn(
-                          isOverachieved ? "text-cyan-600" : isGoalReached ? "text-emerald-600" : "text-indigo-600 font-extrabold"
-                        )}>
-                          {hasSubProg ? subProgressCurr : (currentIndex + 1)}
-                        </span>
-                        <span className="text-slate-300 font-normal">/</span>
-                        <span className="text-slate-500 font-bold">
-                          {hasSubProg ? subProgressTotal : (totalCards || '--')}
+                        {isRandom ? (
+                          <Shuffle className="w-3 h-3 stroke-[2.5] text-violet-600 shrink-0" />
+                        ) : (
+                          <ArrowRightLeft className="w-3 h-3 stroke-[2] opacity-60 shrink-0" />
+                        )}
+                        {hasActiveFilter && (
+                          <Filter className="w-2.5 h-2.5 text-amber-600 shrink-0" />
+                        )}
+                        <span className="text-[11px] font-black tracking-tight whitespace-nowrap">
+                          {meta.short}
                         </span>
                       </>
                     )}
-                  </div>
+                  </button>
                 </div>
               </motion.div>
             ) : (

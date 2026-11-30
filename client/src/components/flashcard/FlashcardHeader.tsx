@@ -40,6 +40,7 @@ export interface FlashcardHeaderProps {
   cardsRemaining?: number
   comboStreak?: number
   isRandom?: boolean
+  filterScope?: string
   onToggleOrder?: () => void
   onCreateNewCard?: () => void
   rightAction?: React.ReactNode
@@ -88,6 +89,7 @@ export const FlashcardHeader: React.FC<FlashcardHeaderProps> = ({
   cardsRemaining,
   comboStreak,
   isRandom = false,
+  filterScope = 'all',
   onToggleOrder,
   onCreateNewCard,
   rightAction,
@@ -140,6 +142,7 @@ export const FlashcardHeader: React.FC<FlashcardHeaderProps> = ({
             cardsRemaining={cardsRemaining}
             comboStreak={comboStreak}
             isRandom={isRandom}
+            filterScope={filterScope}
             onToggleOrder={onToggleOrder}
             onOpenStudyConsole={onOpenStudyConsole}
             xpFloat={xpFloat}
