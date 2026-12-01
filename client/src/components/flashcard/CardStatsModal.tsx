@@ -148,17 +148,17 @@ export const CardStatsModal: React.FC<CardStatsModalProps> = ({
             className="w-full sm:max-w-md bg-slate-50 rounded-t-[28px] sm:rounded-[28px] shadow-2xl relative z-10 overflow-hidden flex flex-col max-h-[86dvh] pointer-events-auto text-slate-800 border-t sm:border border-slate-200/80"
           >
             {/* Grabber Bar */}
-            <div className="w-full flex justify-center pt-2.5 pb-2 bg-slate-900 flex-shrink-0">
-              <div className="w-12 h-1 rounded-full bg-slate-700" />
+            <div className="w-full flex justify-center pt-2.5 pb-2 bg-white flex-shrink-0">
+              <div className="w-12 h-1 rounded-full bg-slate-300/90" />
             </div>
 
-            {/* Dark Telemetry Hero Section */}
-            <div className="bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 text-white px-4 pb-4 pt-1 flex-shrink-0">
+            {/* Light Telemetry Hero Section */}
+            <div className="bg-gradient-to-b from-white via-white to-slate-50/50 border-b border-slate-200/80 text-slate-900 px-4 pb-4 pt-1 flex-shrink-0">
               {/* Top Controls */}
               <div className="flex items-center justify-between gap-2 mb-2.5">
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/10 text-indigo-200 text-[11px] font-extrabold tabular-nums">
-                    <Activity className="w-3 h-3 text-emerald-400" />
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200/70 text-[11px] font-extrabold tabular-nums">
+                    <Activity className="w-3 h-3 text-indigo-500" />
                     #{displayNum}
                   </span>
                   <div className="scale-90 origin-left">{getMasteryPill(card)}</div>
@@ -168,7 +168,7 @@ export const CardStatsModal: React.FC<CardStatsModalProps> = ({
                     <button
                       type="button"
                       onClick={onPlayAudio}
-                      className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+                      className="w-8 h-8 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-600 hover:text-indigo-600 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
                       title="Play audio"
                     >
                       <Volume2 className="w-4 h-4" />
@@ -177,7 +177,7 @@ export const CardStatsModal: React.FC<CardStatsModalProps> = ({
                   <button
                     type="button"
                     onClick={onClose}
-                    className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+                    className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200/80 text-slate-500 hover:text-slate-800 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
                     title="Close"
                   >
                     <X className="w-4 h-4" />
@@ -186,13 +186,13 @@ export const CardStatsModal: React.FC<CardStatsModalProps> = ({
               </div>
 
               {/* Card Title */}
-              <h3 className="text-base sm:text-lg font-extrabold text-white tracking-tight line-clamp-2 mb-3.5">
+              <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight line-clamp-2 mb-3">
                 {cleanFrontTitle || `Card #${displayNum}`}
               </h3>
 
               {/* 3-Column Core Telemetry Strip */}
               <div className="grid grid-cols-3 gap-2">
-                <div className="rounded-2xl bg-white/8 border border-white/10 p-2.5 text-left">
+                <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-2.5 text-left">
                   <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">
                     Accuracy
                   </span>
@@ -201,10 +201,10 @@ export const CardStatsModal: React.FC<CardStatsModalProps> = ({
                       className={cn(
                         'text-lg font-black tabular-nums',
                         accuracy >= 80
-                          ? 'text-emerald-400'
+                          ? 'text-emerald-600'
                           : accuracy >= 50
-                          ? 'text-amber-400'
-                          : 'text-rose-400'
+                          ? 'text-amber-600'
+                          : 'text-rose-600'
                       )}
                     >
                       {accuracy}%
@@ -215,11 +215,11 @@ export const CardStatsModal: React.FC<CardStatsModalProps> = ({
                   </span>
                 </div>
 
-                <div className="rounded-2xl bg-white/8 border border-white/10 p-2.5 text-left">
+                <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-2.5 text-left">
                   <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">
                     Stability
                   </span>
-                  <div className="text-lg font-black text-indigo-300 tabular-nums mt-0.5">
+                  <div className="text-lg font-black text-indigo-600 tabular-nums mt-0.5">
                     {stabilityText}
                   </div>
                   <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
@@ -227,14 +227,14 @@ export const CardStatsModal: React.FC<CardStatsModalProps> = ({
                   </span>
                 </div>
 
-                <div className="rounded-2xl bg-white/8 border border-white/10 p-2.5 text-left">
+                <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-2.5 text-left">
                   <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">
                     Schedule
                   </span>
                   <div
                     className={cn(
                       'text-lg font-black tabular-nums mt-0.5 truncate',
-                      overdueInfo.overdue ? 'text-rose-400' : 'text-emerald-400'
+                      overdueInfo.overdue ? 'text-rose-600' : 'text-emerald-600'
                     )}
                   >
                     {overdueInfo.relative}
