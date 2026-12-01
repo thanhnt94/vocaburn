@@ -53,7 +53,8 @@ import {
   Flashcard3DCard,
   FlashcardDesktopLeftAside,
   FlashcardDesktopRightAside,
-  FlashcardModalsContainer
+  FlashcardModalsContainer,
+  CardStatsModal
 } from '@/components/flashcard'
 import LearningInsightsModal from '@/components/LearningInsightsModal'
 import { useLeaderboard } from '@/hooks/useLeaderboard'
@@ -453,7 +454,13 @@ export default function FlashcardPlay() {
     setPreviewInsightCard(card || currentQuestion);
   };
 
+  const [isCardStatsOpen, setIsCardStatsOpen] = useState(false)
+
   const handleOpenCardHub = (subTab: 'stats' | 'insight' | 'content' | 'note' | 'social' | 'community' = 'insight') => {
+    if (subTab === 'stats') {
+      setIsCardStatsOpen(true);
+      return;
+    }
     handleOpenInsights(currentQuestion, subTab as any);
   };
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
@@ -4496,6 +4503,18 @@ export default function FlashcardPlay() {
         onToggleBottomNavTabs={handleToggleBottomNavTabs}
         onOpenMap={() => setIsMapOpen(true)}
         onOpenStats={() => handleOpenCardHub('stats')}
+      />
+
+      <CardStatsModal
+        isOpen={isCardStatsOpen}
+        onClose={() => setIsCardStatsOpen(false)}
+        card={currentQuestion}
+        cardIndex={currentIndex}
+        onPlayAudio={() => {
+          const targetFace = isFlipped ? (flipSides ? 'front' : 'back') : (flipSides ? 'back' : 'front');
+          playCardAudio(targetFace);
+        }}
+        onOpenCardHub={() => handleOpenInsights(currentQuestion, 'insight')}
       />
     </div>
   )
