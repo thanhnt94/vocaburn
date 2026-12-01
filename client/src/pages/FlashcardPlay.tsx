@@ -692,6 +692,7 @@ export default function FlashcardPlay() {
   const undoInProgressRef = useRef<boolean>(false)
   const [lastRatedCard, setLastRatedCard] = useState<{ index: number; cardId: number; prevStreak: number; optionIndex: number } | null>(null)
   const prefetchedAudioUrlsRef = useRef<Set<string>>(new Set())
+  const edgeSwipeStartRef = useRef<{ x: number; y: number } | null>(null)
   const touchStartXRef = useRef<number | null>(null)
   const touchStartYRef = useRef<number | null>(null)
 
@@ -3754,7 +3755,33 @@ export default function FlashcardPlay() {
   }
 
   return (
-    <div className="h-[100dvh] max-h-[100dvh] w-full max-w-[100vw] flex flex-col bg-gradient-to-br from-slate-50 via-indigo-50/20 to-slate-50 text-slate-900 font-sans overflow-hidden relative touch-manipulation">
+    <div
+      className="h-[100dvh] max-h-[100dvh] w-full max-w-[100vw] flex flex-col bg-gradient-to-br from-slate-50 via-indigo-50/20 to-slate-50 text-slate-900 font-sans overflow-hidden relative touch-manipulation"
+      onTouchStart={(e) => {
+        if (
+          e.touches.length === 1 &&
+          e.touches[0].clientX <= 28 &&
+          !isMapOpen &&
+          !isStatsOpen &&
+          !isFlyToolbarOpen &&
+          !isStudyConsoleOpen
+        ) {
+          edgeSwipeStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }
+        } else {
+          edgeSwipeStartRef.current = null
+        }
+      }}
+      onTouchEnd={(e) => {
+        const start = edgeSwipeStartRef.current
+        edgeSwipeStartRef.current = null
+        if (!start || e.changedTouches.length === 0) return
+        const dx = e.changedTouches[0].clientX - start.x
+        const dy = Math.abs(e.changedTouches[0].clientY - start.y)
+        if (dx >= 45 && dy < 60) {
+          setIsMapOpen(true)
+        }
+      }}
+    >
       <FloatingToasts
         badgeVisible={badgeVisible}
         selectedOption={selectedOption}
@@ -4168,6 +4195,7 @@ export default function FlashcardPlay() {
                   onOpenQuickSettings={() => {
                     setIsFlyToolbarOpen(true);
                   }}
+                  onOpenMap={() => setIsMapOpen(true)}
                 />
               )}
             </motion.div>

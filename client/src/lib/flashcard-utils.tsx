@@ -219,8 +219,9 @@ export const getCardBoxId = (item: any): CardBoxId => {
 export const getMasteryPill = (q: any): React.ReactElement => {
   if (q?.is_ignored) {
     return (
-      <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-xl text-[9px] sm:text-[9.5px] font-black uppercase tracking-wider bg-slate-200 text-slate-500 border border-slate-300 shadow-2xs animate-fadeIn">
-        🚫 IGNORED
+      <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-slate-200/80 text-slate-500 animate-fadeIn">
+        <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+        IGNORED
       </span>
     )
   }
@@ -229,39 +230,45 @@ export const getMasteryPill = (q: any): React.ReactElement => {
   switch (state) {
     case 'due':
       return (
-        <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-xl text-[9px] sm:text-[9.5px] font-black uppercase tracking-wider bg-rose-50 text-rose-600 border border-rose-300/80 shadow-2xs animate-pulse">
-          ⏰ DUE RECALL
+        <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-rose-50/90 text-rose-600 ring-1 ring-inset ring-rose-200/70">
+          <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse shrink-0" />
+          DUE RECALL
         </span>
       )
     case 'learn':
       return (
-        <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-xl text-[9px] sm:text-[9.5px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-300/80 shadow-2xs animate-fadeIn">
-          🌱 RETAINED
+        <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-50/90 text-emerald-700 ring-1 ring-inset ring-emerald-200/70 animate-fadeIn">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+          RETAINED
         </span>
       )
     case 'drill':
       return (
-        <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-xl text-[9px] sm:text-[9.5px] font-black uppercase tracking-wider bg-purple-50 text-purple-700 border border-purple-300/80 shadow-2xs animate-fadeIn">
-          ⚡ REINFORCED
+        <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-purple-50/90 text-purple-700 ring-1 ring-inset ring-purple-200/70 animate-fadeIn">
+          <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
+          REINFORCED
         </span>
       )
     case 'practice':
       return (
-        <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-xl text-[9px] sm:text-[9.5px] font-black uppercase tracking-wider bg-sky-50 text-sky-700 border border-sky-300/80 shadow-2xs animate-fadeIn">
-          🎯 PRACTICED
+        <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-sky-50/90 text-sky-700 ring-1 ring-inset ring-sky-200/70 animate-fadeIn">
+          <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
+          PRACTICED
         </span>
       )
     case 'skim':
       return (
-        <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-xl text-[9px] sm:text-[9.5px] font-black uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-300/80 shadow-2xs animate-fadeIn">
-          👀 PREVIEWED
+        <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-50/90 text-amber-700 ring-1 ring-inset ring-amber-200/70 animate-fadeIn">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+          PREVIEWED
         </span>
       )
     case 'new':
     default:
       return (
-        <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-xl text-[9px] sm:text-[9.5px] font-black uppercase tracking-wider bg-slate-100 text-slate-600 border border-slate-300 shadow-2xs animate-fadeIn">
-          ✨ FRESH
+        <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-slate-100/90 text-slate-600 ring-1 ring-inset ring-slate-200/70 animate-fadeIn">
+          <span className="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0" />
+          FRESH
         </span>
       )
   }

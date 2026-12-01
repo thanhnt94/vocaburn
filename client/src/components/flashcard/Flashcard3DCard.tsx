@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Star, RotateCcw, Check, AlertCircle, Zap, ChevronRight, ChevronLeft, Undo2, Eye, Lightbulb, Volume2, RefreshCw, BookOpen, Sparkles, Layers } from 'lucide-react'
+import { Star, RotateCcw, Check, AlertCircle, Zap, ChevronRight, ChevronLeft, Undo2, Eye, Lightbulb, Volume2, RefreshCw, BookOpen, Sparkles, Layers, LayoutGrid } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
@@ -111,6 +111,7 @@ export interface Flashcard3DCardProps {
   isPlayingAudio?: boolean
   onOpenQuickSettings?: () => void
   onOpenStudySettings?: () => void
+  onOpenMap?: () => void
   backPages?: BackPageItem[]
 }
 
@@ -161,7 +162,8 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
   isLoadingAudio,
   isPlayingAudio,
   onOpenQuickSettings,
-  onOpenStudySettings
+  onOpenStudySettings,
+  onOpenMap
 }) => {
   useEffect(() => {
     if (cardDragControls && !isFlyingOut) {
@@ -184,70 +186,58 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
         className="flex items-center justify-between select-none w-full gap-2"
         style={isFront ? undefined : { touchAction: 'none' }}
       >
-        {/* Left Cluster: Unified Face/Index Badge + Review Count Pill */}
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          {/* Unified Face & Index Pill */}
-          <div className={cn(
-            "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border font-black text-[10px] shadow-2xs transition-all",
-            isFront 
-              ? (flipSides ? "bg-violet-50/90 border-violet-200/80 text-violet-700" : "bg-indigo-50/90 border-indigo-200/80 text-indigo-700")
-              : "bg-emerald-50/90 border-emerald-200/80 text-emerald-700"
-          )}>
-            <span className={cn(
-              "tracking-widest uppercase text-[9px] sm:text-[9.5px]",
-              isFront ? (flipSides ? "text-violet-600" : "text-indigo-600") : "text-emerald-600"
-            )}>
-              {isFront ? (flipSides ? 'INVERT • MEANING' : 'FRONT') : (flipSides ? 'INVERT • WORD' : 'BACK')}
-            </span>
-            <span className={cn(
-              "font-bold text-[8px] opacity-40",
-              isFront ? (flipSides ? "text-violet-900" : "text-indigo-900") : "text-emerald-900"
-            )}>•</span>
-            <span className={cn(
-              "font-mono tracking-tight font-black",
-              isFront ? (flipSides ? "text-violet-800" : "text-indigo-800") : "text-emerald-800"
-            )}>
-              #{originalIndex}
-            </span>
-          </div>
+        {/* Left Cluster: Card Number (Tap to open CardMap) + Review Count */}
+        <div className="flex items-center gap-1.5 min-w-0">
+          {/* Card Number & CardMap Trigger (Front vs Back distinguished by color) */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenMap?.();
+            }}
+            className={cn(
+              "inline-flex items-center gap-1 h-7 px-2.5 rounded-full font-extrabold text-[11px] ring-1 ring-inset transition-all active:scale-95 cursor-pointer shrink-0",
+              isFront
+                ? (flipSides
+                    ? "bg-violet-50/90 hover:bg-violet-100/80 ring-violet-200/70 text-violet-700"
+                    : "bg-indigo-50/90 hover:bg-indigo-100/80 ring-indigo-200/70 text-indigo-700")
+                : "bg-emerald-50/90 hover:bg-emerald-100/80 ring-emerald-200/70 text-emerald-700"
+            )}
+            title="Open Card Map"
+          >
+            <LayoutGrid className="w-3 h-3 opacity-80 shrink-0" />
+            <span className="tabular-nums tracking-tight">#{originalIndex}</span>
+          </button>
 
           {/* Deck Source Badge for Global Focus */}
           {currentQuestion?.deck_title && (
             <div 
-              className="inline-flex items-center gap-1 px-2 py-1 max-w-[120px] sm:max-w-[170px] rounded-xl border bg-amber-50/90 border-amber-200/80 text-amber-800 font-bold text-[9.5px] shadow-2xs truncate"
+              className="inline-flex items-center gap-1 h-7 px-2.5 max-w-[120px] sm:max-w-[170px] rounded-full bg-amber-50/90 ring-1 ring-inset ring-amber-200/70 text-amber-800 font-bold text-[10px] truncate"
               title={`From deck: ${currentQuestion.deck_title}`}
             >
-              <span className="truncate">📚 {currentQuestion.deck_title}</span>
+              <span className="truncate">{currentQuestion.deck_title}</span>
             </div>
           )}
 
-          {/* Review Frequency / View Count Pill */}
+          {/* Review Frequency / View Count Chip */}
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               handleOpenCardHub?.('stats');
             }}
-            className={cn(
-              "inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-xl border text-[10px] font-bold transition-all active:scale-95 cursor-pointer shadow-2xs group",
-              reviewCount > 0 
-                ? "bg-slate-50/90 hover:bg-indigo-50/70 border-slate-200/80 hover:border-indigo-200 text-slate-600 hover:text-indigo-700" 
-                : "bg-slate-50/60 hover:bg-slate-100/80 border-slate-200/60 text-slate-400 hover:text-slate-600"
-            )}
+            className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-slate-100/75 hover:bg-slate-200/70 text-[10.5px] font-bold text-slate-500 transition-all active:scale-95 cursor-pointer group"
             title={`Reviewed ${reviewCount} times (${correctCount} correct${accuracy !== null ? `, ${accuracy}% accuracy` : ''}). Click for card stats.`}
           >
             <Eye className="w-3.5 h-3.5 shrink-0 text-slate-400 group-hover:text-indigo-500 transition-colors" />
-            <span className="font-black text-slate-700 group-hover:text-indigo-800 font-mono">
+            <span className="font-extrabold text-slate-700 tabular-nums">
               {reviewCount}
-            </span>
-            <span className="hidden sm:inline text-slate-500 text-[9.5px]">
-              {reviewCount === 1 ? 'view' : 'views'}
             </span>
             {accuracy !== null && (
               <>
-                <span className="text-slate-300 text-[8px]">•</span>
+                <span className="text-slate-300 text-[9px]">•</span>
                 <span className={cn(
-                  "font-black text-[9.5px]",
+                  "font-extrabold tabular-nums text-[10px]",
                   accuracy >= 80 ? "text-emerald-600" : accuracy >= 50 ? "text-amber-600" : "text-rose-600"
                 )}>
                   {accuracy}%
@@ -257,7 +247,7 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
           </button>
         </div>
 
-        {/* Right Cluster: Mastery Status Pill + Lightbulb Insights + Star Bookmark */}
+        {/* Right Cluster: Mastery Status Pill + Star Bookmark */}
         <div className="flex items-center gap-1.5 shrink-0">
           {currentQuestion && (
             <div 
@@ -273,15 +263,16 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
           )}
           {currentQuestion && (
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 handleStarQuestion();
               }}
               className={cn(
-                "w-7 sm:w-7.5 h-7 sm:h-7.5 flex items-center justify-center rounded-xl border transition-all active:scale-90",
+                "w-7 h-7 flex items-center justify-center rounded-full transition-all active:scale-90 cursor-pointer",
                 currentQuestion.is_starred
-                  ? "bg-amber-50 border-amber-300 text-amber-500 shadow-xs ring-2 ring-amber-400/20"
-                  : "bg-slate-50/80 border-slate-200/70 text-slate-400 hover:text-amber-500 hover:bg-amber-50/50 hover:border-amber-200"
+                  ? "bg-amber-50 ring-1 ring-inset ring-amber-300/80 text-amber-500"
+                  : "bg-slate-100/80 hover:bg-amber-50 text-slate-400 hover:text-amber-500"
               )}
               title={currentQuestion.is_starred ? "Unstar Card" : "Star Card"}
             >
