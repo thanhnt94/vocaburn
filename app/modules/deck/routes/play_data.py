@@ -54,13 +54,14 @@ async def compute_deck_content_version(db: AsyncSession, deck_id: int, deck) -> 
                     + func.length(func.coalesce(Flashcard.others, ""))
                 ),
                 0
-            )
+            ),
+            func.coalesce(func.sum(func.coalesce(Flashcard.order_num, 0)), 0)
         ).where(Flashcard.deck_id == deck_id)
     )
-    cnt, total_len = res.one()
+    cnt, total_len, order_sum = res.one()
     ps_bytes = len(orjson.dumps(deck.practice_settings or {})) if getattr(deck, "practice_settings", None) else 0
     upd = int(deck.updated_at.timestamp()) if getattr(deck, "updated_at", None) else 0
-    return f"{cnt}:{total_len}:{ps_bytes}:{upd}"
+    return f"{cnt}:{total_len}:{order_sum}:{ps_bytes}:{upd}"
 
 router = APIRouter(tags=["Deck Play"])
 
@@ -464,7 +465,7 @@ async def get_deck_play_data(
         Flashcard.back_img,
         Flashcard.others,
         Flashcard.formulas,
-    ).where(Flashcard.deck_id == deck_id).order_by(Flashcard.id.asc())
+    ).where(Flashcard.deck_id == deck_id).order_by(func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc())
     card_res = await db.execute(card_stmt)
     deck_cards = list(card_res.all())
     card_original_index_map = {c.id: idx + 1 for idx, c in enumerate(deck_cards)}

@@ -98,7 +98,7 @@ async def get_next_card(request: Request, deck_id: int, data: dict, db: AsyncSes
             )
         )
         .where(Flashcard.deck_id == deck_id)
-        .order_by(Flashcard.id.asc())
+        .order_by(func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc())
     )
     rows = (await db.execute(stmt)).all()
     if not rows:

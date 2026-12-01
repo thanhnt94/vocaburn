@@ -29,7 +29,7 @@ class FlashcardDeck(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     
     category = relationship("Category", back_populates="decks")
-    cards = relationship("Flashcard", back_populates="deck", cascade="all, delete-orphan", order_by="Flashcard.id.asc()")
+    cards = relationship("Flashcard", back_populates="deck", cascade="all, delete-orphan", order_by="func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc()")
     tags = relationship("Tag", secondary="deck_tags", back_populates="decks")
     collaborators = relationship("DeckCollaborator", back_populates="deck", cascade="all, delete-orphan")
 
@@ -48,6 +48,7 @@ class Flashcard(Base):
     back = Column("back", Text, nullable=True)
     others = Column(JSON, nullable=True)
     formulas = Column(JSON, nullable=True)
+    order_num = Column(Integer, nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=True)
     
     deck = relationship("FlashcardDeck", back_populates="cards")

@@ -374,7 +374,7 @@ async def get_deck_cards(deck_id: int, request: Request, page: int = 1, size: in
     elif sort_by == "id_desc":
         query = query.order_by(Flashcard.id.desc())
     else:
-        query = query.order_by(Flashcard.id.asc())
+        query = query.order_by(func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc())
     
     # Count total for pagination
     count_res = await db.execute(select(func.count()).select_from(query.subquery()))
@@ -888,7 +888,7 @@ async def delete_duplicates(request: Request, deck_id: int, db: AsyncSession = D
         return JSONResponse(status_code=403, content={"error": "Not authorized"})
         
     cards_res = await db.execute(
-        select(Flashcard).where(Flashcard.deck_id == deck_id).order_by(Flashcard.id.asc())
+        select(Flashcard).where(Flashcard.deck_id == deck_id).order_by(func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc())
     )
     cards = cards_res.scalars().all()
     
