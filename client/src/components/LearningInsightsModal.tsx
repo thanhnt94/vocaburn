@@ -4,7 +4,8 @@ import {
   Sparkles, StickyNote, MessageSquare, BarChart3, Volume2, X, ChevronLeft, 
   ChevronRight, Edit2, Edit3, Check, Copy, Trash2, Send, ThumbsUp, 
   CornerDownRight, CheckCircle2, XCircle, Clock, RotateCcw, AlertCircle, 
-  Heart, Flame, Target, Timer, ArrowUpDown, ArrowUp, ArrowDown, Layers
+  Heart, Flame, Target, Timer, ArrowUpDown, ArrowUp, ArrowDown, Layers,
+  Eye, Brain, CheckSquare, Keyboard, Headphones, Calendar
 } from 'lucide-react'
 import axios from 'axios'
 import ReactMarkdown from 'react-markdown'
@@ -1346,8 +1347,8 @@ export default function LearningInsightsModal({
           </div>
 
           {/* 5-Tab Switcher */}
-          <div className="px-3 sm:px-4 py-2 bg-slate-50/80 border-b border-slate-150/70 shrink-0">
-            <div className="grid grid-cols-5 gap-1 p-1 bg-slate-200/60 rounded-2xl">
+          <div className="px-3 sm:px-4 py-2 bg-white border-b border-slate-200/70 shrink-0">
+            <div className="grid grid-cols-5 gap-1 p-1 bg-slate-100 rounded-2xl">
               {tabsList.map(tab => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -1356,10 +1357,10 @@ export default function LearningInsightsModal({
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
                     className={cn(
-                      "relative py-1.5 px-2 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer select-none",
+                      "relative py-1.5 px-1.5 rounded-xl text-[10px] sm:text-xs font-extrabold uppercase tracking-wider flex items-center justify-center gap-1 transition-all cursor-pointer select-none focus:outline-none",
                       isActive
-                        ? "bg-white text-slate-900 shadow-sm border border-slate-200/80"
-                        : "text-slate-500 hover:text-slate-800 hover:bg-white/50"
+                        ? "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/70"
+                        : "text-slate-500 hover:text-slate-800 hover:bg-white/60"
                     )}
                   >
                     <tab.icon className={cn("w-3.5 h-3.5 transition-colors shrink-0", isActive ? tab.color : "text-slate-400")} />
@@ -1379,7 +1380,7 @@ export default function LearningInsightsModal({
           </div>
 
           {/* Modal Body */}
-          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 custom-scrollbar min-h-0 space-y-4">
+          <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 bg-slate-50/70 custom-scrollbar min-h-0 space-y-4">
             {/* ─────────────────────────────────────────────────────────────
                 TAB 0: CARD CONTENT (Front & Back)
                ───────────────────────────────────────────────────────────── */}
@@ -1392,16 +1393,16 @@ export default function LearningInsightsModal({
               return (
                 <div className="space-y-3 animate-in fade-in duration-200">
                   {/* Front Side */}
-                  <div className="rounded-2xl border border-indigo-200/70 bg-indigo-50/40 p-4 space-y-2.5">
+                  <div className="rounded-2xl border border-slate-200/80 bg-white p-4 space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-black uppercase tracking-wider">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200/70 text-[10px] font-extrabold uppercase tracking-wider">
                         Front
                       </span>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => handleCopyText('card-front', frontText)}
-                          className="w-7 h-7 rounded-lg bg-white/90 hover:bg-white border border-slate-200/80 text-slate-500 hover:text-indigo-600 flex items-center justify-center transition-all cursor-pointer"
+                          className="w-7 h-7 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-500 hover:text-indigo-600 flex items-center justify-center transition-all cursor-pointer"
                           title="Copy front text"
                         >
                           {copiedId === 'card-front' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1409,7 +1410,7 @@ export default function LearningInsightsModal({
                         <button
                           type="button"
                           onClick={() => speakWithEdgeTTS(frontText)}
-                          className="w-7 h-7 rounded-lg bg-white/90 hover:bg-white border border-slate-200/80 text-slate-500 hover:text-indigo-600 flex items-center justify-center transition-all cursor-pointer"
+                          className="w-7 h-7 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-500 hover:text-indigo-600 flex items-center justify-center transition-all cursor-pointer"
                           title="Speak front"
                         >
                           <Volume2 className="w-3.5 h-3.5" />
@@ -1430,16 +1431,16 @@ export default function LearningInsightsModal({
                   </div>
 
                   {/* Back Side */}
-                  <div className="rounded-2xl border border-emerald-200/70 bg-emerald-50/40 p-4 space-y-2.5">
+                  <div className="rounded-2xl border border-slate-200/80 bg-white p-4 space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black uppercase tracking-wider">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/70 text-[10px] font-extrabold uppercase tracking-wider">
                         Back
                       </span>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => handleCopyText('card-back', backText)}
-                          className="w-7 h-7 rounded-lg bg-white/90 hover:bg-white border border-slate-200/80 text-slate-500 hover:text-emerald-600 flex items-center justify-center transition-all cursor-pointer"
+                          className="w-7 h-7 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-500 hover:text-emerald-600 flex items-center justify-center transition-all cursor-pointer"
                           title="Copy back text"
                         >
                           {copiedId === 'card-back' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1447,17 +1448,18 @@ export default function LearningInsightsModal({
                         <button
                           type="button"
                           onClick={() => speakWithEdgeTTS(backText)}
-                          className="w-7 h-7 rounded-lg bg-white/90 hover:bg-white border border-slate-200/80 text-slate-500 hover:text-emerald-600 flex items-center justify-center transition-all cursor-pointer"
+                          className="w-7 h-7 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-500 hover:text-emerald-600 flex items-center justify-center transition-all cursor-pointer"
                           title="Speak back"
                         >
                           <Volume2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
-                    <div
-                      className="text-sm sm:text-[15px] font-medium text-slate-800 leading-relaxed break-words whitespace-pre-line"
-                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(parseBBCodeToHtml(backText || '—')) }}
-                    />
+                    <div className="text-sm sm:text-[15px] text-slate-800 leading-relaxed break-words">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeRaw]} components={MarkdownComponents}>
+                        {backText || '—'}
+                      </ReactMarkdown>
+                    </div>
                     {backImg && (
                       <img
                         src={resolveMediaUrl(backImg)}
@@ -1820,133 +1822,275 @@ export default function LearningInsightsModal({
             )}
 
             {/* ─────────────────────────────────────────────────────────────
-                TAB 4: STATS (FSRS Metrics, Rating Breakdown, Review Logs)
+                TAB 4: STATS (Synced with CardStatsModal telemetry style)
                ───────────────────────────────────────────────────────────── */}
-            {activeTab === 'stats' && (
-              <div className="space-y-4 animate-in fade-in duration-200">
-                {/* 4 Hero KPI Cards */}
-                {(() => {
-                  const statsObj = detailedStats || card.stats || {};
-                  const totalReviews = statsObj.total_reviews || statsObj.total || 0;
-                  const accuracy = statsObj.accuracy_percent || (totalReviews > 0 ? Math.round(((statsObj.correct || 0) / totalReviews) * 100) : 0);
-                  const totalTimeSec = Math.round(statsObj.total_time_seconds || 0);
-                  const avgTimeSec = Math.round(statsObj.avg_time_seconds || 0);
-                  const stability = card.fsrs?.stability ? `${card.fsrs.stability.toFixed(1)}d` : 'New';
-                  const difficulty = card.fsrs?.difficulty ? `${card.fsrs.difficulty.toFixed(1)}/10` : 'Default';
-                  const overdueInfo = formatOverdueTime(card.fsrs?.due);
+            {activeTab === 'stats' && (() => {
+              const logs: any[] = detailedStats?.history_logs || card.history_logs || [];
+              const cardStats = card.stats || {};
+              const apiStats = detailedStats || {};
+              const practiceSummary = card.practice_summary || {};
 
-                  return (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-150 text-center flex flex-col items-center justify-center">
-                        <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Reviews</span>
-                        <span className="text-base sm:text-lg font-black text-slate-800">{totalReviews}</span>
-                        <span className="text-[8.5px] font-bold text-emerald-600">Acc: {accuracy}%</span>
-                      </div>
+              const logAgain = logs.filter((l) => l.rating === 1).length;
+              const logHard = logs.filter((l) => l.rating === 2).length;
+              const logGood = logs.filter((l) => l.rating === 3).length;
+              const logEasy = logs.filter((l) => l.rating === 4).length;
 
-                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-150 text-center flex flex-col items-center justify-center">
-                        <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Study Time</span>
-                        <span className="text-base sm:text-lg font-black text-indigo-600">{totalTimeSec}s</span>
-                        <span className="text-[8.5px] font-bold text-slate-400">Avg {avgTimeSec}s</span>
-                      </div>
+              const again = Math.max(apiStats.again_count || 0, cardStats.again_count || 0, logAgain);
+              const hard = Math.max(apiStats.hard_count || 0, cardStats.hard_count || 0, logHard);
+              const good = Math.max(apiStats.good_count || 0, cardStats.good_count || 0, logGood);
+              const easy = Math.max(apiStats.easy_count || 0, cardStats.easy_count || 0, logEasy);
 
-                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-150 text-center flex flex-col items-center justify-center">
-                        <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Stability (S)</span>
-                        <span className="text-base sm:text-lg font-black text-purple-600">{stability}</span>
-                        <span className="text-[8.5px] font-bold text-slate-400">Diff: {difficulty}</span>
-                      </div>
+              const sumRatings = again + hard + good + easy;
+              const flashcardViews = Math.max(
+                apiStats.flashcard_count || 0,
+                apiStats.card_count || 0,
+                cardStats.flashcard_count || 0,
+                cardStats.card_count || 0,
+                sumRatings
+              );
+              const mcqViews = Math.max(apiStats.mcq_count || 0, cardStats.mcq_count || 0, practiceSummary.mcq_count || 0);
+              const mcqCorrect = Math.max(apiStats.mcq_correct || 0, cardStats.mcq_correct || 0, practiceSummary.mcq_correct || 0);
+              const typingViews = Math.max(apiStats.typing_count || 0, cardStats.typing_count || 0, practiceSummary.typing_count || 0);
+              const typingCorrect = Math.max(apiStats.typing_correct || 0, cardStats.typing_correct || 0, practiceSummary.typing_correct || 0);
+              const listeningViews = Math.max(apiStats.listening_count || 0, cardStats.listening_count || 0, practiceSummary.listening_count || 0);
+              const listeningCorrect = Math.max(apiStats.listening_correct || 0, cardStats.listening_correct || 0, practiceSummary.listening_correct || 0);
+              const totalPracticeViews = Math.max(
+                apiStats.total_practice || 0,
+                cardStats.total_practice || 0,
+                practiceSummary.total_attempts || 0,
+                mcqViews + typingViews + listeningViews
+              );
+              const otherDrillViews = Math.max(0, totalPracticeViews - (mcqViews + typingViews + listeningViews));
 
-                      <div className="p-3 rounded-2xl bg-slate-50 border border-slate-150 text-center flex flex-col items-center justify-center">
-                        <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Due Time</span>
-                        <span className={cn(
-                          "text-base sm:text-lg font-black",
-                          overdueInfo.overdue ? "text-rose-600" : "text-emerald-600"
-                        )}>
-                          {overdueInfo.relative}
-                        </span>
-                        <span className="text-[8.5px] font-bold text-slate-400 truncate max-w-[90px]" title={overdueInfo.full}>
-                          {overdueInfo.full}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })()}
+              const totalReviews = Math.max(
+                apiStats.total_reviews || 0,
+                apiStats.encounter_count || 0,
+                cardStats.encounter_count || 0,
+                cardStats.total || 0,
+                logs.length,
+                flashcardViews + totalPracticeViews
+              );
 
-                {/* Rating Distribution Breakdown */}
-                {(() => {
-                  const statsObj = detailedStats || card.stats || {};
-                  const again = statsObj.again_count || 0;
-                  const hard = statsObj.hard_count || 0;
-                  const good = statsObj.good_count || 0;
-                  const easy = statsObj.easy_count || 0;
+              const logTimeSec = logs.reduce(
+                (sum, l) => sum + (Number(l.active_time || l.time_taken || 0) || 0),
+                0
+              );
+              const totalTimeSec = Math.round(apiStats.total_time_seconds || logTimeSec || 0);
+              const avgTimeSec = Math.round(
+                apiStats.avg_time_seconds || (totalReviews > 0 ? totalTimeSec / totalReviews : 0)
+              );
 
-                  return (
-                    <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-150 space-y-2">
-                      <div className="flex items-center justify-between text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                        <span>FSRS Rating Distribution</span>
-                        <span>Again / Hard / Good / Easy</span>
-                      </div>
-                      <div className="grid grid-cols-4 gap-2">
-                        <div className="p-2 rounded-xl bg-rose-50 border border-rose-100 text-center text-rose-600">
-                          <span className="text-[9px] font-black uppercase block">Again</span>
-                          <span className="text-sm font-black">{again}</span>
-                        </div>
-                        <div className="p-2 rounded-xl bg-amber-50 border border-amber-100 text-center text-amber-600">
-                          <span className="text-[9px] font-black uppercase block">Hard</span>
-                          <span className="text-sm font-black">{hard}</span>
-                        </div>
-                        <div className="p-2 rounded-xl bg-indigo-50 border border-indigo-100 text-center text-indigo-600">
-                          <span className="text-[9px] font-black uppercase block">Good</span>
-                          <span className="text-sm font-black">{good}</span>
-                        </div>
-                        <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-100 text-center text-emerald-600">
-                          <span className="text-[9px] font-black uppercase block">Easy</span>
-                          <span className="text-sm font-black">{easy}</span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })()}
+              const stabilityText = card.fsrs?.stability ? `${Number(card.fsrs.stability).toFixed(1)}d` : 'New';
+              const difficultyText = card.fsrs?.difficulty ? `${Number(card.fsrs.difficulty).toFixed(1)}/10` : 'Default';
+              const overdueInfo = formatOverdueTime(card.fsrs?.due);
+              const firstLearned = card.fsrs?.first_learned ? formatRelativeTime(card.fsrs.first_learned).relative : null;
+              const lastReviewed = card.fsrs?.last_review ? formatRelativeTime(card.fsrs.last_review).relative : null;
+              const ratingBarTotal = Math.max(1, sumRatings);
 
-                {/* Review History Logs */}
-                {(() => {
-                  const logs = detailedStats?.history_logs || card.history_logs || [];
-                  if (!logs || logs.length === 0) {
-                    return (
-                      <div className="py-6 text-center text-[11px] font-semibold text-slate-400 italic bg-slate-50 rounded-2xl border border-slate-150">
-                        No review logs recorded yet for this card.
-                      </div>
-                    );
-                  }
-
-                  const ratingNames = { 1: 'Again', 2: 'Hard', 3: 'Good', 4: 'Easy' };
-                  const ratingColors = {
-                    1: 'bg-rose-50 text-rose-600 border-rose-100',
-                    2: 'bg-amber-50 text-amber-600 border-amber-100',
-                    3: 'bg-indigo-50 text-indigo-600 border-indigo-100',
-                    4: 'bg-emerald-50 text-emerald-600 border-emerald-100'
-                  };
-
-                  return (
-                    <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-150 space-y-2">
-                      <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest block">
-                        Recent Review History ({logs.length})
+              return (
+                <div className="space-y-3 animate-in fade-in duration-200">
+                  {/* 3-Column Core Telemetry Strip */}
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="rounded-2xl bg-white border border-slate-200/80 p-2.5 text-left">
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                        <Eye className="w-3 h-3 text-slate-400" />
+                        Total Views
                       </span>
-                      <div className="space-y-1.5 max-h-48 overflow-y-auto custom-scrollbar pr-1">
+                      <div className="text-lg font-black text-slate-900 tabular-nums mt-0.5">
+                        {totalReviews}
+                      </div>
+                      <span className="text-[10px] font-semibold text-slate-400 tabular-nums truncate block">
+                        {flashcardViews} FC · {totalPracticeViews} Prac
+                      </span>
+                    </div>
+
+                    <div className="rounded-2xl bg-white border border-slate-200/80 p-2.5 text-left">
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">
+                        Stability
+                      </span>
+                      <div className="text-lg font-black text-indigo-600 tabular-nums mt-0.5">
+                        {stabilityText}
+                      </div>
+                      <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
+                        Diff {difficultyText}
+                      </span>
+                    </div>
+
+                    <div className="rounded-2xl bg-white border border-slate-200/80 p-2.5 text-left">
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">
+                        Schedule
+                      </span>
+                      <div
+                        className={cn(
+                          'text-lg font-black tabular-nums mt-0.5 truncate',
+                          overdueInfo.overdue ? 'text-rose-600' : 'text-emerald-600'
+                        )}
+                      >
+                        {overdueInfo.relative}
+                      </div>
+                      <span
+                        className="text-[10px] font-semibold text-slate-400 truncate block"
+                        title={overdueInfo.full}
+                      >
+                        {overdueInfo.overdue ? 'Overdue' : 'Upcoming'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Time & Memory Metadata Strip */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-white border border-slate-200/80">
+                      <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <Clock className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-[9.5px] font-bold text-slate-400 uppercase block">
+                          Study Time
+                        </span>
+                        <span className="text-xs font-extrabold text-slate-800 tabular-nums">
+                          {totalTimeSec}s <span className="text-slate-400 font-semibold">(avg {avgTimeSec}s)</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 p-2.5 rounded-2xl bg-white border border-slate-200/80">
+                      <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                        <Calendar className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-[9.5px] font-bold text-slate-400 uppercase block">
+                          Last / First
+                        </span>
+                        <span className="text-xs font-extrabold text-slate-800 truncate block">
+                          {lastReviewed || 'Never'} {firstLearned ? `· ${firstLearned}` : ''}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Views Breakdown by Study Mode */}
+                  <div className="p-3 rounded-2xl bg-white border border-slate-200/80 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                        Views by Mode
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-400 tabular-nums">
+                        {totalReviews} total encounters
+                      </span>
+                    </div>
+                    <div className={cn('grid gap-1.5', otherDrillViews > 0 ? 'grid-cols-5' : 'grid-cols-4')}>
+                      <div className="rounded-xl bg-indigo-50/80 p-2 text-center">
+                        <Brain className="w-3.5 h-3.5 text-indigo-600 mx-auto mb-0.5" />
+                        <span className="text-[9px] font-extrabold text-indigo-700 uppercase block">Flash</span>
+                        <span className="text-sm font-black text-indigo-900 tabular-nums">{flashcardViews}</span>
+                      </div>
+                      <div className="rounded-xl bg-sky-50/80 p-2 text-center">
+                        <CheckSquare className="w-3.5 h-3.5 text-sky-600 mx-auto mb-0.5" />
+                        <span className="text-[9px] font-extrabold text-sky-700 uppercase block">MCQ</span>
+                        <span className="text-sm font-black text-sky-900 tabular-nums">{mcqViews}</span>
+                        {mcqViews > 0 && (
+                          <span className="text-[8.5px] font-bold text-sky-600 block tabular-nums">{mcqCorrect}/{mcqViews}</span>
+                        )}
+                      </div>
+                      <div className="rounded-xl bg-emerald-50/80 p-2 text-center">
+                        <Keyboard className="w-3.5 h-3.5 text-emerald-600 mx-auto mb-0.5" />
+                        <span className="text-[9px] font-extrabold text-emerald-700 uppercase block">Type</span>
+                        <span className="text-sm font-black text-emerald-900 tabular-nums">{typingViews}</span>
+                        {typingViews > 0 && (
+                          <span className="text-[8.5px] font-bold text-emerald-600 block tabular-nums">{typingCorrect}/{typingViews}</span>
+                        )}
+                      </div>
+                      <div className="rounded-xl bg-amber-50/80 p-2 text-center">
+                        <Headphones className="w-3.5 h-3.5 text-amber-600 mx-auto mb-0.5" />
+                        <span className="text-[9px] font-extrabold text-amber-700 uppercase block">Listen</span>
+                        <span className="text-sm font-black text-amber-900 tabular-nums">{listeningViews}</span>
+                        {listeningViews > 0 && (
+                          <span className="text-[8.5px] font-bold text-amber-600 block tabular-nums">{listeningCorrect}/{listeningViews}</span>
+                        )}
+                      </div>
+                      {otherDrillViews > 0 && (
+                        <div className="rounded-xl bg-rose-50/80 p-2 text-center">
+                          <Sparkles className="w-3.5 h-3.5 text-rose-600 mx-auto mb-0.5" />
+                          <span className="text-[9px] font-extrabold text-rose-700 uppercase block">Drill</span>
+                          <span className="text-sm font-black text-rose-900 tabular-nums">{otherDrillViews}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Rating Distribution Stacked Bar + Pills */}
+                  <div className="p-3 rounded-2xl bg-white border border-slate-200/80 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                        Rating Breakdown
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-400 tabular-nums">
+                        {sumRatings} total ratings
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden flex">
+                      {sumRatings > 0 ? (
+                        <>
+                          {again > 0 && <div className="h-full bg-rose-500" style={{ width: `${(again / ratingBarTotal) * 100}%` }} />}
+                          {hard > 0 && <div className="h-full bg-amber-400" style={{ width: `${(hard / ratingBarTotal) * 100}%` }} />}
+                          {good > 0 && <div className="h-full bg-indigo-500" style={{ width: `${(good / ratingBarTotal) * 100}%` }} />}
+                          {easy > 0 && <div className="h-full bg-emerald-500" style={{ width: `${(easy / ratingBarTotal) * 100}%` }} />}
+                        </>
+                      ) : (
+                        <div className="h-full w-full bg-slate-200/70" />
+                      )}
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {[
+                        { label: 'Again', val: again, cls: 'bg-rose-50 text-rose-600' },
+                        { label: 'Hard', val: hard, cls: 'bg-amber-50 text-amber-700' },
+                        { label: 'Good', val: good, cls: 'bg-indigo-50 text-indigo-600' },
+                        { label: 'Easy', val: easy, cls: 'bg-emerald-50 text-emerald-700' }
+                      ].map((r) => (
+                        <div key={r.label} className={cn('rounded-xl py-1.5 px-1 text-center', r.cls)}>
+                          <span className="text-[9px] font-extrabold uppercase block opacity-80">{r.label}</span>
+                          <span className="text-sm font-black tabular-nums">{r.val}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Review Timeline */}
+                  <div className="p-3 rounded-2xl bg-white border border-slate-200/80 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                        Review Timeline ({logs.length})
+                      </span>
+                      {isStatsLoading && (
+                        <span className="text-[10px] font-semibold text-indigo-500 animate-pulse">Syncing...</span>
+                      )}
+                    </div>
+                    {logs.length === 0 ? (
+                      <div className="py-5 text-center text-xs font-medium text-slate-400">
+                        {isStatsLoading ? 'Loading review history...' : 'No review logs recorded yet for this card.'}
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1 custom-scrollbar">
                         {logs.slice(0, 15).map((log: any, i: number) => {
-                          const rName = ratingNames[log.rating as keyof typeof ratingNames] || `Rating ${log.rating || '?'}`;
-                          const rColor = ratingColors[log.rating as keyof typeof ratingColors] || 'bg-slate-100 text-slate-600';
+                          const rMap: Record<number, { name: string; cls: string }> = {
+                            1: { name: 'Again', cls: 'bg-rose-50 text-rose-600' },
+                            2: { name: 'Hard', cls: 'bg-amber-50 text-amber-700' },
+                            3: { name: 'Good', cls: 'bg-indigo-50 text-indigo-600' },
+                            4: { name: 'Easy', cls: 'bg-emerald-50 text-emerald-700' }
+                          };
+                          const meta = rMap[log.rating] || { name: `Rate ${log.rating ?? '?'}`, cls: 'bg-slate-100 text-slate-600' };
                           return (
-                            <div key={log.id || i} className="flex items-center justify-between p-2 rounded-xl bg-white border border-slate-100 text-[10px]">
+                            <div key={log.id || i} className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-slate-50/80 text-[11px]">
                               <div className="flex items-center gap-2">
-                                <span className={cn("px-2 py-0.5 rounded-md font-black uppercase border text-[8.5px]", rColor)}>
-                                  {rName}
+                                <span className={cn('px-2 py-0.5 rounded-lg font-extrabold text-[10px]', meta.cls)}>
+                                  {meta.name}
                                 </span>
-                                <span className="font-bold text-slate-600">
+                                <span className="font-semibold text-slate-600">
                                   {log.created_at ? formatRelativeTime(log.created_at).relative : 'Recent'}
                                 </span>
                               </div>
-                              <div className="flex items-center gap-2 font-bold text-slate-400">
-                                <span>⏱️ {log.active_time || log.time_taken || 0}s</span>
+                              <div className="flex items-center gap-2 font-bold text-slate-400 tabular-nums">
+                                <span>{log.active_time || log.time_taken || 0}s</span>
                                 {log.is_correct ? (
                                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                                 ) : (
@@ -1957,11 +2101,11 @@ export default function LearningInsightsModal({
                           );
                         })}
                       </div>
-                    </div>
-                  );
-                })()}
-              </div>
-            )}
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Footer Bar */}
