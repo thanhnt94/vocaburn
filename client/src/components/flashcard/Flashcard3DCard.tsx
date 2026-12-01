@@ -221,31 +221,20 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
             </div>
           )}
 
-          {/* Review Frequency / View Count Chip */}
+          {/* Review Frequency / View Count Chip (total encounters across all modes) */}
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               handleOpenCardHub?.('stats');
             }}
-            className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-slate-100/75 hover:bg-slate-200/70 text-[10.5px] font-bold text-slate-500 transition-all active:scale-95 cursor-pointer group"
-            title={`Reviewed ${reviewCount} times (${correctCount} correct${accuracy !== null ? `, ${accuracy}% accuracy` : ''}). Click for card stats.`}
+            className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-slate-100/75 hover:bg-slate-200/70 text-[11px] font-bold text-slate-600 transition-all active:scale-95 cursor-pointer group"
+            title={`Viewed ${reviewCount} times across all study modes. Click for detailed breakdown.`}
           >
             <Eye className="w-3.5 h-3.5 shrink-0 text-slate-400 group-hover:text-indigo-500 transition-colors" />
             <span className="font-extrabold text-slate-700 tabular-nums">
               {reviewCount}
             </span>
-            {accuracy !== null && (
-              <>
-                <span className="text-slate-300 text-[9px]">•</span>
-                <span className={cn(
-                  "font-extrabold tabular-nums text-[10px]",
-                  accuracy >= 80 ? "text-emerald-600" : accuracy >= 50 ? "text-amber-600" : "text-rose-600"
-                )}>
-                  {accuracy}%
-                </span>
-              </>
-            )}
           </button>
         </div>
 

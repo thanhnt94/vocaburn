@@ -513,7 +513,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
             <button
               type="button"
               onClick={handleLocate}
-              className="h-8 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 transition-all whitespace-nowrap"
+              className="h-8 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 transition-all whitespace-nowrap"
               title={jumpInput.trim() ? `Locate card #${jumpInput.trim()}` : 'Scroll to current card'}
             >
               <Target className="w-3.5 h-3.5" />
@@ -748,7 +748,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
                   className={cn(
                     "relative aspect-square rounded-xl border flex flex-col items-center justify-center p-1 transition-all duration-150 active:scale-95 group cursor-pointer select-none",
                     isActive
-                      ? "bg-slate-900 text-white border-slate-900 ring-2 ring-slate-900/20 z-10"
+                      ? "bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-500/25 z-10"
                       : isLocated
                       ? "bg-orange-50 border-orange-400 text-orange-950 ring-2 ring-orange-400/50 z-10"
                       : tileClass

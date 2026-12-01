@@ -11,7 +11,12 @@ import {
   Activity,
   Sparkles,
   Calendar,
-  ExternalLink
+  ExternalLink,
+  Eye,
+  Brain,
+  CheckSquare,
+  Keyboard,
+  Headphones
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { usePreventPullToRefresh } from '@/hooks/usePreventPullToRefresh'
@@ -85,21 +90,36 @@ export const CardStatsModal: React.FC<CardStatsModalProps> = ({
   const easy = Math.max(apiStats.easy_count || 0, cardStats.easy_count || 0, logEasy)
 
   const sumRatings = again + hard + good + easy
-  const totalReviews = Math.max(
-    apiStats.total_reviews || 0,
-    cardStats.total || 0,
-    logs.length,
+  const practiceSummary = card.practice_summary || {}
+  const flashcardViews = Math.max(
+    apiStats.flashcard_count || 0,
+    apiStats.card_count || 0,
+    cardStats.flashcard_count || 0,
+    cardStats.card_count || 0,
     sumRatings
   )
-  const correctFromLogs = logs.filter((l) => l.is_correct || (l.rating && l.rating >= 3)).length
-  const correctCount = Math.max(
-    apiStats.correct || 0,
-    cardStats.correct || 0,
-    correctFromLogs
+  const mcqViews = Math.max(apiStats.mcq_count || 0, cardStats.mcq_count || 0, practiceSummary.mcq_count || 0)
+  const mcqCorrect = Math.max(apiStats.mcq_correct || 0, cardStats.mcq_correct || 0, practiceSummary.mcq_correct || 0)
+  const typingViews = Math.max(apiStats.typing_count || 0, cardStats.typing_count || 0, practiceSummary.typing_count || 0)
+  const typingCorrect = Math.max(apiStats.typing_correct || 0, cardStats.typing_correct || 0, practiceSummary.typing_correct || 0)
+  const listeningViews = Math.max(apiStats.listening_count || 0, cardStats.listening_count || 0, practiceSummary.listening_count || 0)
+  const listeningCorrect = Math.max(apiStats.listening_correct || 0, cardStats.listening_correct || 0, practiceSummary.listening_correct || 0)
+  const totalPracticeViews = Math.max(
+    apiStats.total_practice || 0,
+    cardStats.total_practice || 0,
+    practiceSummary.total_attempts || 0,
+    mcqViews + typingViews + listeningViews
   )
-  const accuracy =
-    apiStats.accuracy_percent ??
-    (totalReviews > 0 ? Math.min(100, Math.round((correctCount / totalReviews) * 100)) : 0)
+  const otherDrillViews = Math.max(0, totalPracticeViews - (mcqViews + typingViews + listeningViews))
+
+  const totalReviews = Math.max(
+    apiStats.total_reviews || 0,
+    apiStats.encounter_count || 0,
+    cardStats.encounter_count || 0,
+    cardStats.total || 0,
+    logs.length,
+    flashcardViews + totalPracticeViews
+  )
 
   const logTimeSec = logs.reduce(
     (sum, l) => sum + (Number(l.active_time || l.time_taken || 0) || 0),
@@ -193,25 +213,15 @@ export const CardStatsModal: React.FC<CardStatsModalProps> = ({
               {/* 3-Column Core Telemetry Strip */}
               <div className="grid grid-cols-3 gap-2">
                 <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-2.5 text-left">
-                  <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 block">
-                    Accuracy
+                  <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <Eye className="w-3 h-3 text-slate-400" />
+                    Total Views
                   </span>
-                  <div className="flex items-baseline gap-1 mt-0.5">
-                    <span
-                      className={cn(
-                        'text-lg font-black tabular-nums',
-                        accuracy >= 80
-                          ? 'text-emerald-600'
-                          : accuracy >= 50
-                          ? 'text-amber-600'
-                          : 'text-rose-600'
-                      )}
-                    >
-                      {accuracy}%
-                    </span>
+                  <div className="text-lg font-black text-slate-900 tabular-nums mt-0.5">
+                    {totalReviews}
                   </div>
-                  <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
-                    {totalReviews} {totalReviews === 1 ? 'review' : 'reviews'}
+                  <span className="text-[10px] font-semibold text-slate-400 tabular-nums truncate block">
+                    {flashcardViews} FC · {totalPracticeViews} Prac
                   </span>
                 </div>
 
@@ -279,6 +289,82 @@ export const CardStatsModal: React.FC<CardStatsModalProps> = ({
                       {lastReviewed || 'Never'} {firstLearned ? `· ${firstLearned}` : ''}
                     </span>
                   </div>
+                </div>
+              </div>
+
+              {/* Views Breakdown by Study Mode */}
+              <div className="p-3 rounded-2xl bg-white border border-slate-200/80 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                    Views by Mode
+                  </span>
+                  <span className="text-[10px] font-bold text-slate-400 tabular-nums">
+                    {totalReviews} total encounters
+                  </span>
+                </div>
+                <div className={cn('grid gap-1.5', otherDrillViews > 0 ? 'grid-cols-5' : 'grid-cols-4')}>
+                  <div className="rounded-xl bg-indigo-50/80 p-2 text-center">
+                    <Brain className="w-3.5 h-3.5 text-indigo-600 mx-auto mb-0.5" />
+                    <span className="text-[9px] font-extrabold text-indigo-700 uppercase block">
+                      Flash
+                    </span>
+                    <span className="text-sm font-black text-indigo-900 tabular-nums">
+                      {flashcardViews}
+                    </span>
+                  </div>
+                  <div className="rounded-xl bg-sky-50/80 p-2 text-center">
+                    <CheckSquare className="w-3.5 h-3.5 text-sky-600 mx-auto mb-0.5" />
+                    <span className="text-[9px] font-extrabold text-sky-700 uppercase block">
+                      MCQ
+                    </span>
+                    <span className="text-sm font-black text-sky-900 tabular-nums">
+                      {mcqViews}
+                    </span>
+                    {mcqViews > 0 && (
+                      <span className="text-[8.5px] font-bold text-sky-600 block tabular-nums">
+                        {mcqCorrect}/{mcqViews}
+                      </span>
+                    )}
+                  </div>
+                  <div className="rounded-xl bg-emerald-50/80 p-2 text-center">
+                    <Keyboard className="w-3.5 h-3.5 text-emerald-600 mx-auto mb-0.5" />
+                    <span className="text-[9px] font-extrabold text-emerald-700 uppercase block">
+                      Type
+                    </span>
+                    <span className="text-sm font-black text-emerald-900 tabular-nums">
+                      {typingViews}
+                    </span>
+                    {typingViews > 0 && (
+                      <span className="text-[8.5px] font-bold text-emerald-600 block tabular-nums">
+                        {typingCorrect}/{typingViews}
+                      </span>
+                    )}
+                  </div>
+                  <div className="rounded-xl bg-amber-50/80 p-2 text-center">
+                    <Headphones className="w-3.5 h-3.5 text-amber-600 mx-auto mb-0.5" />
+                    <span className="text-[9px] font-extrabold text-amber-700 uppercase block">
+                      Listen
+                    </span>
+                    <span className="text-sm font-black text-amber-900 tabular-nums">
+                      {listeningViews}
+                    </span>
+                    {listeningViews > 0 && (
+                      <span className="text-[8.5px] font-bold text-amber-600 block tabular-nums">
+                        {listeningCorrect}/{listeningViews}
+                      </span>
+                    )}
+                  </div>
+                  {otherDrillViews > 0 && (
+                    <div className="rounded-xl bg-rose-50/80 p-2 text-center">
+                      <Sparkles className="w-3.5 h-3.5 text-rose-600 mx-auto mb-0.5" />
+                      <span className="text-[9px] font-extrabold text-rose-700 uppercase block">
+                        Drill
+                      </span>
+                      <span className="text-sm font-black text-rose-900 tabular-nums">
+                        {otherDrillViews}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
