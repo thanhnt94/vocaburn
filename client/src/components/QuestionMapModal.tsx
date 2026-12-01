@@ -92,7 +92,7 @@ export const QuestionMapModal: React.FC<QuestionMapModalProps> = ({
             {/* Header */}
             <header
               style={{ paddingTop: 'max(10px, env(safe-area-inset-top))' }}
-              className="flex-shrink-0 z-[120] bg-white/95 backdrop-blur-2xl border-b border-slate-100/80 px-3.5 pb-2.5 flex items-center justify-between shadow-[0_1px_16px_rgba(99,102,241,0.04)]"
+              className="flex-shrink-0 z-[120] bg-white border-b border-slate-100 px-3.5 pb-2.5 flex items-center justify-between"
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <button
@@ -132,7 +132,7 @@ export const QuestionMapModal: React.FC<QuestionMapModalProps> = ({
             <div
               ref={drawerRef}
               style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
-              className="flex-1 min-h-0 flex flex-col px-3 pt-3 overflow-y-auto custom-scrollbar"
+              className="flex-1 min-h-0 flex flex-col overflow-hidden bg-slate-100/75"
             >
               <QuestionMapGrid
                 questions={questions}

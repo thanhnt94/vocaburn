@@ -94,7 +94,10 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
 
   const [internalFilterMode, setInternalFilterMode] = useState<FilterMapMode>('all')
   const [jumpInput, setJumpInput] = useState('')
+  const [locatedSessionIndex, setLocatedSessionIndex] = useState<number | null>(null)
   const activeCardRef = useRef<HTMLButtonElement | null>(null)
+  const cardRefsMap = useRef<Map<number, HTMLButtonElement>>(new Map())
+  const locateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const activeFilterMode = filterMode !== undefined ? filterMode : internalFilterMode
   const activeSetFilterMode = setFilterMode !== undefined ? setFilterMode : setInternalFilterMode
@@ -352,6 +355,51 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
     return () => clearTimeout(timer)
   }, [currentIndex, activeFilterMode, selectedGroupVal])
 
+  useEffect(() => {
+    return () => {
+      if (locateTimerRef.current) clearTimeout(locateTimerRef.current)
+    }
+  }, [])
+
+  const handleLocate = () => {
+    const trimmed = jumpInput.trim()
+    if (trimmed) {
+      const targetNum = parseInt(trimmed, 10)
+      if (!Number.isNaN(targetNum)) {
+        const allMapped = (questions || []).map((q, idx) => ({
+          sessionIndex: idx,
+          deckNumber: typeof q.original_index === 'number' && q.original_index > 0 ? q.original_index : idx + 1,
+        }))
+        const match = allMapped.find((item) => item.deckNumber === targetNum)
+        if (match) {
+          const isCurrentlyVisible = filteredQuestions.some((q) => q.sessionIndex === match.sessionIndex)
+          if (!isCurrentlyVisible) {
+            activeSetFilterMode('all')
+            setSelectedGroupVal('all')
+          }
+          setLocatedSessionIndex(match.sessionIndex)
+          if (locateTimerRef.current) clearTimeout(locateTimerRef.current)
+          locateTimerRef.current = setTimeout(() => setLocatedSessionIndex(null), 2400)
+          setTimeout(() => {
+            const el = cardRefsMap.current.get(match.sessionIndex)
+            el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }, isCurrentlyVisible ? 30 : 120)
+          return
+        }
+      }
+    }
+
+    // Empty input: locate current active card (reset filter if hidden)
+    const isActiveVisible = filteredQuestions.some((q) => q.sessionIndex === currentIndex)
+    if (!isActiveVisible) {
+      activeSetFilterMode('all')
+      setSelectedGroupVal('all')
+    }
+    setTimeout(() => {
+      activeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, isActiveVisible ? 30 : 120)
+  }
+
   const getBaseLearningStatus = (item: Question): CardLifecycleState => {
     return getCardLifecycleState(item)
   }
@@ -444,10 +492,10 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
   ]
 
   return (
-    <div className="space-y-1.5 flex flex-col h-full min-h-0">
-      {/* ── Compact Control Bar (Zero horizontal scroll, dropdown-first) ── */}
-      <div className="flex flex-col gap-1.5 flex-shrink-0">
-        {/* Row 1: Jump to Card Input + Locate Current */}
+    <div className="flex flex-col h-full min-h-0">
+      {/* ── Pinned Control Header (Crisp white surface separated from card grid) ── */}
+      <div className="flex flex-col gap-2 flex-shrink-0 bg-white px-3 pt-2.5 pb-2.5 border-b border-slate-200/80 shadow-[0_4px_12px_-6px_rgba(15,23,42,0.08)] z-10">
+        {/* Row 1: Jump to Card Input + Locate */}
         {showFiltersInline && (
           <div className="flex items-center gap-1.5">
             <form onSubmit={handleJumpSubmit} className="relative flex items-center flex-1 min-w-0">
@@ -458,17 +506,17 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
                 value={jumpInput}
                 onChange={(e) => setJumpInput(e.target.value)}
                 placeholder={`Jump to #1–${maxDeckNumber || totalCards}...`}
-                className="w-full h-7.5 pl-7 pr-2 text-[11px] font-bold bg-slate-50/80 border border-slate-200/80 rounded-xl placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 text-slate-700 tabular-nums"
+                className="w-full h-8 pl-7.5 pr-2 text-[11.5px] font-bold bg-slate-100/80 border border-slate-200/70 rounded-xl placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/10 text-slate-800 tabular-nums transition-all"
               />
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
             </form>
             <button
               type="button"
-              onClick={() => activeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-              className="h-7.5 px-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[10.5px] font-black flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition-all whitespace-nowrap"
-              title="Scroll to current card"
+              onClick={handleLocate}
+              className="h-8 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95 transition-all whitespace-nowrap"
+              title={jumpInput.trim() ? `Locate card #${jumpInput.trim()}` : 'Scroll to current card'}
             >
-              <Target className="w-3 h-3" />
+              <Target className="w-3.5 h-3.5" />
               <span>Locate</span>
             </button>
           </div>
@@ -571,8 +619,8 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
         )}
       </div>
 
-      {/* ── Modern Squircle Card Grid ── */}
-      <div className="flex-1 min-h-0 overflow-y-auto pr-0.5 custom-scrollbar">
+      {/* ── Modern Flat Card Grid on Contrast Canvas ── */}
+      <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 custom-scrollbar">
         {filteredQuestions.length === 0 ? (
           categoryFilteredQuestions.length === 0 && selectedGroupVal !== 'all' ? (
             <div className="py-12 flex flex-col items-center justify-center text-center p-4 gap-3 bg-indigo-50/50 rounded-2xl border border-indigo-100/80 my-4">
@@ -658,45 +706,51 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
                 return Number(selectedOptIdx) === 3
               })()
 
-              // Tile Styling Decision
-              let tileClass = "bg-white border-slate-200/90 text-slate-800 hover:border-indigo-300 hover:bg-slate-50/80 shadow-2xs"
+              // Tile Styling Decision (Clean flat tiles on slate-100 canvas)
+              let tileClass = "bg-white border-slate-200/80 text-slate-800 hover:border-indigo-300 hover:bg-slate-50"
               if (q.is_ignored) {
-                tileClass = "bg-slate-100/70 border-slate-200 text-slate-400 opacity-60 line-through cursor-not-allowed"
+                tileClass = "bg-slate-200/60 border-slate-200/80 text-slate-400 opacity-60 line-through cursor-not-allowed"
               } else if (hasAttemptedThisSession) {
                 if (isPractice) {
                   tileClass = isCorrectAnswer
-                    ? "bg-emerald-500 border-emerald-600 text-white shadow-sm font-black"
-                    : "bg-rose-500 border-rose-600 text-white shadow-sm font-black"
+                    ? "bg-emerald-500 border-emerald-600 text-white font-bold"
+                    : "bg-rose-500 border-rose-600 text-white font-bold"
                 } else {
-                  tileClass = "bg-indigo-50 border-indigo-300 text-indigo-950 font-black shadow-2xs"
+                  tileClass = "bg-indigo-50 border-indigo-200 text-indigo-950 font-bold"
                 }
               } else if (st === 'due') {
-                tileClass = "bg-rose-50/80 border-rose-300 text-rose-950 hover:bg-rose-100 hover:border-rose-400 shadow-2xs"
+                tileClass = "bg-rose-50/90 border-rose-200/90 text-rose-950 hover:bg-rose-100/80"
               } else if (st === 'learn') {
-                tileClass = "bg-emerald-50/70 border-emerald-200/90 text-emerald-950 hover:bg-emerald-100/70 hover:border-emerald-300 shadow-2xs"
+                tileClass = "bg-emerald-50/80 border-emerald-200/80 text-emerald-950 hover:bg-emerald-100/70"
               } else if (st === 'drill') {
-                tileClass = "bg-purple-50/70 border-purple-200/90 text-purple-950 hover:bg-purple-100/70 hover:border-purple-300 shadow-2xs"
+                tileClass = "bg-purple-50/80 border-purple-200/80 text-purple-950 hover:bg-purple-100/70"
               } else if (st === 'practice') {
-                tileClass = "bg-sky-50/70 border-sky-200/90 text-sky-950 hover:bg-sky-100/70 hover:border-sky-300 shadow-2xs"
+                tileClass = "bg-sky-50/80 border-sky-200/80 text-sky-950 hover:bg-sky-100/70"
               } else if (st === 'skim') {
-                tileClass = "bg-amber-50/70 border-amber-200/90 text-amber-950 hover:bg-amber-100/70 hover:border-amber-300 shadow-2xs"
-              } else {
-                tileClass = "bg-slate-50 border-slate-200/80 text-slate-800 hover:bg-slate-100 hover:border-slate-300 shadow-2xs"
+                tileClass = "bg-amber-50/90 border-amber-200/80 text-amber-950 hover:bg-amber-100/70"
               }
+
+              const isLocated = locatedSessionIndex === i
 
               return (
                 <button
                   key={i}
-                  ref={isActive ? activeCardRef : null}
+                  ref={(el) => {
+                    if (el) cardRefsMap.current.set(i, el)
+                    else cardRefsMap.current.delete(i)
+                    if (isActive) activeCardRef.current = el
+                  }}
                   onClick={(e) => {
                     e.stopPropagation()
                     navigateToQuestion(i)
                     setIsMapOpen(false)
                   }}
                   className={cn(
-                    "relative aspect-square rounded-2xl border flex flex-col items-center justify-center p-1 transition-all duration-150 active:scale-95 group cursor-pointer select-none",
+                    "relative aspect-square rounded-xl border flex flex-col items-center justify-center p-1 transition-all duration-150 active:scale-95 group cursor-pointer select-none",
                     isActive
-                      ? "bg-gradient-to-b from-indigo-600 to-indigo-700 text-white border-indigo-500 shadow-lg shadow-indigo-600/30 scale-105 z-20 ring-4 ring-indigo-500/25"
+                      ? "bg-slate-900 text-white border-slate-900 ring-2 ring-slate-900/20 z-10"
+                      : isLocated
+                      ? "bg-orange-50 border-orange-400 text-orange-950 ring-2 ring-orange-400/50 z-10"
                       : tileClass
                   )}
                 >
