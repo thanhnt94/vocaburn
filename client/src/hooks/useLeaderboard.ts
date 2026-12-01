@@ -4,7 +4,7 @@ import axios from 'axios'
 export type LeaderboardTimeFilter = 'today' | 'week' | 'month' | 'all_time'
 export type LeaderboardType = 'xp' | 'streak' | 'questions' | 'time' | 'accuracy'
 
-export function useLeaderboard() {
+export function useLeaderboard(enabled = true) {
   const [leaderboardTimeFilter, setLeaderboardTimeFilter] = useState<LeaderboardTimeFilter>('week')
   const [leaderboardType, setLeaderboardType] = useState<LeaderboardType>('xp')
   const [leaderboardData, setLeaderboardData] = useState<any>(null)
@@ -58,6 +58,7 @@ export function useLeaderboard() {
   }
 
   useEffect(() => {
+    if (!enabled) return
     let isMounted = true
     const load = async () => {
       setIsLeaderboardLoading(true)
@@ -80,7 +81,7 @@ export function useLeaderboard() {
     return () => {
       isMounted = false
     }
-  }, [leaderboardTimeFilter])
+  }, [leaderboardTimeFilter, enabled])
 
   return {
     leaderboardTimeFilter,

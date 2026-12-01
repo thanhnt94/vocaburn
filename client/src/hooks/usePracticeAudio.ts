@@ -262,15 +262,29 @@ export function usePracticeAudio({
     }
 
     // ── STEP 1: CHECK IF AUDIO URL ALREADY EXISTS (CACHE-FIRST) ──
+    const isValidAudioUrl = (val: string): boolean => {
+      const s = val.trim()
+      if (!s) return false
+      if (s.startsWith('/') || s.startsWith('http://') || s.startsWith('https://') || s.startsWith('data:') || s.startsWith('blob:')) {
+        return true
+      }
+      return !s.includes('[') && !s.includes(' ') && /\.(mp3|wav|ogg|m4a|aac|webm|opus)(\?.*)?$/i.test(s)
+    }
+
     let audioUrl = getCardFieldValue(qAny, cfg.urlCol)
+    if (audioUrl && !isValidAudioUrl(audioUrl)) {
+      audioUrl = ''
+    }
 
     // Check standard front / back aliases if still empty
     if (!audioUrl) {
       const normFace = face.trim().toLowerCase()
       if (normFace === 'front' || cfg.dataCol === 'front') {
-        audioUrl = qAny.audio || qAny.front_audio_url || qAny.others?.front_audio_url || qAny.others?.audio || ''
+        const cand = qAny.audio || qAny.front_audio_url || qAny.others?.front_audio_url || qAny.others?.audio || ''
+        if (cand && isValidAudioUrl(cand)) audioUrl = cand
       } else if (normFace === 'back' || cfg.dataCol === 'back') {
-        audioUrl = qAny.back_audio_url || qAny.others?.back_audio_url || ''
+        const cand = qAny.back_audio_url || qAny.others?.back_audio_url || ''
+        if (cand && isValidAudioUrl(cand)) audioUrl = cand
       }
     }
 

@@ -813,7 +813,7 @@ export default function FlashcardPlay() {
     userValue,
     leaderboardMsg,
     getUnitName
-  } = useLeaderboard()
+  } = useLeaderboard(Boolean(session && currentIndex >= 0))
 
 
 
