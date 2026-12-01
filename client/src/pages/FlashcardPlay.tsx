@@ -54,7 +54,8 @@ import {
   FlashcardDesktopLeftAside,
   FlashcardDesktopRightAside,
   FlashcardModalsContainer,
-  CardStatsModal
+  CardStatsModal,
+  DeckLifecycleStatsModal
 } from '@/components/flashcard'
 import LearningInsightsModal from '@/components/LearningInsightsModal'
 import { useLeaderboard } from '@/hooks/useLeaderboard'
@@ -455,6 +456,7 @@ export default function FlashcardPlay() {
   };
 
   const [isCardStatsOpen, setIsCardStatsOpen] = useState(false)
+  const [isDeckLifecycleStatsOpen, setIsDeckLifecycleStatsOpen] = useState(false)
 
   const handleOpenCardHub = (subTab: 'stats' | 'insight' | 'content' | 'note' | 'social' | 'community' = 'insight') => {
     if (subTab === 'stats') {
@@ -4203,6 +4205,7 @@ export default function FlashcardPlay() {
                     setIsFlyToolbarOpen(true);
                   }}
                   onOpenMap={() => setIsMapOpen(true)}
+                  onOpenDeckLifecycleStats={() => setIsDeckLifecycleStatsOpen(true)}
                 />
               )}
             </motion.div>
@@ -4515,6 +4518,18 @@ export default function FlashcardPlay() {
           playCardAudio(targetFace);
         }}
         onOpenCardHub={() => handleOpenInsights(currentQuestion, 'insight')}
+      />
+
+      <DeckLifecycleStatsModal
+        isOpen={isDeckLifecycleStatsOpen}
+        onClose={() => setIsDeckLifecycleStatsOpen(false)}
+        deckTitle={session?.title}
+        questions={session?.questions || []}
+        currentCard={currentQuestion}
+        onSelectFilterForMap={(mapFilter) => {
+          setMobileMapFilterMode(mapFilter as any);
+          setIsMapOpen(true);
+        }}
       />
     </div>
   )

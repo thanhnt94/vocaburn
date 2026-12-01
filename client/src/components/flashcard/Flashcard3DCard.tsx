@@ -112,6 +112,7 @@ export interface Flashcard3DCardProps {
   onOpenQuickSettings?: () => void
   onOpenStudySettings?: () => void
   onOpenMap?: () => void
+  onOpenDeckLifecycleStats?: () => void
   backPages?: BackPageItem[]
 }
 
@@ -163,7 +164,8 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
   isPlayingAudio,
   onOpenQuickSettings,
   onOpenStudySettings,
-  onOpenMap
+  onOpenMap,
+  onOpenDeckLifecycleStats
 }) => {
   useEffect(() => {
     if (cardDragControls && !isFlyingOut) {
@@ -254,9 +256,9 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
               className="cursor-pointer active:scale-95 transition-transform"
               onClick={(e) => {
                 e.stopPropagation();
-                handleOpenCardHub?.('stats');
+                onOpenDeckLifecycleStats?.();
               }}
-              title="Click to view card mastery details"
+              title="Click to view deck card status breakdown"
             >
               {getMasteryPill(currentQuestion)}
             </div>
