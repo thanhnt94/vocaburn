@@ -1,6 +1,6 @@
 """Add order_num column to flashcards for custom card ordering
 
-Revision ID: d4e5f6a7b8c9
+Revision ID: f7a8b9c0d1e2
 Revises: c2d3e4f5a6b7
 Create Date: 2026-12-01 23:55:00.000000
 
@@ -10,7 +10,7 @@ from alembic import op
 import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
-revision: str = 'd4e5f6a7b8c9'
+revision: str = 'f7a8b9c0d1e2'
 down_revision: Union[str, Sequence[str], None] = 'c2d3e4f5a6b7'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
