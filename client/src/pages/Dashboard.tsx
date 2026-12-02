@@ -719,8 +719,61 @@ export default function Dashboard() {
   }
 
   if (isLoading || !data) return (
-    <div className="h-screen flex items-center justify-center font-black animate-pulse text-indigo-600 tracking-widest uppercase bg-[#fafbfd]">
-      🚀 NEURAL SYNCING...
+    <div className="flex flex-col bg-[#f8fafc] min-h-[calc(100dvh-4.5rem)] md:h-full overflow-hidden">
+      {/* Mobile Skeleton */}
+      <div className="flex md:hidden flex-col h-full">
+        <div className="bg-white border-b border-slate-200/70 px-3.5 pt-2.5 pb-2.5 flex flex-col gap-2.5">
+          <div className="flex items-center justify-between">
+            <div className="h-7 w-28 rounded-xl bg-slate-200/70 animate-pulse" />
+            <div className="flex items-center gap-2">
+              <div className="h-7 w-14 rounded-full bg-orange-100/80 animate-pulse" />
+              <div className="h-8 w-8 rounded-full bg-slate-200/70 animate-pulse" />
+            </div>
+          </div>
+          <div className="h-16 w-full rounded-2xl bg-slate-100 border border-slate-200/60 animate-pulse" />
+          <div className="flex items-center justify-between pt-1">
+            <div className="h-6 w-24 rounded-lg bg-slate-100 animate-pulse" />
+            <div className="h-7 w-20 rounded-lg bg-slate-100 animate-pulse" />
+          </div>
+        </div>
+        <div className="flex-1 p-3.5 flex flex-col gap-3">
+          <div className="flex-1 max-h-[420px] rounded-3xl bg-white border border-slate-200/70 p-5 shadow-2xs flex flex-col justify-between animate-pulse">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-2 flex-1">
+                <div className="h-4 w-20 rounded-full bg-orange-100/80" />
+                <div className="h-6 w-3/4 rounded-xl bg-slate-200/80" />
+                <div className="h-3.5 w-1/2 rounded-lg bg-slate-100" />
+              </div>
+              <div className="w-12 h-12 rounded-2xl bg-slate-100 shrink-0" />
+            </div>
+            <div className="flex flex-col gap-2.5 my-4">
+              <div className="h-3 w-full rounded-full bg-slate-100" />
+              <div className="grid grid-cols-3 gap-2">
+                <div className="h-14 rounded-2xl bg-slate-100" />
+                <div className="h-14 rounded-2xl bg-slate-100" />
+                <div className="h-14 rounded-2xl bg-slate-100" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="h-11 rounded-2xl bg-orange-200/70" />
+              <div className="h-11 rounded-2xl bg-slate-100" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop Skeleton */}
+      <div className="hidden md:grid md:grid-cols-12 w-full h-full px-5 py-4 gap-5 overflow-hidden">
+        <div className="col-span-3 flex flex-col gap-4 animate-pulse">
+          <div className="h-28 rounded-3xl bg-white border border-slate-200/70" />
+          <div className="h-44 rounded-3xl bg-white border border-slate-200/70" />
+          <div className="flex-1 rounded-3xl bg-white border border-slate-200/70" />
+        </div>
+        <div className="col-span-9 flex flex-col gap-4 animate-pulse">
+          <div className="h-20 rounded-3xl bg-white border border-slate-200/70" />
+          <div className="flex-1 rounded-3xl bg-white border border-slate-200/70" />
+        </div>
+      </div>
     </div>
   )
 

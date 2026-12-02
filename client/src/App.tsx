@@ -5,11 +5,11 @@ import { useAppStore } from './store/useAppStore'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
 import Layout from './components/Layout'
+import Dashboard from './pages/Dashboard'
 import { ErrorBoundary } from './components/common/ErrorBoundary'
 import { ToastContainer } from './components/common/ToastContainer'
 
-// Lazy loaded page components
-const Dashboard = lazy(() => import('./pages/Dashboard'))
+// Lazy loaded secondary page components
 const DecksPage = lazy(() => import('./pages/DecksPage'))
 const DeckDetailPage = lazy(() => import('./pages/DeckDetailPage'))
 const Admin = lazy(() => import('./pages/Admin'))
@@ -42,10 +42,12 @@ function AppContent() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#f8fafc] dark:bg-[#0b0f19] text-slate-800 dark:text-white flex items-center justify-center font-sans">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-full border-4 border-indigo-500/30 border-t-indigo-500 animate-spin" />
-          <span className="text-slate-500 dark:text-gray-400 font-medium font-sans">Initializing Vocaburn Engine...</span>
+      <div className="min-h-[100dvh] bg-[#f8fafc] flex flex-col items-center justify-center font-sans">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center shadow-md shadow-orange-500/20 animate-pulse">
+            <div className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin" />
+          </div>
+          <span className="text-xs font-bold text-slate-400 tracking-wide">Vocaburn</span>
         </div>
       </div>
     )

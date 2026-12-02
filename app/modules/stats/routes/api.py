@@ -53,6 +53,21 @@ async def get_daily_summary(request: Request, tz_offset: int = 0, db: AsyncSessi
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _slim_practice_settings(ps) -> dict:
+    if not isinstance(ps, dict) or not ps:
+        return {}
+    keep_keys = (
+        "disabled_modes",
+        "study_defaults",
+        "sub_lesson_grouping",
+        "roadmap_active",
+        "mcq",
+        "typing",
+        "listening",
+    )
+    return {k: ps[k] for k in keep_keys if k in ps}
+
+
 @router.get("/dashboard/data")
 async def get_dashboard_data(request: Request, only_created: bool = False, db: AsyncSession = Depends(get_db)):
     user = await AuthService.get_current_user(request, db)
@@ -145,7 +160,7 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
                 "creator_name": c_name,
                 "is_creator": (q.creator_id == user_id_int or user.role == "admin" or getattr(user, "is_admin", False) or user_id_int == 1),
                 "is_public": q.is_public,
-                "practice_settings": q.practice_settings or {},
+                "practice_settings": _slim_practice_settings(q.practice_settings),
                 "has_practice_setup": has_practice,
                 "practice_disabled": not has_practice,
                 "has_roadmap": has_roadmap,
@@ -283,7 +298,7 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
             "creator_name": c_name,
             "is_creator": (q.creator_id == user_id_int or user.role == "admin" or getattr(user, "is_admin", False) or user_id_int == 1),
             "is_public": q.is_public,
-            "practice_settings": q.practice_settings or {},
+            "practice_settings": _slim_practice_settings(q.practice_settings),
             "has_practice_setup": has_practice,
             "practice_disabled": not has_practice,
             "has_roadmap": has_roadmap,
