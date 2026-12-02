@@ -61,18 +61,18 @@ export function DeckRecentHistory({ attempts = [], isLoading, deckId }: DeckRece
   }
 
   return (
-    <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-100 shadow-sm text-left">
-      <div className="flex items-center justify-between mb-4">
+    <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-5 border border-slate-200/70 shadow-2xs text-left">
+      <div className="flex items-center justify-between mb-3.5">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-slate-600">
             <History className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest leading-none">
-              Recent Study History
+            <h3 className="text-xs sm:text-sm font-black text-slate-900 leading-tight">
+              Recent Activity
             </h3>
-            <p className="text-[10px] text-slate-400 font-bold mt-0.5">
-              Latest study & practice sessions for this deck
+            <p className="text-[10.5px] text-slate-400 font-semibold">
+              Latest study sessions
             </p>
           </div>
         </div>
