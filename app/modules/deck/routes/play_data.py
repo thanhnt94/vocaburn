@@ -1147,7 +1147,7 @@ async def get_deck_play_data(
 
     try:
         import orjson
-        content_bytes = orjson.dumps(final_result, option=orjson.OPT_NON_STR_KEYS)
+        content_bytes = orjson.dumps(final_result, option=orjson.OPT_NON_STR_KEYS, default=str)
         resp_headers = {
             "X-Total-Bytes": str(len(content_bytes)),
             "X-Total-Cards": str(total_matching),
@@ -1180,7 +1180,7 @@ async def get_deck_play_state(
 
     is_collaborator = False
     is_admin = False
-    if user_id:
+    if user_id and (not deck.is_public or deck.creator_id != user_id):
         collab_res = await db.execute(
             select(DeckCollaborator.user_id).where(
                 DeckCollaborator.deck_id == deck_id,
@@ -1188,8 +1188,9 @@ async def get_deck_play_state(
             )
         )
         is_collaborator = collab_res.scalar() is not None
-        user_role = (await db.execute(select(UserDB.role).where(UserDB.id == user_id))).scalar_one_or_none()
-        is_admin = (user_role == "admin")
+        if not deck.is_public and deck.creator_id != user_id and user_id != 1 and not is_collaborator:
+            user_role = (await db.execute(select(UserDB.role).where(UserDB.id == user_id))).scalar_one_or_none()
+            is_admin = (user_role == "admin")
 
     if not deck.is_public and deck.creator_id != user_id and user_id != 1 and not is_collaborator and not is_admin:
         return JSONResponse(status_code=403, content={"error": "This is a private deck"})
@@ -1383,7 +1384,7 @@ async def get_deck_play_state(
     }
     try:
         import orjson
-        content_bytes = orjson.dumps(result_payload, option=orjson.OPT_NON_STR_KEYS)
+        content_bytes = orjson.dumps(result_payload, option=orjson.OPT_NON_STR_KEYS, default=str)
         return Response(content=content_bytes, media_type="application/json")
     except Exception as e:
         logger.warning(f"orjson dump fallback in play_state: {e}")
