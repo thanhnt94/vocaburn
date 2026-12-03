@@ -1,6 +1,6 @@
 """Add composite indexes for play-state and play-data queries
 
-Revision ID: a1b2c3d4e5f6
+Revision ID: 9b8c7d6e5f4a
 Revises: f7a8b9c0d1e2
 Create Date: 2026-12-03 23:58:00.000000
 
@@ -9,7 +9,7 @@ from typing import Sequence, Union
 from alembic import op
 
 # revision identifiers, used by Alembic.
-revision: str = 'a1b2c3d4e5f6'
+revision: str = '9b8c7d6e5f4a'
 down_revision: Union[str, Sequence[str], None] = 'f7a8b9c0d1e2'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
