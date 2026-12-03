@@ -1103,11 +1103,11 @@ export default function FlashcardPlay() {
         fetchUrl += `${delimiter}sub_col=${encodeURIComponent(subCol)}&sub_val=${encodeURIComponent(subVal)}`
       }
 
-      // Full deck loading for complete coverage & true randomness
+      // Full deck loading for complete coverage & true randomness (scope/limit applied client-side so full deck is always cached)
       if (!isPractice && !isFolder && !isGlobalFocus && id !== 'quick') {
         const delimiter = fetchUrl.includes('?') ? '&' : '?'
         const extraParams: string[] = []
-        if (urlScope && urlScope !== 'all') {
+        if (subCol && urlScope && urlScope !== 'all') {
           extraParams.push(`scope=${encodeURIComponent(urlScope)}`)
         }
         if (rawMode) {
@@ -1155,11 +1155,10 @@ export default function FlashcardPlay() {
       let quizRes: any, nextCardRes: any;
       const canUseDeckCache = !isPractice && !isSpecialDeck && !subCol && Boolean(id);
       const fullCacheKey = `v1:deck:${id}:mode:${effectiveMode}`;
-      const cacheKey = urlScope === 'all' ? fullCacheKey : `v1:deck:${id}:mode:${effectiveMode}:scope:${urlScope}`;
 
       let servedFromCache = false;
       if (canUseDeckCache && !forceRefresh) {
-        const cached = (await getCachedDeck(fullCacheKey)) || (urlScope !== 'all' ? await getCachedDeck(cacheKey) : null);
+        const cached = await getCachedDeck(fullCacheKey);
         if (seq !== fetchSeqRef.current) return;
         if (cached && cached.content_version && Array.isArray(cached.data?.questions) && cached.data.questions.length > 0) {
           try {
@@ -1188,15 +1187,10 @@ export default function FlashcardPlay() {
         }
       }
 
-      let usedFastSlice = false;
       if (!servedFromCache) {
-        usedFastSlice = canUseDeckCache;
-        const initialUrl = usedFastSlice
-          ? `${fetchUrl}${fetchUrl.includes('?') ? '&' : '?'}limit=5`
-          : fetchUrl;
         try {
           const results = await Promise.all([
-            axios.get(initialUrl, {
+            axios.get(fetchUrl, {
               onDownloadProgress: (progressEvent) => {
                 const xhr = progressEvent.event?.target;
                 if (!knownTotalBytes && xhr && typeof xhr.getResponseHeader === 'function') {
@@ -1243,9 +1237,9 @@ export default function FlashcardPlay() {
       paginationRef.current = quizRes.data?.pagination || null;
       let questions = normalizePlayCards(quizRes.data.questions || quizRes.data.cards || []);
 
-      if (!usedFastSlice && !servedFromCache && canUseDeckCache && quizRes.data?.content_version && questions.length > 0) {
+      if (!servedFromCache && canUseDeckCache && quizRes.data?.content_version && questions.length > 0) {
         setCachedDeck({
-          key: cacheKey,
+          key: fullCacheKey,
           deck_id: String(id),
           content_version: quizRes.data.content_version,
           cached_at: Date.now(),
@@ -1422,45 +1416,6 @@ export default function FlashcardPlay() {
       setSelectedOption(null);
       setShowFeedback(false);
       setIsFlipped(false);
-
-      // Background full-deck hydration & IndexedDB cache after instant 5-card launch
-      if (usedFastSlice && canUseDeckCache && quizRes.data?.pagination?.has_more) {
-        const capturedSeq = seq;
-        axios.get(fetchUrl).then((fullRes) => {
-          if (capturedSeq !== fetchSeqRef.current) return;
-          const rawFull = fullRes.data?.questions || fullRes.data?.cards || [];
-          if (fullRes.data?.content_version && rawFull.length > 0) {
-            setCachedDeck({
-              key: cacheKey,
-              deck_id: String(id),
-              content_version: fullRes.data.content_version,
-              cached_at: Date.now(),
-              data: {
-                ...fullRes.data,
-                questions: rawFull,
-              }
-            });
-          }
-          paginationRef.current = fullRes.data?.pagination || null;
-          let normalizedFull = normalizePlayCards(rawFull);
-          if (effectiveRandom) {
-            normalizedFull = shuffleCards(normalizedFull);
-          }
-          setSession((prev: any) => {
-            if (!prev) return prev;
-            const prevQuestions: any[] = prev.questions || [];
-            const seenIds = new Set(prevQuestions.map((q: any) => q.id));
-            const remaining = normalizedFull.filter((fq: any) => !seenIds.has(fq.id));
-            return {
-              ...prev,
-              ...fullRes.data,
-              questions: [...prevQuestions, ...remaining],
-            };
-          });
-        }).catch((bgErr) => {
-          console.warn('Background deck hydration failed:', bgErr);
-        });
-      }
     } catch (e) {
       console.error("Failed to load deck data:", e)
       showLocalToast("Failed to load deck data. Please check your connection.", "error")
