@@ -282,15 +282,16 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
 
   const deckPracticeSettings = (currentQuestion as any)?.deck_practice_settings || (currentQuestion as any)?.practice_settings || propDeckPracticeSettings || {};
   const deckCustomTags = deckPracticeSettings?.custom_tags as Record<string, string> | undefined;
-  const deckFrontTemplate = typeof deckPracticeSettings?.front_template === 'string' ? deckPracticeSettings.front_template : '';
-  const deckBackTemplate = typeof deckPracticeSettings?.back_template === 'string' ? deckPracticeSettings.back_template : '';
+  const deckColFormulas = deckPracticeSettings?.column_formulas && typeof deckPracticeSettings.column_formulas === 'object' ? deckPracticeSettings.column_formulas : {};
+  const deckFrontFormula = (typeof deckColFormulas.front === 'string' && deckColFormulas.front) || (typeof deckPracticeSettings?.front_template === 'string' ? deckPracticeSettings.front_template : '');
+  const deckBackFormula = (typeof deckColFormulas.back === 'string' && deckColFormulas.back) || (typeof deckPracticeSettings?.back_template === 'string' ? deckPracticeSettings.back_template : '');
 
   const rawFrontText = flipSides
     ? (currentQuestion?.options?.find((o: any) => o.is_correct)?.content || currentQuestion?.explanation || currentQuestion?.others?.back || currentQuestion?.back || '')
     : (currentQuestion?.content || '');
-  const frontText = (!flipSides && deckFrontTemplate)
-    ? resolveCardTemplate(deckFrontTemplate, currentQuestion, deckCustomTags)
-    : formatFrontText(rawFrontText);
+  const frontText = flipSides
+    ? (deckBackFormula ? resolveCardTemplate(deckBackFormula, currentQuestion, deckCustomTags) : parseBBCodeToHtml(formatFrontText(rawFrontText), deckCustomTags))
+    : (deckFrontFormula ? resolveCardTemplate(deckFrontFormula, currentQuestion, deckCustomTags) : parseBBCodeToHtml(formatFrontText(rawFrontText), deckCustomTags));
 
   const imageSettings = (currentQuestion as any)?.deck_image_configs || (currentQuestion as any)?.practice_settings?.image_configs
   const frontImages = React.useMemo(() => {
@@ -310,12 +311,12 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
 
   if (flipSides) {
     // When flipSides is true, back face is the front prompt (word/kanji)
-    primaryBackText = deckFrontTemplate
-      ? resolveCardTemplate(deckFrontTemplate, currentQuestion, deckCustomTags)
-      : formatFrontText(currentQuestion?.content || '');
+    primaryBackText = deckFrontFormula
+      ? resolveCardTemplate(deckFrontFormula, currentQuestion, deckCustomTags)
+      : parseBBCodeToHtml(formatFrontText(currentQuestion?.content || ''), deckCustomTags);
     secondaryExplanation = '';
-  } else if (deckBackTemplate) {
-    primaryBackText = resolveCardTemplate(deckBackTemplate, currentQuestion, deckCustomTags);
+  } else if (deckBackFormula) {
+    primaryBackText = resolveCardTemplate(deckBackFormula, currentQuestion, deckCustomTags);
     secondaryExplanation = '';
   } else {
     // Standard mode: Front is word/kanji, Back is definition/explanation

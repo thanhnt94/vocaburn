@@ -394,36 +394,20 @@ export const evalExcelFormula = (formula: string, card: any): string => {
 };
 
 export const resolveCardTemplate = (
-  template: string,
+  formulaOrText: string,
   card: any,
   customTags?: Record<string, string>
 ): string => {
-  if (!template || !card) return '';
-  if (template.trim().startsWith('=')) {
-    return parseBBCodeToHtml(evalExcelFormula(template, card), customTags);
+  if (!formulaOrText || !card) return '';
+  if (formulaOrText.trim().startsWith('=')) {
+    return parseBBCodeToHtml(evalExcelFormula(formulaOrText, card), customTags);
   }
-  let rendered = template;
-
-  // Conditional blocks {{#col}}...{{/col}} (supports nested up to 2 passes)
-  for (let pass = 0; pass < 2; pass++) {
-    const condRe = /\{\{#([^}]+)\}\}([\s\S]*?)\{\{\/\1\}\}/g;
-    if (!condRe.test(rendered)) break;
-    rendered = rendered.replace(condRe, (_, colName: string, inner: string) => {
-      const val = getCardFieldValue(card, colName).trim();
-      return val ? inner : '';
-    });
-  }
-
-  // Value placeholders {{col}}
-  rendered = rendered.replace(/\{\{([^#/}][^}]*)\}\}/g, (_, colName: string) => {
-    return getCardFieldValue(card, colName);
-  });
-
-  return parseBBCodeToHtml(rendered, customTags);
+  return parseBBCodeToHtml(formulaOrText, customTags);
 };
 
 /**
- * Resolves any card field, dynamically evaluating its formula if it is a formula column.
+ * Resolves any card field, dynamically evaluating its Excel formula if it is a formula column,
+ * and automatically rendering any BBCode tags (global + deck custom_tags).
  */
 export const resolveCardField = (
   card: any,
@@ -435,9 +419,9 @@ export const resolveCardField = (
   const customTags = ps.custom_tags;
   const colFormulas = ps.column_formulas && typeof ps.column_formulas === 'object' ? ps.column_formulas : {};
   const formula =
-    (colName === 'front' && ps.front_template) ||
-    (colName === 'back' && ps.back_template) ||
-    colFormulas[colName];
+    colFormulas[colName] ||
+    (colName === 'front' ? ps.front_template : undefined) ||
+    (colName === 'back' ? ps.back_template : undefined);
 
   if (typeof formula === 'string' && formula.trim()) {
     return resolveCardTemplate(formula, card, customTags);

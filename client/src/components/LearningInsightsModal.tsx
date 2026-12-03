@@ -1392,8 +1392,10 @@ export default function LearningInsightsModal({
               const customTags = ps?.custom_tags as Record<string, string> | undefined;
               const rawFront = card.content || card.front || '';
               const rawBack = card.back || card.explanation || '';
-              const frontText = ps?.front_template ? resolveCardTemplate(ps.front_template, card, customTags) : parseCardBBCode(rawFront, customTags);
-              const backText = ps?.back_template ? resolveCardTemplate(ps.back_template, card, customTags) : parseCardBBCode(rawBack, customTags);
+              const frontFormula = ps?.column_formulas?.front || ps?.front_template || '';
+              const backFormula = ps?.column_formulas?.back || ps?.back_template || '';
+              const frontText = frontFormula ? resolveCardTemplate(frontFormula, card, customTags) : parseCardBBCode(rawFront, customTags);
+              const backText = backFormula ? resolveCardTemplate(backFormula, card, customTags) : parseCardBBCode(rawBack, customTags);
               const frontImg = card.front_img || card.others?.front_img;
               const backImg = card.back_img || card.image || card.others?.back_img;
 

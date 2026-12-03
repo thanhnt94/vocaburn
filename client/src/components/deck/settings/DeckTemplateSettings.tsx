@@ -28,19 +28,32 @@ export const DeckTemplateSettings: React.FC<DeckTemplateSettingsProps> = ({
   onSaved,
 }) => {
   const queryClient = useQueryClient()
-  const [frontTemplate, setFrontTemplate] = useState('')
-  const [backTemplate, setBackTemplate] = useState('')
+  const [frontFormula, setFrontFormula] = useState('')
+  const [backFormula, setBackFormula] = useState('')
   const [extraFormulas, setExtraFormulas] = useState<FormulaEntry[]>([])
   const [tagEntries, setTagEntries] = useState<TagEntry[]>([])
   const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
     const ps = initialSettings || {}
-    setFrontTemplate(typeof ps.front_template === 'string' ? ps.front_template : '')
-    setBackTemplate(typeof ps.back_template === 'string' ? ps.back_template : '')
-
     const rawFormulas =
       ps.column_formulas && typeof ps.column_formulas === 'object' ? ps.column_formulas : {}
+
+    setFrontFormula(
+      typeof rawFormulas.front === 'string' && rawFormulas.front
+        ? rawFormulas.front
+        : typeof ps.front_template === 'string'
+          ? ps.front_template
+          : ''
+    )
+    setBackFormula(
+      typeof rawFormulas.back === 'string' && rawFormulas.back
+        ? rawFormulas.back
+        : typeof ps.back_template === 'string'
+          ? ps.back_template
+          : ''
+    )
+
     setExtraFormulas(
       Object.entries(rawFormulas)
         .filter(([col]) => col !== 'front' && col !== 'back')
@@ -61,13 +74,13 @@ export const DeckTemplateSettings: React.FC<DeckTemplateSettingsProps> = ({
 
   const formulaColumnSet = useMemo(() => {
     const set = new Set<string>()
-    if (frontTemplate.trim()) set.add('front')
-    if (backTemplate.trim()) set.add('back')
+    if (frontFormula.trim()) set.add('front')
+    if (backFormula.trim()) set.add('back')
     for (const f of extraFormulas) {
       if (f.col.trim() && f.formula.trim()) set.add(f.col.trim())
     }
     return set
-  }, [frontTemplate, backTemplate, extraFormulas])
+  }, [frontFormula, backFormula, extraFormulas])
 
   const pureDataColumns = useMemo(() => {
     const baseCols = availableColumns.length > 0 ? availableColumns : ['front', 'back']
@@ -75,7 +88,7 @@ export const DeckTemplateSettings: React.FC<DeckTemplateSettingsProps> = ({
   }, [availableColumns, formulaColumnSet])
 
   const handleAddExtraFormula = () => {
-    setExtraFormulas((prev) => [...prev, { col: '', formula: '' }])
+    setExtraFormulas((prev) => [...prev, { col: '', formula: '=' }])
   }
 
   const handleUpdateExtraFormula = (idx: number, field: 'col' | 'formula', value: string) => {
@@ -107,11 +120,11 @@ export const DeckTemplateSettings: React.FC<DeckTemplateSettingsProps> = ({
 
   const handleSave = async () => {
     setIsSaving(true)
-    useAutoSaveStore.getState().notifySaving('Saving formulas & templates...')
+    useAutoSaveStore.getState().notifySaving('Saving formulas & custom tags...')
 
     const columnFormulasObj: Record<string, string> = {}
-    if (frontTemplate.trim()) columnFormulasObj.front = frontTemplate.trim()
-    if (backTemplate.trim()) columnFormulasObj.back = backTemplate.trim()
+    if (frontFormula.trim()) columnFormulasObj.front = frontFormula.trim()
+    if (backFormula.trim()) columnFormulasObj.back = backFormula.trim()
     for (const item of extraFormulas) {
       const c = item.col.trim()
       const f = item.formula.trim()
@@ -132,20 +145,20 @@ export const DeckTemplateSettings: React.FC<DeckTemplateSettingsProps> = ({
       await axios.post(`/api/v1/deck/${deckId}/practice-settings`, {
         is_creator: true,
         settings: {
-          front_template: frontTemplate,
-          back_template: backTemplate,
+          front_template: '',
+          back_template: '',
           column_formulas: columnFormulasObj,
           custom_tags: customTagsObj,
         },
       })
       queryClient.invalidateQueries({ queryKey: ['deck-practice-settings', String(deckId)] })
       queryClient.invalidateQueries({ queryKey: ['quiz', String(deckId)] })
-      useAutoSaveStore.getState().notifySaved('Formulas & templates saved')
+      useAutoSaveStore.getState().notifySaved('Formulas & custom tags saved')
       if (onSaved) onSaved()
     } catch (err: any) {
       useAutoSaveStore
         .getState()
-        .notifyError(err?.response?.data?.error || 'Failed to save formulas & templates')
+        .notifyError(err?.response?.data?.error || 'Failed to save formulas & custom tags')
     } finally {
       setIsSaving(false)
     }
@@ -161,10 +174,10 @@ export const DeckTemplateSettings: React.FC<DeckTemplateSettingsProps> = ({
           </div>
           <div>
             <h3 className="text-sm font-black text-slate-900 dark:text-white">
-              Formulas &amp; Templates
+              Column Formulas &amp; BBCode Tags
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Formula columns are locked on individual cards and computed dynamically from pure data columns.
+              Write Excel formulas (<code>=IF(...)</code>) for computed columns. All BBCode tags in formulas or data columns render automatically.
             </p>
           </div>
         </div>
@@ -188,7 +201,7 @@ export const DeckTemplateSettings: React.FC<DeckTemplateSettingsProps> = ({
             Formula Columns ({formulaColumnSet.size})
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Read-only per card; evaluated dynamically at runtime.
+            Locked on individual cards; computed dynamically from pure data columns.
           </p>
           <div className="flex flex-wrap gap-1.5 pt-1">
             {formulaColumnSet.size === 0 ? (
@@ -227,20 +240,20 @@ export const DeckTemplateSettings: React.FC<DeckTemplateSettingsProps> = ({
         </div>
       </div>
 
-      {/* Front & Back Templates + Other Formula Columns */}
+      {/* Excel Formula Columns */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs p-4 space-y-4">
         <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 p-2.5 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
           <div className="font-bold flex items-center gap-1 text-slate-700 dark:text-slate-200">
             <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-            Supported Syntax
+            Excel Formula &amp; BBCode Syntax
           </div>
           <p>
-            Placeholders: <code>{'{{col_name}}'}</code>, conditionals <code>{'{{#col}}...{{/col}}'}</code>, or Excel
-            formulas starting with <code>=</code> (e.g.{' '}
-            <code>{'=IF({{note}}<>"", "[box_amber]" & {{note}} & "[/box_amber]", "")'}</code>).
+            Reference columns with <code>{'{{col_name}}'}</code> inside Excel formulas starting with <code>=</code>{' '}
+            (supports <code>IF</code>, <code>AND</code>, <code>OR</code>, <code>NOT</code>, <code>SUBSTITUTE</code>,{' '}
+            <code>TEXTJOIN</code>, <code>CHAR(10)</code>, <code>&amp;</code>, <code>=</code>, <code>&lt;&gt;</code>).
           </p>
           <p>
-            Global tags: <code>[r]Kanji|reading[/r]</code>, <code>[hl]...[/hl]</code>, <code>[sub]...[/sub]</code>,{' '}
+            Global BBCode tags: <code>[r]Kanji|reading[/r]</code>, <code>[hl]...[/hl]</code>, <code>[sub]...[/sub]</code>,{' '}
             <code>[ex]JP|VI[/ex]</code>, <code>[box_indigo]...[/box_indigo]</code>,{' '}
             <code>[pill_emerald]...[/pill_emerald]</code>.
           </p>
@@ -249,26 +262,26 @@ export const DeckTemplateSettings: React.FC<DeckTemplateSettingsProps> = ({
         <div className="grid grid-cols-1 gap-3">
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Front Column Formula / Template (<code>front</code>)
+              Front Column Formula (<code>front</code>)
             </label>
             <textarea
-              value={frontTemplate}
-              onChange={(e) => setFrontTemplate(e.target.value)}
+              value={frontFormula}
+              onChange={(e) => setFrontFormula(e.target.value)}
               rows={4}
-              placeholder='Leave empty for pure data, or enter e.g. =IF({{kanji}}<>"", "[r]" & {{kanji}} & "|" & {{reading}} & "[/r]", {{front}})'
+              placeholder='Leave empty for pure data, or enter e.g. =IF({{kanji}}<>"", "[r]" & {{kanji}} & "|" & {{reading}} & "[/r]", {{word}})'
               className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3 py-2 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
             />
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Back Column Formula / Template (<code>back</code>)
+              Back Column Formula (<code>back</code>)
             </label>
             <textarea
-              value={backTemplate}
-              onChange={(e) => setBackTemplate(e.target.value)}
+              value={backFormula}
+              onChange={(e) => setBackFormula(e.target.value)}
               rows={6}
-              placeholder='Leave empty for pure data, or enter Mustache / BBCode / Excel formula starting with ='
+              placeholder='Leave empty for pure data, or enter Excel formula e.g. =IF({{meaning}}<>"", "[box_indigo]" & {{meaning}} & "[/box_indigo]", "")'
               className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-3 py-2 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
             />
           </div>
@@ -282,7 +295,7 @@ export const DeckTemplateSettings: React.FC<DeckTemplateSettingsProps> = ({
                 Other Formula Columns
               </h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Define formulas for any additional columns beyond <code>front</code> and <code>back</code>.
+                Define Excel formulas for any additional columns beyond <code>front</code> and <code>back</code>.
               </p>
             </div>
             <button
@@ -317,7 +330,7 @@ export const DeckTemplateSettings: React.FC<DeckTemplateSettingsProps> = ({
                     value={item.formula}
                     onChange={(e) => handleUpdateExtraFormula(idx, 'formula', e.target.value)}
                     rows={2}
-                    placeholder="={{word}} & ... or {{#col}}...{{/col}}"
+                    placeholder='={{word}} & " - " & {{meaning}}'
                     className="flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-mono text-slate-800 dark:text-slate-100"
                   />
                   <button
@@ -343,8 +356,7 @@ export const DeckTemplateSettings: React.FC<DeckTemplateSettingsProps> = ({
               Deck Custom BBCode Tags
             </h4>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Override or add tags scoped to this deck. Use <code>$1</code> (full body) or{' '}
-              <code>{'{{1}}'}</code>, <code>{'{{2}}'}</code> (split by <code>|</code>).
+              Override or add tags scoped to this deck. Automatically applied across all card content and formula outputs.
             </p>
           </div>
           <button

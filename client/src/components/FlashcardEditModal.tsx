@@ -84,15 +84,15 @@ export const FlashcardEditModal: React.FC<FlashcardEditModalProps> = ({
 
   const getColumnFormula = (col: string): string => {
     const ps = practiceSettings || {};
+    const cf = ps.column_formulas;
+    if (cf && typeof cf === 'object' && typeof cf[col] === 'string' && cf[col].trim()) {
+      return cf[col].trim();
+    }
     if (col === 'front' && typeof ps.front_template === 'string' && ps.front_template.trim()) {
       return ps.front_template.trim();
     }
     if (col === 'back' && typeof ps.back_template === 'string' && ps.back_template.trim()) {
       return ps.back_template.trim();
-    }
-    const cf = ps.column_formulas;
-    if (cf && typeof cf === 'object' && typeof cf[col] === 'string' && cf[col].trim()) {
-      return cf[col].trim();
     }
     return '';
   };
@@ -107,7 +107,7 @@ export const FlashcardEditModal: React.FC<FlashcardEditModalProps> = ({
             Formula Column (Read-only)
           </span>
           <span className="text-[10px] text-slate-400 font-medium">
-            Edit in Deck Settings → Formulas &amp; Templates
+            Edit in Deck Settings → Formulas &amp; Tags
           </span>
         </div>
         <div

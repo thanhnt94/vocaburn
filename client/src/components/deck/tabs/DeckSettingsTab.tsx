@@ -101,7 +101,7 @@ export function DeckSettingsTab({ embedded = false, deckId }: DeckSettingsTabPro
   const subTabs = [
     { id: 'general' as const, label: 'General', icon: Settings, color: 'text-indigo-600' },
     { id: 'flashcard' as const, label: 'Flashcard', icon: BookmarkCheck, color: 'text-blue-600' },
-    { id: 'templates' as const, label: 'Formulas & Templates', icon: Code2, color: 'text-violet-600' },
+    { id: 'templates' as const, label: 'Formulas & Tags', icon: Code2, color: 'text-violet-600' },
     { id: 'practice' as const, label: 'Modes', icon: Sliders, color: 'text-amber-600' },
     { id: 'ai' as const, label: 'AI & Ruby', icon: Sparkles, color: 'text-purple-600' },
     { id: 'audio' as const, label: 'Audio', icon: Volume2, color: 'text-sky-600' },
