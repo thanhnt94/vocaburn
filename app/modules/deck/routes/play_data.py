@@ -61,7 +61,7 @@ async def compute_deck_content_version(db: AsyncSession, deck_id: int, deck) -> 
     cnt, total_len, order_sum = res.one()
     ps_bytes = len(orjson.dumps(deck.practice_settings or {})) if getattr(deck, "practice_settings", None) else 0
     upd = int(deck.updated_at.timestamp()) if getattr(deck, "updated_at", None) else 0
-    return f"{cnt}:{total_len}:{order_sum}:{ps_bytes}:{upd}"
+    return f"v2:{cnt}:{total_len}:{order_sum}:{ps_bytes}:{upd}"
 
 router = APIRouter(tags=["Deck Play"])
 
@@ -770,8 +770,15 @@ async def get_deck_play_data(
             _collect_config_columns(user_migrated_ps.get(m_name), needed_others_keys)
     else:
         for ps_src in (deck_ps_raw, user_ps_raw):
+            if not isinstance(ps_src, dict):
+                continue
             _extract_col_names(ps_src.get("insight_columns"), needed_others_keys)
             _extract_col_names(ps_src.get("insights_columns"), needed_others_keys)
+            for tpl_key in ("front_template", "back_template"):
+                tpl_str = ps_src.get(tpl_key)
+                if isinstance(tpl_str, str) and tpl_str:
+                    for m_col in re.findall(r'\{\{#?([^#/}][^}]*)\}\}', tpl_str):
+                        needed_others_keys.add(m_col.strip())
         _collect_config_columns(study_resolved.get("effective_study_settings"), needed_others_keys)
 
     def clean_card_others(others_dict):
