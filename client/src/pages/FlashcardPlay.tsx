@@ -4154,6 +4154,7 @@ export default function FlashcardPlay() {
               ) : (
                 <Flashcard3DCard
                   currentQuestion={currentQuestion}
+                  deckPracticeSettings={(session as any)?.practice_settings || (session as any)?.deck?.practice_settings}
                   currentIndex={currentIndex}
                   isFlipped={isFlipped}
                   setIsFlipped={setIsFlipped}
@@ -4300,6 +4301,7 @@ export default function FlashcardPlay() {
       {/* 💡 LEARNING INSIGHTS MODAL (When clicking Lightbulb or Card Insights) */}
       <LearningInsightsModal
         card={previewInsightCard}
+        deckPracticeSettings={(session as any)?.practice_settings || (session as any)?.deck?.practice_settings}
         onClose={() => setPreviewInsightCard(null)}
         allQuestions={session?.questions || []}
         onSelectCard={(c) => {

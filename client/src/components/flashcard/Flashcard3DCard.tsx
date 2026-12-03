@@ -114,6 +114,7 @@ export interface Flashcard3DCardProps {
   onOpenMap?: () => void
   onOpenDeckLifecycleStats?: () => void
   backPages?: BackPageItem[]
+  deckPracticeSettings?: any
 }
 
 export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
@@ -165,7 +166,8 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
   onOpenQuickSettings,
   onOpenStudySettings,
   onOpenMap,
-  onOpenDeckLifecycleStats
+  onOpenDeckLifecycleStats,
+  deckPracticeSettings: propDeckPracticeSettings
 }) => {
   useEffect(() => {
     if (cardDragControls && !isFlyingOut) {
@@ -278,7 +280,7 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
   const isNonRatingMode = activeMode === 'speed_skim' || activeMode === 'skim' || activeMode === 'flip';
   const isHorizontalOnlyDrag = isFlipped && isNonRatingMode;
 
-  const deckPracticeSettings = (currentQuestion as any)?.deck_practice_settings || (currentQuestion as any)?.practice_settings || {};
+  const deckPracticeSettings = (currentQuestion as any)?.deck_practice_settings || (currentQuestion as any)?.practice_settings || propDeckPracticeSettings || {};
   const deckCustomTags = deckPracticeSettings?.custom_tags as Record<string, string> | undefined;
   const deckFrontTemplate = typeof deckPracticeSettings?.front_template === 'string' ? deckPracticeSettings.front_template : '';
   const deckBackTemplate = typeof deckPracticeSettings?.back_template === 'string' ? deckPracticeSettings.back_template : '';

@@ -791,6 +791,7 @@ export interface LearningInsightsModalProps {
   insightsColumns?: string[];
   initialTab?: 'insight' | 'content' | 'note' | 'social' | 'community' | 'stats';
   deckInfo?: any;
+  deckPracticeSettings?: any;
 }
 
 export default function LearningInsightsModal({
@@ -802,7 +803,8 @@ export default function LearningInsightsModal({
   onEditCard,
   insightsColumns,
   initialTab = 'insight',
-  deckInfo
+  deckInfo,
+  deckPracticeSettings: propDeckPracticeSettings
 }: LearningInsightsModalProps) {
   const currentUser = useAuthStore(state => state.user);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -1386,7 +1388,7 @@ export default function LearningInsightsModal({
                 TAB 0: CARD CONTENT (Front & Back)
                ───────────────────────────────────────────────────────────── */}
             {activeTab === 'content' && (() => {
-              const ps = (card as any)?.deck_practice_settings || (card as any)?.practice_settings || {};
+              const ps = (card as any)?.deck_practice_settings || (card as any)?.practice_settings || propDeckPracticeSettings || deckInfo?.practice_settings || {};
               const customTags = ps?.custom_tags as Record<string, string> | undefined;
               const rawFront = card.content || card.front || '';
               const rawBack = card.back || card.explanation || '';
