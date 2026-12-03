@@ -104,6 +104,8 @@ export interface Flashcard3DCardProps {
   handleNext?: () => void
   isFlyingOut?: boolean
   flipSides?: boolean
+  showFurigana?: boolean
+  onToggleFurigana?: () => void
   handleOpenCardHub?: (tab?: 'stats' | 'insight' | 'note' | 'community') => void
   onOpenInsights?: () => void
   onTriggerPlayAudio?: () => void
@@ -126,6 +128,8 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
   effectiveCardFlipTrigger,
   isFlyingOut = false,
   flipSides = false,
+  showFurigana = true,
+  onToggleFurigana,
   backPages,
   setIsFlyToolbarOpen,
   setShowFeedback,
@@ -240,8 +244,29 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
           </button>
         </div>
 
-        {/* Right Cluster: Mastery Status Pill + Star Bookmark */}
+        {/* Right Cluster: Furigana Toggle + Mastery Status Pill + Star Bookmark */}
         <div className="flex items-center gap-1.5 shrink-0">
+          {onToggleFurigana && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleFurigana();
+              }}
+              className={cn(
+                "inline-flex items-center gap-1 h-7 px-2 rounded-full text-[11px] font-black ring-1 ring-inset transition-all active:scale-95 cursor-pointer",
+                showFurigana
+                  ? "bg-amber-50/90 text-amber-700 ring-amber-200/80 hover:bg-amber-100/80"
+                  : "bg-slate-100 text-slate-400 ring-slate-200/80 hover:bg-slate-200/70"
+              )}
+              title={showFurigana ? "Hide Furigana (あ)" : "Show Furigana (あ)"}
+            >
+              <span>あ</span>
+              <span className="hidden sm:inline text-[9.5px] uppercase tracking-wider">
+                {showFurigana ? 'On' : 'Off'}
+              </span>
+            </button>
+          )}
           {currentQuestion && (
             <div 
               className="cursor-pointer active:scale-95 transition-transform"
@@ -392,7 +417,7 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
   }, [rawBackPages])
 
   return (
-    <div className="flex-1 flex flex-col justify-center items-center w-full min-h-0 relative perspective-1000">
+    <div className={cn("flex-1 flex flex-col justify-center items-center w-full min-h-0 relative perspective-1000", !showFurigana && "hide-furigana")}>
       <motion.div
         key={currentQuestion?.id ?? currentIndex}
         initial={{ x: 0, y: 0, opacity: 1, rotate: 0 }}

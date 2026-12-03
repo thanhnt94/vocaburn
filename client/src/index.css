@@ -200,3 +200,10 @@ rt, .markdown-content rt, .markdown-content * rt, ruby rt {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
+
+/* Furigana visibility toggle */
+.hide-furigana rt {
+  opacity: 0 !important;
+  user-select: none !important;
+  pointer-events: none !important;
+}

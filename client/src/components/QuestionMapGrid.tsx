@@ -21,7 +21,8 @@ import {
   Clock,
   Target,
   ShieldCheck,
-  Eye
+  Eye,
+  Filter
 } from 'lucide-react'
 import type { FilterMapMode, CardLifecycleState } from '@/types/flashcard'
 import { getCardLifecycleState } from '@/utils/cardLifecycle'
@@ -233,27 +234,75 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
     staleTime: 60 * 1000,
   })
 
-  const getCardGroupVal = (q: Question): string => {
-    if (!activeCol) return ''
+  const getCardColVal = (q: Question, col: string): string => {
+    if (!col) return ''
     const qAny = q as Record<string, any>
-    if (q.others && typeof q.others === 'object' && q.others[activeCol] !== undefined && q.others[activeCol] !== null) {
-      return String(q.others[activeCol]).trim()
+    if (q.others && typeof q.others === 'object' && q.others[col] !== undefined && q.others[col] !== null) {
+      return String(q.others[col]).trim()
     }
-    if (qAny[activeCol] !== undefined && qAny[activeCol] !== null) {
-      return String(qAny[activeCol]).trim()
+    if (qAny[col] !== undefined && qAny[col] !== null) {
+      return String(qAny[col]).trim()
     }
-    if (remoteGroupValues && q.id !== undefined) {
+    if (col === activeCol && remoteGroupValues && q.id !== undefined) {
       return String(remoteGroupValues[String(q.id)] || '').trim()
     }
     return ''
   }
 
-  // ── 4. Groups List for Active Column ──
+  const getCardGroupVal = (q: Question): string => {
+    if (!activeCol) return ''
+    return getCardColVal(q, activeCol)
+  }
+
+  // ── 5. Multi-Condition Category Filter State (within Card Map) ──
+  const [multiFilters, setMultiFilters] = useState<Record<string, string>>(() => {
+    if (activeSessionSubCol && activeSessionSubVal && activeSessionSubVal !== 'all') {
+      return { [activeSessionSubCol]: activeSessionSubVal }
+    }
+    return {}
+  })
+
+  useEffect(() => {
+    if (activeSessionSubCol && activeSessionSubVal && activeSessionSubVal !== 'all') {
+      setMultiFilters((prev) => ({ ...prev, [activeSessionSubCol]: activeSessionSubVal }))
+    }
+  }, [activeSessionSubCol, activeSessionSubVal])
+
+  const selectedGroupVal = activeCol ? (multiFilters[activeCol] || 'all') : 'all'
+
+  const setFilterForCol = (col: string, val: string) => {
+    setMultiFilters((prev) => {
+      const next = { ...prev }
+      if (!val || val === 'all') {
+        delete next[col]
+      } else {
+        next[col] = val
+      }
+      return next
+    })
+  }
+
+  const matchesOtherFilters = (q: Question, excludeCol?: string | null): boolean => {
+    for (const [fCol, fVal] of Object.entries(multiFilters)) {
+      if (excludeCol && fCol === excludeCol) continue
+      const val = getCardColVal(q, fCol)
+      if (fVal === '__empty__') {
+        if (val) return false
+      } else if (val !== fVal) {
+        return false
+      }
+    }
+    return true
+  }
+
+  // ── 4. Groups List for Active Column (scoped to other active multi-filters) ──
   const groupsList = useMemo(() => {
     if (!activeCol) return []
+    const hasOtherFilters = Object.keys(multiFilters).some((k) => k !== activeCol)
 
-    // If subLessonsData has groups for this active column, use full deck groups
+    // Use precomputed deck groups only when no other filters narrow down the pool
     if (
+      !hasOtherFilters &&
       subLessonsData?.groups &&
       subLessonsData.groups.length > 0 &&
       (subLessonsData.active_column === activeCol || subLessonsData.configured_column === activeCol)
@@ -265,9 +314,9 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
       }))
     }
 
-    // Otherwise compute from questions + remoteGroupValues
     const counts: Record<string, number> = {}
     questions?.forEach((q) => {
+      if (hasOtherFilters && !matchesOtherFilters(q, activeCol)) return
       const val = getCardGroupVal(q)
       const key = val || '__empty__'
       counts[key] = (counts[key] || 0) + 1
@@ -284,16 +333,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
         if (b.value === '__empty__') return -1
         return a.label.localeCompare(b.label, undefined, { numeric: true })
       })
-  }, [activeCol, subLessonsData, questions, remoteGroupValues])
-
-  // ── 5. Category Selection State (within Card Map) ──
-  const [selectedGroupVal, setSelectedGroupVal] = useState<string>(activeSessionSubVal || 'all')
-
-  useEffect(() => {
-    if (activeSessionSubVal) {
-      setSelectedGroupVal(activeSessionSubVal)
-    }
-  }, [activeSessionSubVal])
+  }, [activeCol, subLessonsData, questions, remoteGroupValues, multiFilters])
 
   // Handle switching active study session to a specific sub-group
   const handleSwitchStudyGroup = (col: string | null, val: string | null) => {
@@ -317,7 +357,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
     setIsMapOpen(false)
   }
 
-  // ── 6. Category-Filtered Questions (Sorted by canonical deck order: original_index) ──
+  // ── 6. Multi-Condition Category-Filtered Questions ──
   const categoryFilteredQuestions = useMemo(() => {
     if (!questions) return []
     const mapped = questions.map((q, idx) => ({
@@ -327,18 +367,13 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
       deckNumber: typeof q.original_index === 'number' && q.original_index > 0 ? q.original_index : idx + 1,
     }))
 
-    const filtered = (!activeCol || selectedGroupVal === 'all')
+    const hasFilters = Object.keys(multiFilters).length > 0
+    const filtered = !hasFilters
       ? mapped
-      : mapped.filter((q) => {
-          const val = getCardGroupVal(q)
-          if (selectedGroupVal === '__empty__') {
-            return !val
-          }
-          return val === selectedGroupVal
-        })
+      : mapped.filter((q) => matchesOtherFilters(q))
 
     return filtered.sort((a, b) => a.deckNumber - b.deckNumber)
-  }, [questions, activeCol, selectedGroupVal, remoteGroupValues])
+  }, [questions, multiFilters, remoteGroupValues])
 
   const maxDeckNumber = useMemo(() => {
     if (categoryFilteredQuestions.length === 0) return 0
@@ -375,7 +410,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
           const isCurrentlyVisible = filteredQuestions.some((q) => q.sessionIndex === match.sessionIndex)
           if (!isCurrentlyVisible) {
             activeSetFilterMode('all')
-            setSelectedGroupVal('all')
+            setMultiFilters({})
           }
           setLocatedSessionIndex(match.sessionIndex)
           if (locateTimerRef.current) clearTimeout(locateTimerRef.current)
@@ -393,7 +428,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
     const isActiveVisible = filteredQuestions.some((q) => q.sessionIndex === currentIndex)
     if (!isActiveVisible) {
       activeSetFilterMode('all')
-      setSelectedGroupVal('all')
+      setMultiFilters({})
     }
     setTimeout(() => {
       activeCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -522,98 +557,204 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
           </div>
         )}
 
-        {/* Row 2: Compact Status Filter Dropdown + Group By Dropdown */}
-        {(showFiltersInline || availableColumns.length > 0) && (
-          <div className="flex items-center gap-1.5">
-            {showFiltersInline && (
-              <div className="relative flex-1 min-w-0">
-                <select
-                  value={activeFilterMode}
-                  onChange={(e) => activeSetFilterMode(e.target.value as FilterMapMode)}
-                  className="w-full h-7.5 appearance-none bg-slate-50/90 hover:bg-slate-100/80 border border-slate-200/80 rounded-xl pl-2.5 pr-6 font-bold text-slate-700 hover:border-indigo-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-[11px] truncate tabular-nums"
+        {/* Row 2: Sleek Horizontal Status Filter Pills */}
+        {showFiltersInline && (
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {FILTER_PILLS.map((pill) => {
+              const Icon = pill.icon
+              const isSelected = activeFilterMode === pill.id
+              return (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => activeSetFilterMode(pill.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer active:scale-95",
+                    isSelected
+                      ? pill.activeColor
+                      : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 border border-slate-200/70"
+                  )}
                 >
-                  {FILTER_PILLS.map((pill) => (
-                    <option key={pill.id} value={pill.id}>
-                      {pill.label} ({pill.count})
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
-            )}
-
-            {availableColumns.length > 0 && (
-              <div className="relative flex-1 min-w-0">
-                <select
-                  value={activeCol || 'none'}
-                  onChange={async (e) => {
-                    const nextVal = e.target.value === 'none' ? null : e.target.value
-                    setSelectedCol(nextVal)
-                    setSelectedGroupVal('all')
-                    if (isDeckValid && nextVal) {
-                      try {
-                        await axios.post(`/api/v1/deck/${deckId}/sub-lessons/preference`, { column: nextVal })
-                      } catch (err) {
-                        console.error('Failed to save sub-lesson preference', err)
-                      }
-                    }
-                  }}
-                  className="w-full h-7.5 appearance-none bg-slate-50/90 hover:bg-slate-100/80 border border-slate-200/80 rounded-xl pl-2.5 pr-6 font-bold text-slate-700 hover:border-indigo-300 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-[11px] truncate"
-                >
-                  <option value="none">Group: None</option>
-                  {availableColumns.map((c: any) => (
-                    <option key={c.column} value={c.column}>
-                      {c.label} ({c.distinctCount})
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
-            )}
+                  <Icon className="w-3 h-3 shrink-0" />
+                  <span>{pill.label}</span>
+                  <span className={cn("tabular-nums text-[10px] opacity-80", isSelected ? "font-black" : "font-semibold")}>
+                    {pill.count}
+                  </span>
+                </button>
+              )
+            })}
           </div>
         )}
 
-        {/* Row 3: Group Value Dropdown (Only shown when a Group column is selected) */}
-        {activeCol && groupsList.length > 0 && (
-          <div className="flex items-center gap-1.5">
-            <div className="relative flex-1 min-w-0">
-              <select
-                value={selectedGroupVal}
-                onChange={(e) => setSelectedGroupVal(e.target.value)}
-                className="w-full h-7.5 appearance-none bg-indigo-50/60 hover:bg-indigo-50 border border-indigo-200/80 rounded-xl pl-2.5 pr-6 font-bold text-indigo-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-[11px] truncate tabular-nums"
+        {/* Row 3: Multi-Condition Category Filter Bar */}
+        {availableColumns.length > 0 && (
+          <div className="flex flex-col gap-1.5 pt-0.5">
+            {/* Column Switcher Pills */}
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+              <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-slate-400 shrink-0 mr-0.5">
+                <Filter className="w-3 h-3" />
+                Filter
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedCol(null)}
+                className={cn(
+                  "h-6.5 px-2.5 rounded-lg text-[10.5px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer",
+                  !activeCol
+                    ? "bg-slate-800 text-white shadow-2xs"
+                    : "bg-slate-100/80 text-slate-500 hover:bg-slate-200/70"
+                )}
               >
-                <option value="all">All in group ({questions?.length || 0})</option>
-                {groupsList.map((g: any) => (
-                  <option key={g.value} value={g.value}>
-                    {g.label} ({g.totalCards})
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="w-3.5 h-3.5 text-indigo-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                None
+              </button>
+              {availableColumns.map((c: any) => {
+                const isActiveTab = activeCol === c.column
+                const hasFilter = Boolean(multiFilters[c.column])
+                return (
+                  <button
+                    key={c.column}
+                    type="button"
+                    onClick={async () => {
+                      const nextVal = isActiveTab ? null : c.column
+                      setSelectedCol(nextVal)
+                      if (isDeckValid && nextVal) {
+                        try {
+                          await axios.post(`/api/v1/deck/${deckId}/sub-lessons/preference`, { column: nextVal })
+                        } catch (err) {
+                          console.error('Failed to save sub-lesson preference', err)
+                        }
+                      }
+                    }}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 h-6.5 px-2.5 rounded-lg text-[10.5px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer",
+                      isActiveTab
+                        ? "bg-indigo-600 text-white shadow-2xs"
+                        : hasFilter
+                          ? "bg-indigo-50 text-indigo-700 border border-indigo-300"
+                          : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70"
+                    )}
+                  >
+                    <span>{c.label}</span>
+                    {hasFilter && (
+                      <span className={cn("w-1.5 h-1.5 rounded-full", isActiveTab ? "bg-amber-300" : "bg-indigo-500")} />
+                    )}
+                  </button>
+                )
+              })}
             </div>
 
-            {selectedGroupVal !== 'all' && !(activeSessionSubCol === activeCol && activeSessionSubVal === selectedGroupVal) && (
-              <button
-                type="button"
-                onClick={() => handleSwitchStudyGroup(activeCol, selectedGroupVal)}
-                className="h-7.5 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[10.5px] font-black flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition-all whitespace-nowrap"
-                title="Study this group only"
-              >
-                <span>Study</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
+            {/* Active Multi-Filter Chips */}
+            {Object.keys(multiFilters).length > 0 && (
+              <div className="flex items-center flex-wrap gap-1.5">
+                {Object.entries(multiFilters).map(([fCol, fVal]) => {
+                  const colObj = availableColumns.find((c: any) => c.column === fCol)
+                  const colLabel = colObj?.label || fCol.replace(/_/g, ' ').toUpperCase()
+                  const displayVal = fVal === '__empty__' ? '(Uncategorized)' : fVal
+                  return (
+                    <span
+                      key={fCol}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 text-[10.5px] font-bold max-w-full"
+                    >
+                      <span className="text-indigo-500 font-black uppercase text-[9.5px]">{colLabel}:</span>
+                      <span className="truncate max-w-[160px]">{displayVal}</span>
+                      <button
+                        type="button"
+                        onClick={() => setFilterForCol(fCol, 'all')}
+                        className="p-0.5 rounded hover:bg-indigo-200/60 text-indigo-600 cursor-pointer"
+                        title="Remove filter"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  )
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMultiFilters({})
+                    if (activeSessionSubCol && activeSessionSubVal) {
+                      handleSwitchStudyGroup(null, null)
+                    }
+                  }}
+                  className="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[10.5px] font-bold cursor-pointer transition-colors"
+                >
+                  Clear all
+                </button>
+                {Object.keys(multiFilters).length === 1 && (() => {
+                  const [[singleCol, singleVal]] = Object.entries(multiFilters)
+                  if (activeSessionSubCol === singleCol && activeSessionSubVal === singleVal) return null
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => handleSwitchStudyGroup(singleCol, singleVal)}
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10.5px] font-black cursor-pointer active:scale-95 transition-all"
+                      title="Study this filtered group only"
+                    >
+                      <span>Study ({categoryFilteredQuestions.length})</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  )
+                })()}
+              </div>
             )}
 
-            {activeSessionSubCol && activeSessionSubVal && (
-              <button
-                type="button"
-                onClick={() => handleSwitchStudyGroup(null, null)}
-                className="h-7.5 px-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 text-[10.5px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
-                title="Switch back to All Cards"
-              >
-                <X className="w-3 h-3" />
-                <span>Clear</span>
-              </button>
+            {/* Group Value Picker: Direct Pill Chips for <= 14 items, Clean Dropdown for larger lists */}
+            {activeCol && groupsList.length > 0 && (
+              groupsList.length <= 14 ? (
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setFilterForCol(activeCol, 'all')}
+                    className={cn(
+                      "h-6.5 px-2.5 rounded-lg text-[10.5px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer",
+                      selectedGroupVal === 'all'
+                        ? "bg-indigo-100 text-indigo-800 border border-indigo-300"
+                        : "bg-slate-50 text-slate-500 hover:bg-slate-100 border border-slate-200/70"
+                    )}
+                  >
+                    All
+                  </button>
+                  {groupsList.map((g: any) => {
+                    const isPicked = selectedGroupVal === g.value
+                    return (
+                      <button
+                        key={g.value}
+                        type="button"
+                        onClick={() => setFilterForCol(activeCol, isPicked ? 'all' : g.value)}
+                        className={cn(
+                          "inline-flex items-center gap-1 h-6.5 px-2.5 rounded-lg text-[10.5px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer active:scale-95",
+                          isPicked
+                            ? "bg-indigo-600 text-white shadow-2xs"
+                            : "bg-slate-50 text-slate-700 hover:bg-indigo-50/70 border border-slate-200/80"
+                        )}
+                      >
+                        <span className="max-w-[190px] truncate">{g.label}</span>
+                        <span className={cn("tabular-nums text-[9.5px]", isPicked ? "text-indigo-100" : "text-slate-400")}>
+                          ({g.totalCards})
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5">
+                  <div className="relative flex-1 min-w-0">
+                    <select
+                      value={selectedGroupVal}
+                      onChange={(e) => setFilterForCol(activeCol, e.target.value)}
+                      className="w-full h-7.5 appearance-none bg-indigo-50/60 hover:bg-indigo-50 border border-indigo-200/80 rounded-xl pl-2.5 pr-6 font-bold text-indigo-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer text-[11px] truncate tabular-nums"
+                    >
+                      <option value="all">All in {activeCol.replace(/_/g, ' ')} ({groupsList.length} groups)</option>
+                      {groupsList.map((g: any) => (
+                        <option key={g.value} value={g.value}>
+                          {g.label} ({g.totalCards})
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-indigo-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+              )
             )}
           </div>
         )}

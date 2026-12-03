@@ -313,6 +313,25 @@ export default function FlashcardPlay() {
     (deckCardRatingMode as any) || (showActionDock && swipeToRate ? 'both' : showActionDock ? 'buttons' : 'swipe_4way');
   const effectiveShowFsrs = showFsrs;
 
+  const [showFurigana, setShowFurigana] = useState<boolean>(() => {
+    const val = (userSettings as any)?.show_furigana;
+    return val === undefined ? true : Boolean(val);
+  });
+
+  useEffect(() => {
+    const val = (session as any)?.effective_study_settings?.show_furigana ?? (userSettings as any)?.show_furigana;
+    if (val !== undefined) {
+      setShowFurigana(Boolean(val));
+    }
+  }, [(session as any)?.effective_study_settings?.show_furigana, (userSettings as any)?.show_furigana]);
+
+  const handleToggleFurigana = useCallback(() => {
+    const nextVal = !showFurigana;
+    setShowFurigana(nextVal);
+    saveGeneralSettings({ show_furigana: nextVal } as any);
+    showLocalToast(nextVal ? "Furigana: ON (あ)" : "Furigana: OFF", "info");
+  }, [showFurigana, saveGeneralSettings, showLocalToast]);
+
   const handleToggleBottomNavTabs = useCallback(() => {
     const nextVal = !showBottomNavTabs;
     setShowBottomNavTabs(nextVal);
@@ -4161,6 +4180,8 @@ export default function FlashcardPlay() {
                   effectiveCardFlipTrigger={effectiveCardFlipTrigger}
                   isFlyingOut={isFlyingOut}
                   flipSides={flipSides}
+                  showFurigana={showFurigana}
+                  onToggleFurigana={handleToggleFurigana}
                   backPages={backPages}
                   setIsFlyToolbarOpen={setIsFlyToolbarOpen}
                   setShowFeedback={setShowFeedback}
