@@ -852,7 +852,11 @@ class ExcelDeckService:
                             row_formulas[col_name] = tokenized
                             if col_name not in deck_column_formulas:
                                 deck_column_formulas[col_name] = tokenized
-                            cell_value = val_cell if val_cell is not None else raw_cell
+                            # Formula columns are computed dynamically at runtime; do NOT store static HTML/text per card
+                            if row_formulas[col_name] == deck_column_formulas.get(col_name):
+                                cell_value = ""
+                            else:
+                                cell_value = val_cell if val_cell is not None else raw_cell
                         else:
                             cell_value = val_cell if val_cell is not None else raw_cell
 
@@ -864,11 +868,11 @@ class ExcelDeckService:
                     if not has_data:
                         continue
 
-                    front_text = row_dict.get("front") or row_dict.get("question")
-                    if not front_text or front_text.lower() == "nan":
+                    front_text = row_dict.get("front") or row_dict.get("question") or ""
+                    if ("front" not in deck_column_formulas) and (not front_text or front_text.lower() == "nan"):
                         continue
 
-                    explanation_text = row_dict.get("back") or row_dict.get("correct_answer") or row_dict.get("explanation")
+                    explanation_text = row_dict.get("back") or row_dict.get("correct_answer") or row_dict.get("explanation") or ""
 
                     options_list = []
                     for opt_key in ['option_a', 'option_b', 'option_c', 'option_d']:
@@ -1026,6 +1030,11 @@ class ExcelDeckService:
                     ):
                         continue
                     actual_data_cols.add(k_clean)
+
+        for f_col in deck_column_formulas.keys():
+            f_clean = clean_col_name(f_col)
+            if f_clean:
+                actual_data_cols.add(f_clean)
 
         # Reconcile practice settings against actual data columns
         if "practice_settings" in metadata and isinstance(metadata["practice_settings"], dict):

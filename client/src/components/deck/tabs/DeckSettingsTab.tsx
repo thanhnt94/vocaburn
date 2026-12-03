@@ -18,7 +18,7 @@ import {
   DeckSubLessonSettings,
   DeckTemplateSettings,
 } from '../settings'
-import { Settings, Sparkles, Volume2, Sliders, Columns3, BookmarkCheck, User } from 'lucide-react'
+import { Settings, Sparkles, Volume2, Sliders, Columns3, BookmarkCheck, User, Code2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export interface DeckSettingsTabProps {
@@ -27,9 +27,9 @@ export interface DeckSettingsTabProps {
 }
 
 export type SettingsScope = 'deck' | 'personal'
-export type SettingsSubTab = 'general' | 'flashcard' | 'practice' | 'ai' | 'audio'
+export type SettingsSubTab = 'general' | 'flashcard' | 'templates' | 'practice' | 'ai' | 'audio'
 
-const VALID_SUB_TABS: SettingsSubTab[] = ['general', 'flashcard', 'practice', 'ai', 'audio']
+const VALID_SUB_TABS: SettingsSubTab[] = ['general', 'flashcard', 'templates', 'practice', 'ai', 'audio']
 
 export function DeckSettingsTab({ embedded = false, deckId }: DeckSettingsTabProps) {
   const { id: paramId } = useParams()
@@ -101,6 +101,7 @@ export function DeckSettingsTab({ embedded = false, deckId }: DeckSettingsTabPro
   const subTabs = [
     { id: 'general' as const, label: 'General', icon: Settings, color: 'text-indigo-600' },
     { id: 'flashcard' as const, label: 'Flashcard', icon: BookmarkCheck, color: 'text-blue-600' },
+    { id: 'templates' as const, label: 'Formulas & Templates', icon: Code2, color: 'text-violet-600' },
     { id: 'practice' as const, label: 'Modes', icon: Sliders, color: 'text-amber-600' },
     { id: 'ai' as const, label: 'AI & Ruby', icon: Sparkles, color: 'text-purple-600' },
     { id: 'audio' as const, label: 'Audio', icon: Volume2, color: 'text-sky-600' },
@@ -283,25 +284,10 @@ export function DeckSettingsTab({ embedded = false, deckId }: DeckSettingsTabPro
                 return (
                   <div className="space-y-4">
                     {currentSection === 'cols' && (
-                      <>
-                        <DeckColumnSettings
-                          deckId={id!}
-                          isOwner={isOwner}
-                          hideSubLessons
-                        />
-                        <DeckTemplateSettings
-                          deckId={id!}
-                          initialSettings={deckData?.practice_settings}
-                          onSaved={() => refetch()}
-                        />
-                      </>
-                    )}
-
-                    {currentSection === 'templates' && (
-                      <DeckTemplateSettings
+                      <DeckColumnSettings
                         deckId={id!}
-                        initialSettings={deckData?.practice_settings}
-                        onSaved={() => refetch()}
+                        isOwner={isOwner}
+                        hideSubLessons
                       />
                     )}
 
@@ -321,6 +307,15 @@ export function DeckSettingsTab({ embedded = false, deckId }: DeckSettingsTabPro
                   </div>
                 )
               })()}
+
+              {activeSubTab === 'templates' && (
+                <DeckTemplateSettings
+                  deckId={id!}
+                  initialSettings={deckData?.practice_settings}
+                  availableColumns={deckData?.columns || deckData?.practice_settings?.column_order || []}
+                  onSaved={() => refetch()}
+                />
+              )}
 
               {activeSubTab === 'practice' && (
                 <DeckPracticeConfig

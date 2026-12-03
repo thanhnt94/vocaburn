@@ -422,6 +422,29 @@ export const resolveCardTemplate = (
   return parseBBCodeToHtml(rendered, customTags);
 };
 
+/**
+ * Resolves any card field, dynamically evaluating its formula if it is a formula column.
+ */
+export const resolveCardField = (
+  card: any,
+  colName: string,
+  practiceSettings?: Record<string, any> | null
+): string => {
+  if (!card || !colName) return '';
+  const ps = practiceSettings || {};
+  const customTags = ps.custom_tags;
+  const colFormulas = ps.column_formulas && typeof ps.column_formulas === 'object' ? ps.column_formulas : {};
+  const formula =
+    (colName === 'front' && ps.front_template) ||
+    (colName === 'back' && ps.back_template) ||
+    colFormulas[colName];
+
+  if (typeof formula === 'string' && formula.trim()) {
+    return resolveCardTemplate(formula, card, customTags);
+  }
+  return parseBBCodeToHtml(getCardFieldValue(card, colName), customTags);
+};
+
 export const stripBBCode = (text: string): string => {
   if (!text) return "";
   if (typeof text !== 'string') return String(text);

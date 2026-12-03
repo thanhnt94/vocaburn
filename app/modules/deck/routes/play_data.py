@@ -779,6 +779,12 @@ async def get_deck_play_data(
                 if isinstance(tpl_str, str) and tpl_str:
                     for m_col in re.findall(r'\{\{#?([^#/}][^}]*)\}\}', tpl_str):
                         needed_others_keys.add(m_col.strip())
+            col_formulas = ps_src.get("column_formulas")
+            if isinstance(col_formulas, dict):
+                for f_str in col_formulas.values():
+                    if isinstance(f_str, str) and f_str:
+                        for m_col in re.findall(r'\{\{#?([^#/}][^}]*)\}\}', f_str):
+                            needed_others_keys.add(m_col.strip())
         _collect_config_columns(study_resolved.get("effective_study_settings"), needed_others_keys)
 
     def clean_card_others(others_dict):

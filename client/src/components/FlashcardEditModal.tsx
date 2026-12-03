@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Save, Pencil, Sparkles, RefreshCw, Volume2 } from 'lucide-react'
+import { X, Save, Pencil, Sparkles, RefreshCw, Volume2, Lock } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { resolveCardTemplate } from '@/lib/text'
 import axios from 'axios'
 import { MediaUrlInput, resolveMediaUrl, unresolveMediaUrl } from './common/MediaUrlInput'
 
@@ -80,6 +81,42 @@ export const FlashcardEditModal: React.FC<FlashcardEditModalProps> = ({
   const [jsonError, setJsonError] = useState('')
   const [regenStatus, setRegenStatus] = useState<Record<string, string>>({})
   const [isGeneratingField, setIsGeneratingField] = useState<Record<string, boolean>>({})
+
+  const getColumnFormula = (col: string): string => {
+    const ps = practiceSettings || {};
+    if (col === 'front' && typeof ps.front_template === 'string' && ps.front_template.trim()) {
+      return ps.front_template.trim();
+    }
+    if (col === 'back' && typeof ps.back_template === 'string' && ps.back_template.trim()) {
+      return ps.back_template.trim();
+    }
+    const cf = ps.column_formulas;
+    if (cf && typeof cf === 'object' && typeof cf[col] === 'string' && cf[col].trim()) {
+      return cf[col].trim();
+    }
+    return '';
+  };
+
+  const renderFormulaLockedPreview = (col: string, formula: string) => {
+    const previewHtml = resolveCardTemplate(formula, formData, practiceSettings?.custom_tags);
+    return (
+      <div className="w-full p-3 bg-indigo-50/40 rounded-2xl border border-indigo-200/70 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[9px] font-black uppercase tracking-wider">
+            <Lock className="w-2.5 h-2.5" />
+            Formula Column (Read-only)
+          </span>
+          <span className="text-[10px] text-slate-400 font-medium">
+            Edit in Deck Settings → Formulas &amp; Templates
+          </span>
+        </div>
+        <div
+          className="text-xs text-slate-700 bg-white/90 rounded-xl p-2.5 border border-slate-200/60 max-h-36 overflow-y-auto"
+          dangerouslySetInnerHTML={{ __html: previewHtml || '<span class="text-slate-400 italic">Empty preview</span>' }}
+        />
+      </div>
+    );
+  };
 
   const getFieldValue = (col: string) => {
     if (!formData) return '';
@@ -665,7 +702,7 @@ export const FlashcardEditModal: React.FC<FlashcardEditModalProps> = ({
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Mặt trước (Từ / Câu hỏi)</label>
-                      {getFieldValue('front') && (
+                      {!getColumnFormula('front') && getFieldValue('front') && (
                         <button
                           type="button"
                           onClick={() => handleApplyFurigana('front')}
@@ -676,18 +713,22 @@ export const FlashcardEditModal: React.FC<FlashcardEditModalProps> = ({
                         </button>
                       )}
                     </div>
-                    <textarea 
-                      value={getFieldValue('front')}
-                      onChange={(e) => setFieldValue('front', e.target.value)}
-                      className="w-full h-20 p-3 bg-white rounded-2xl border border-slate-200/80 focus:ring-2 focus:ring-indigo-500 font-medium text-slate-700 transition-all resize-none text-xs outline-none"
-                      placeholder="Nhập mặt trước..."
-                    />
+                    {getColumnFormula('front') ? (
+                      renderFormulaLockedPreview('front', getColumnFormula('front'))
+                    ) : (
+                      <textarea 
+                        value={getFieldValue('front')}
+                        onChange={(e) => setFieldValue('front', e.target.value)}
+                        className="w-full h-20 p-3 bg-white rounded-2xl border border-slate-200/80 focus:ring-2 focus:ring-indigo-500 font-medium text-slate-700 transition-all resize-none text-xs outline-none"
+                        placeholder="Nhập mặt trước..."
+                      />
+                    )}
                   </div>
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Mặt sau (Định nghĩa / Giải nghĩa)</label>
-                      {getFieldValue('back') && (
+                      {!getColumnFormula('back') && getFieldValue('back') && (
                         <button
                           type="button"
                           onClick={() => handleApplyFurigana('back')}
@@ -698,41 +739,52 @@ export const FlashcardEditModal: React.FC<FlashcardEditModalProps> = ({
                         </button>
                       )}
                     </div>
-                    <textarea 
-                      value={getFieldValue('back')}
-                      onChange={(e) => setFieldValue('back', e.target.value)}
-                      className="w-full h-20 p-3 bg-white rounded-2xl border border-slate-200/80 focus:ring-2 focus:ring-indigo-500 font-medium text-slate-700 transition-all resize-none text-xs outline-none"
-                      placeholder="Nhập mặt sau..."
-                    />
+                    {getColumnFormula('back') ? (
+                      renderFormulaLockedPreview('back', getColumnFormula('back'))
+                    ) : (
+                      <textarea 
+                        value={getFieldValue('back')}
+                        onChange={(e) => setFieldValue('back', e.target.value)}
+                        className="w-full h-20 p-3 bg-white rounded-2xl border border-slate-200/80 focus:ring-2 focus:ring-indigo-500 font-medium text-slate-700 transition-all resize-none text-xs outline-none"
+                        placeholder="Nhập mặt sau..."
+                      />
+                    )}
                   </div>
                 </div>
 
                 {generalCols.length > 0 && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-100">
-                    {generalCols.map(col => (
-                      <div key={col} className="space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{col.replace(/_/g, ' ')}</label>
-                          {getFieldValue(col) && (
-                            <button
-                              type="button"
-                              onClick={() => handleApplyFurigana(col)}
-                              disabled={isFuriganaRunning[col]}
-                              className="text-[9px] font-black uppercase tracking-wider text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-md transition-all active:scale-95 disabled:opacity-50"
-                            >
-                              {isFuriganaRunning[col] ? 'Rắc...' : 'Rắc Furigana'}
-                            </button>
+                    {generalCols.map(col => {
+                      const colFormula = getColumnFormula(col);
+                      return (
+                        <div key={col} className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{col.replace(/_/g, ' ')}</label>
+                            {!colFormula && getFieldValue(col) && (
+                              <button
+                                type="button"
+                                onClick={() => handleApplyFurigana(col)}
+                                disabled={isFuriganaRunning[col]}
+                                className="text-[9px] font-black uppercase tracking-wider text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded-md transition-all active:scale-95 disabled:opacity-50"
+                              >
+                                {isFuriganaRunning[col] ? 'Rắc...' : 'Rắc Furigana'}
+                              </button>
+                            )}
+                          </div>
+                          {colFormula ? (
+                            renderFormulaLockedPreview(col, colFormula)
+                          ) : (
+                            <textarea
+                              rows={2}
+                              value={getFieldValue(col)}
+                              onChange={(e) => setFieldValue(col, e.target.value)}
+                              className="w-full p-3 bg-white rounded-xl border border-slate-200/80 focus:ring-2 focus:ring-indigo-500 text-xs font-semibold text-slate-600 outline-none resize-none"
+                              placeholder={`Nhập ${col.replace(/_/g, ' ')}...`}
+                            />
                           )}
                         </div>
-                        <textarea
-                          rows={2}
-                          value={getFieldValue(col)}
-                          onChange={(e) => setFieldValue(col, e.target.value)}
-                          className="w-full p-3 bg-white rounded-xl border border-slate-200/80 focus:ring-2 focus:ring-indigo-500 text-xs font-semibold text-slate-600 outline-none resize-none"
-                          placeholder={`Nhập ${col.replace(/_/g, ' ')}...`}
-                        />
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
