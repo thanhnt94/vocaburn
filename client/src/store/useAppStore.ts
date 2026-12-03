@@ -1,5 +1,7 @@
 import { create } from 'zustand'
+import axios from 'axios'
 import { authApi } from '@/lib/api/authApi'
+import { setGlobalDefaultTags } from '@/lib/text'
 import { DEFAULT_USER_SETTINGS, type UserSettings } from './useSettingsStore'
 export { DEFAULT_USER_SETTINGS }
 export type { UserSettings }
@@ -34,8 +36,10 @@ interface AppState {
   gamify: Gamify;
   isSidebarOpen: boolean;
   authConfig: AuthConfig | null;
+  globalCardTags: Record<string, string>;
   isLoggedIn: boolean;
   isLoading: boolean;
+  setGlobalCardTags: (tags: Record<string, string>) => void;
   
   // Actions
   setUser: (user: User | null) => void;
@@ -56,8 +60,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   gamify: { level: 1, xp: 0, streak: 0 },
   isSidebarOpen: false,
   authConfig: null,
+  globalCardTags: {},
   isLoggedIn: false,
   isLoading: true,
+
+  setGlobalCardTags: (tags) => {
+    setGlobalDefaultTags(tags)
+    set({ globalCardTags: tags })
+  },
 
   setUser: (user) => set({ user, isLoggedIn: !!user }),
   setUserSettings: (settings) => set((state) => ({ userSettings: { ...state.userSettings, ...settings } })),
@@ -84,8 +94,17 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   fetchAuthConfig: async () => {
     try {
-      const data = await authApi.getConfig()
-      set({ authConfig: data })
+      const [data, tagsRes] = await Promise.all([
+        authApi.getConfig(),
+        axios.get('/api/v1/admin/card-tags/public').catch(() => null),
+      ])
+      const tags = tagsRes?.data?.tags
+      if (tags && typeof tags === 'object') {
+        setGlobalDefaultTags(tags)
+        set({ authConfig: data, globalCardTags: tags })
+      } else {
+        set({ authConfig: data })
+      }
     } catch (e) {
       console.error("Failed to fetch auth configuration", e)
     }

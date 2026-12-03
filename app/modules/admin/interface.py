@@ -145,3 +145,47 @@ class AdminInterface:
         db.add(log)
         await db.commit()
         return [dict(p) for p in SYSTEM_STUDY_PROFILES]
+
+    DEFAULT_GLOBAL_CARD_TAGS: dict[str, str] = {
+        "row": '<div style="display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: 10px; width: 100%;">$1</div>',
+        "box_indigo": '<div style="background: #eef2ff; border: 1px solid #c7d2fe; color: #312e81; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 13.5px; line-height: 1.55;">$1</div>',
+        "box_amber": '<div style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 13.5px; line-height: 1.55;">$1</div>',
+        "box_rose": '<div style="background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 13.5px; line-height: 1.55;">$1</div>',
+        "box_emerald": '<div style="background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 13.5px; line-height: 1.55;">$1</div>',
+        "box_slate": '<div style="background: #f8fafc; border: 1px solid #e2e8f0; color: #1e293b; border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 13.5px; line-height: 1.55;">$1</div>',
+        "pill_indigo": '<span style="background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; display: inline-block; padding: 2px 9px; border-radius: 9999px; font-weight: 800; font-size: 12px; line-height: 1.4;">$1</span>',
+        "pill_amber": '<span style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; display: inline-block; padding: 2px 9px; border-radius: 9999px; font-weight: 800; font-size: 12px; line-height: 1.4;">$1</span>',
+        "pill_emerald": '<span style="background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; display: inline-block; padding: 2px 9px; border-radius: 9999px; font-weight: 800; font-size: 12px; line-height: 1.4;">$1</span>',
+        "ex": '<div style="background: #ffffff; border-left: 4px solid #4f46e5; border: 1px solid #e2e8f0; border-left-width: 4px; border-left-color: #4f46e5; border-radius: 0 12px 12px 0; padding: 12px 15px;"><div style="font-size: 16px; font-weight: 700; color: #0f172a; line-height: 1.65;">{{1}}</div><div style="font-size: 13.5px; color: #64748b; font-style: italic; margin-top: 6px; line-height: 1.5;">{{2}}</div></div>',
+    }
+
+    @staticmethod
+    async def get_global_card_tags(db: AsyncSession) -> dict[str, str]:
+        result = await db.execute(select(SystemConfig).where(SystemConfig.id == "global_card_tags"))
+        config = result.scalar_one_or_none()
+        if not config or not isinstance(config.value, dict):
+            if not config:
+                config = SystemConfig(id="global_card_tags", value=dict(AdminInterface.DEFAULT_GLOBAL_CARD_TAGS))
+                db.add(config)
+                await db.commit()
+            return dict(AdminInterface.DEFAULT_GLOBAL_CARD_TAGS)
+        return dict(config.value)
+
+    @staticmethod
+    async def update_global_card_tags(db: AsyncSession, tags: dict[str, str], admin_id: int) -> dict[str, str]:
+        clean_tags = {str(k).strip(): str(v) for k, v in tags.items() if str(k).strip() and str(v).strip()}
+        result = await db.execute(select(SystemConfig).where(SystemConfig.id == "global_card_tags"))
+        config = result.scalar_one_or_none()
+        if not config:
+            config = SystemConfig(id="global_card_tags")
+            db.add(config)
+        config.value = clean_tags
+        from sqlalchemy.orm.attributes import flag_modified
+        flag_modified(config, "value")
+        db.add(AdminLog(admin_id=admin_id, action="UPDATE_CARD_TAGS", details=f"Updated {len(clean_tags)} global card tags"))
+        await db.commit()
+        return clean_tags
+
+    @staticmethod
+    async def reset_global_card_tags(db: AsyncSession, admin_id: int) -> dict[str, str]:
+        return await AdminInterface.update_global_card_tags(db, dict(AdminInterface.DEFAULT_GLOBAL_CARD_TAGS), admin_id)

@@ -2,6 +2,14 @@ import { sanitizeHtml } from '@/lib/sanitize';
 
 const MAX_BBCODE_CACHE = 1000;
 const bbcodeCache = new Map<string, string>();
+let globalDefaultTags: Record<string, string> = {};
+
+export const setGlobalDefaultTags = (tags?: Record<string, string> | null) => {
+  globalDefaultTags = tags && typeof tags === 'object' ? { ...tags } : {};
+  bbcodeCache.clear();
+};
+
+export const getGlobalDefaultTags = (): Record<string, string> => globalDefaultTags;
 
 const BOX_STYLES: Record<string, string> = {
   indigo: 'background: #eef2ff; border: 1px solid #c7d2fe; color: #312e81;',
@@ -61,12 +69,16 @@ export const parseBBCodeToHtml = (text: string, customTags?: Record<string, stri
   if (!text) return '';
   if (typeof text !== 'string') return String(text);
 
-  const hasCustom = Boolean(customTags && Object.keys(customTags).length > 0);
-  const cacheKey = hasCustom ? `${JSON.stringify(customTags)}::${text}` : text;
+  const mergedTags: Record<string, string> = {
+    ...globalDefaultTags,
+    ...(customTags && typeof customTags === 'object' ? customTags : {}),
+  };
+  const hasCustom = Object.keys(mergedTags).length > 0;
+  const cacheKey = hasCustom ? `${JSON.stringify(mergedTags)}::${text}` : text;
   const cached = bbcodeCache.get(cacheKey);
   if (cached !== undefined) return cached;
 
-  let html = expandCustomTags(text, customTags);
+  let html = expandCustomTags(text, mergedTags);
 
   // Built-in layout & semantic BBCodes
   html = html.replace(

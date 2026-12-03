@@ -4,7 +4,7 @@ import axios from 'axios';
 import { useAppStore } from '../store/useAppStore';
 import { setCentralAuthUrl } from '../components/common/MediaUrlInput';
 import { 
-  Sparkles, Zap, BookOpen, Plus, Edit2, Trash2, RotateCcw, X, Check, 
+  Sparkles, Zap, BookOpen, Plus, Edit2, Trash2, RotateCcw, X, Check, Save,
   Sliders, Volume2, Eye, EyeOff, CheckCircle2, Award, Star, Flame, Feather, Move, Layout 
 } from 'lucide-react';
 
@@ -124,7 +124,7 @@ const CardListSelector = ({
 export default function Admin() {
   const navigate = useNavigate();
   const { tab } = useParams();
-  const { user, isLoggedIn, isLoading } = useAppStore();
+  const { user, isLoggedIn, isLoading, setGlobalCardTags: setStoreGlobalCardTags } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<'sso' | 'ai' | 'telegram' | 'users' | 'maintenance' | 'tts' | 'ai-batch' | 'image-batch' | 'furigana-batch' | 'templates'>('sso');
   const [globalLoading, setGlobalLoading] = useState(false);
@@ -135,6 +135,11 @@ export default function Admin() {
   const [studyTemplates, setStudyTemplates] = useState<any[]>([]);
   const [isLoadingTemplates, setIsLoadingTemplates] = useState(false);
   const [isSavingTemplate, setIsSavingTemplate] = useState(false);
+  const [globalCardTags, setGlobalCardTags] = useState<Record<string, string>>({});
+  const [isLoadingCardTags, setIsLoadingCardTags] = useState(false);
+  const [isSavingCardTags, setIsSavingCardTags] = useState(false);
+  const [newCardTagName, setNewCardTagName] = useState('');
+  const [newCardTagTemplate, setNewCardTagTemplate] = useState('');
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
   const [templateModalTab, setTemplateModalTab] = useState<'general' | 'gestures' | 'display' | 'media' | 'algorithm'>('general');
@@ -519,8 +524,69 @@ export default function Admin() {
   useEffect(() => {
     if (activeTab === 'templates') {
       loadStudyTemplates();
+      loadGlobalCardTags();
     }
   }, [activeTab]);
+
+  const loadGlobalCardTags = async () => {
+    setIsLoadingCardTags(true);
+    try {
+      const res = await axios.get('/api/v1/admin/card-tags');
+      if (res.data?.tags && typeof res.data.tags === 'object') {
+        setGlobalCardTags(res.data.tags);
+      }
+    } catch (e) {
+      console.error("Failed to load global card tags", e);
+    } finally {
+      setIsLoadingCardTags(false);
+    }
+  };
+
+  const handleSaveGlobalCardTags = async () => {
+    setIsSavingCardTags(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      const res = await axios.put('/api/v1/admin/card-tags', { tags: globalCardTags });
+      if (res.data?.tags) {
+        setGlobalCardTags(res.data.tags);
+        setStoreGlobalCardTags(res.data.tags);
+        setSuccessMsg('Saved global card BBCode tags to database!');
+      }
+    } catch (e: any) {
+      setErrorMsg(e?.response?.data?.error || 'Failed to save global card tags.');
+    } finally {
+      setIsSavingCardTags(false);
+    }
+  };
+
+  const handleResetGlobalCardTags = async () => {
+    if (!confirm('Reset all global card BBCode tags to factory defaults?')) return;
+    setIsSavingCardTags(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      const res = await axios.post('/api/v1/admin/card-tags/reset');
+      if (res.data?.tags) {
+        setGlobalCardTags(res.data.tags);
+        setStoreGlobalCardTags(res.data.tags);
+        setSuccessMsg('Global card BBCode tags reset to defaults.');
+      }
+    } catch (e: any) {
+      setErrorMsg(e?.response?.data?.error || 'Failed to reset global card tags.');
+    } finally {
+      setIsSavingCardTags(false);
+    }
+  };
+
+  const handleAddGlobalCardTag = () => {
+    const k = newCardTagName.trim();
+    const v = newCardTagTemplate.trim();
+    if (!k || !v) return;
+    setGlobalCardTags((prev) => ({ ...prev, [k]: v }));
+    setNewCardTagName('');
+    setNewCardTagTemplate('');
+  };
 
   const loadStudyTemplates = async () => {
     setIsLoadingTemplates(true);
@@ -2064,6 +2130,117 @@ export default function Admin() {
                     })}
                   </div>
                 )}
+
+                {/* Global Card BBCode Tags (Database) */}
+                <div className="mt-4 pt-6 border-t border-white/10 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h4 className="text-lg font-black text-white flex items-center gap-2">
+                        <span>🏷️ Global Card BBCode Tags (Database)</span>
+                        <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                          {Object.keys(globalCardTags).length} Tags
+                        </span>
+                      </h4>
+                      <p className="text-slate-400 text-xs mt-1">
+                        System-wide default BBCode tags stored in DB. Use <code className="text-indigo-300">$1</code> (or <code className="text-indigo-300">{'{{1}}'}</code>, <code className="text-indigo-300">{'{{2}}'}</code> split by <code className="text-indigo-300">|</code>). Decks can still override with their own <code className="text-indigo-300">custom_tags</code>.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleResetGlobalCardTags}
+                        disabled={isSavingCardTags}
+                        className="px-3.5 py-2 rounded-xl font-bold text-xs bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 flex items-center gap-1.5 transition-all"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Reset Tags
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveGlobalCardTags}
+                        disabled={isSavingCardTags}
+                        className="px-4 py-2 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-500/20 flex items-center gap-1.5 transition-all disabled:opacity-50"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        {isSavingCardTags ? 'Saving...' : 'Save Tags to DB'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Add new global tag */}
+                  <div className="p-4 rounded-2xl bg-[#0d1321]/80 border border-white/10 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                    <div className="md:col-span-3">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">
+                        Tag Name (e.g. my_box)
+                      </label>
+                      <input
+                        type="text"
+                        value={newCardTagName}
+                        onChange={(e) => setNewCardTagName(e.target.value)}
+                        placeholder="pill_violet"
+                        className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                    <div className="md:col-span-7">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1">
+                        HTML Template
+                      </label>
+                      <input
+                        type="text"
+                        value={newCardTagTemplate}
+                        onChange={(e) => setNewCardTagTemplate(e.target.value)}
+                        placeholder='<span style="background: #f5f3ff; color: #6d28d9; padding: 2px 8px; border-radius: 6px;">$1</span>'
+                        className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <button
+                        type="button"
+                        onClick={handleAddGlobalCardTag}
+                        className="w-full px-3 py-2 rounded-xl font-bold text-xs bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center gap-1.5 transition-all"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Add Tag
+                      </button>
+                    </div>
+                  </div>
+
+                  {isLoadingCardTags ? (
+                    <div className="py-8 text-center text-xs text-slate-400">Loading global card tags...</div>
+                  ) : (
+                    <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1 custom-scrollbar">
+                      {Object.entries(globalCardTags).map(([tagName, tpl]) => (
+                        <div key={tagName} className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/10 flex flex-col sm:flex-row sm:items-center gap-3">
+                          <div className="sm:w-40 shrink-0">
+                            <code className="px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-xs font-black">
+                              [{tagName}]
+                            </code>
+                          </div>
+                          <input
+                            type="text"
+                            value={tpl}
+                            onChange={(e) => setGlobalCardTags((prev) => ({ ...prev, [tagName]: e.target.value }))}
+                            className="flex-1 px-3 py-1.5 rounded-xl bg-[#0d1321] border border-white/10 text-xs text-slate-200 font-mono focus:outline-none focus:border-indigo-500"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGlobalCardTags((prev) => {
+                                const next = { ...prev };
+                                delete next[tagName];
+                                return next;
+                              });
+                            }}
+                            className="p-2 rounded-xl bg-white/5 hover:bg-red-600/80 text-slate-400 hover:text-white transition-all shrink-0 self-end sm:self-center"
+                            title={`Delete [${tagName}]`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 {/* Create / Edit Template Modal */}
                 {templateModalOpen && (

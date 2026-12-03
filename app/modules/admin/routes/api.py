@@ -534,3 +534,40 @@ async def reset_admin_study_templates(request: Request, db: AsyncSession = Depen
     reset_templates = await AdminInterface.reset_study_templates(db, user.id)
     return {"status": "success", "message": "Study templates reset to system defaults.", "templates": reset_templates}
 
+
+@router.get("/card-tags/public")
+async def get_public_global_card_tags(db: AsyncSession = Depends(get_db)):
+    tags = await AdminInterface.get_global_card_tags(db)
+    return {"tags": tags}
+
+
+@router.get("/card-tags")
+async def get_admin_global_card_tags(request: Request, db: AsyncSession = Depends(get_db)):
+    user = await AuthService.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    tags = await AdminInterface.get_global_card_tags(db)
+    return {"tags": tags}
+
+
+@router.put("/card-tags")
+async def update_admin_global_card_tags(request: Request, db: AsyncSession = Depends(get_db)):
+    user = await AuthService.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    data = await request.json()
+    tags = data.get("tags") if isinstance(data, dict) else None
+    if not isinstance(tags, dict):
+        return JSONResponse(status_code=400, content={"error": "Invalid tags payload"})
+    saved = await AdminInterface.update_global_card_tags(db, tags, user.id)
+    return {"status": "success", "tags": saved}
+
+
+@router.post("/card-tags/reset")
+async def reset_admin_global_card_tags(request: Request, db: AsyncSession = Depends(get_db)):
+    user = await AuthService.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    tags = await AdminInterface.reset_global_card_tags(db, user.id)
+    return {"status": "success", "tags": tags}
+
