@@ -201,9 +201,21 @@ rt, .markdown-content rt, .markdown-content * rt, ruby rt {
   text-rendering: optimizeLegibility;
 }
 
-/* Furigana visibility toggle */
+/* Furigana visibility toggle & tap-to-peek */
+.hide-furigana ruby {
+  cursor: pointer;
+  border-bottom: 1px dashed rgba(249, 115, 22, 0.35);
+  border-radius: 2px;
+}
 .hide-furigana rt {
   opacity: 0 !important;
   user-select: none !important;
   pointer-events: none !important;
+  transition: opacity 0.15s ease;
+}
+.hide-furigana ruby.peek-furigana {
+  border-bottom-color: rgba(249, 115, 22, 0.75);
+}
+.hide-furigana ruby.peek-furigana rt {
+  opacity: 1 !important;
 }

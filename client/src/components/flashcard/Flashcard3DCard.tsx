@@ -416,6 +416,16 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
     return list
   }, [rawBackPages])
 
+  const handlePeekRubyTap = (e: React.MouseEvent): boolean => {
+    if (showFurigana) return false;
+    const target = e.target as HTMLElement;
+    const rubyEl = target.closest('ruby');
+    if (!rubyEl) return false;
+    e.stopPropagation();
+    rubyEl.classList.toggle('peek-furigana');
+    return true;
+  };
+
   return (
     <div className={cn("flex-1 flex flex-col justify-center items-center w-full min-h-0 relative perspective-1000", !showFurigana && "hide-furigana")}>
       <motion.div
@@ -445,6 +455,7 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
           {/* ═══════════ FRONT SIDE ═══════════ */}
           <div
             onClick={(e) => {
+              if (handlePeekRubyTap(e)) return;
               if (isSelectMode) return;
               const target = e.target as HTMLElement;
               if (target.closest('button') || target.closest('a') || target.closest('input') || target.closest('textarea') || target.closest('[data-no-flip]')) {
@@ -534,6 +545,7 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
           {/* ═══════════ BACK SIDE ═══════════ */}
           <div
             onClick={(e) => {
+              if (handlePeekRubyTap(e)) return;
               if (isSelectMode) return;
               const target = e.target as HTMLElement;
               if (target.closest('button') || target.closest('a') || target.closest('input') || target.closest('textarea') || target.closest('[data-no-flip]')) {
