@@ -6,7 +6,7 @@ import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
 import { cn } from '@/lib/utils'
 import { MarkdownComponents } from '@/lib/markdown'
-import { parseBBCodeToHtml, formatFrontText } from '@/lib/text'
+import { parseBBCodeToHtml, formatFrontText, resolveCardTemplate } from '@/lib/text'
 import {
   parseUTCDate,
   formatRelativeTime,
@@ -278,10 +278,17 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
   const isNonRatingMode = activeMode === 'speed_skim' || activeMode === 'skim' || activeMode === 'flip';
   const isHorizontalOnlyDrag = isFlipped && isNonRatingMode;
 
+  const deckPracticeSettings = (currentQuestion as any)?.deck_practice_settings || (currentQuestion as any)?.practice_settings || {};
+  const deckCustomTags = deckPracticeSettings?.custom_tags as Record<string, string> | undefined;
+  const deckFrontTemplate = typeof deckPracticeSettings?.front_template === 'string' ? deckPracticeSettings.front_template : '';
+  const deckBackTemplate = typeof deckPracticeSettings?.back_template === 'string' ? deckPracticeSettings.back_template : '';
+
   const rawFrontText = flipSides
     ? (currentQuestion?.options?.find((o: any) => o.is_correct)?.content || currentQuestion?.explanation || currentQuestion?.others?.back || currentQuestion?.back || '')
     : (currentQuestion?.content || '');
-  const frontText = formatFrontText(rawFrontText);
+  const frontText = (!flipSides && deckFrontTemplate)
+    ? resolveCardTemplate(deckFrontTemplate, currentQuestion, deckCustomTags)
+    : formatFrontText(rawFrontText);
 
   const imageSettings = (currentQuestion as any)?.deck_image_configs || (currentQuestion as any)?.practice_settings?.image_configs
   const frontImages = React.useMemo(() => {
@@ -301,7 +308,12 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
 
   if (flipSides) {
     // When flipSides is true, back face is the front prompt (word/kanji)
-    primaryBackText = formatFrontText(currentQuestion?.content || '');
+    primaryBackText = deckFrontTemplate
+      ? resolveCardTemplate(deckFrontTemplate, currentQuestion, deckCustomTags)
+      : formatFrontText(currentQuestion?.content || '');
+    secondaryExplanation = '';
+  } else if (deckBackTemplate) {
+    primaryBackText = resolveCardTemplate(deckBackTemplate, currentQuestion, deckCustomTags);
     secondaryExplanation = '';
   } else {
     // Standard mode: Front is word/kanji, Back is definition/explanation
@@ -484,7 +496,7 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
                       )
                     }}
                   >
-                    {parseBBCodeToHtml(frontText)}
+                    {parseBBCodeToHtml(frontText, deckCustomTags)}
                   </ReactMarkdown>
                 </div>
               </div>
@@ -583,7 +595,7 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
                             )
                           }}
                         >
-                          {parseBBCodeToHtml(primaryBackText)}
+                          {parseBBCodeToHtml(primaryBackText, deckCustomTags)}
                         </ReactMarkdown>
                       </div>
                     )}

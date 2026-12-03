@@ -18,6 +18,7 @@ import { resolveMediaUrl } from '@/components/common/MediaUrlInput'
 import { usePreventPullToRefresh } from '@/hooks/usePreventPullToRefresh'
 import { useAuthStore } from '@/store/useAuthStore'
 import { parseUTCDate, formatRelativeTime, formatOverdueTime } from '@/lib/flashcard-utils'
+import { parseBBCodeToHtml as parseCardBBCode, resolveCardTemplate } from '@/lib/text'
 
 // Helper to parse BBCode & Japanese Ruby to HTML
 const parseBBCodeToHtml = (text: string): string => {
@@ -1385,8 +1386,12 @@ export default function LearningInsightsModal({
                 TAB 0: CARD CONTENT (Front & Back)
                ───────────────────────────────────────────────────────────── */}
             {activeTab === 'content' && (() => {
-              const frontText = card.content || card.front || '';
-              const backText = card.back || card.explanation || '';
+              const ps = (card as any)?.deck_practice_settings || (card as any)?.practice_settings || {};
+              const customTags = ps?.custom_tags as Record<string, string> | undefined;
+              const rawFront = card.content || card.front || '';
+              const rawBack = card.back || card.explanation || '';
+              const frontText = ps?.front_template ? resolveCardTemplate(ps.front_template, card, customTags) : parseCardBBCode(rawFront, customTags);
+              const backText = ps?.back_template ? resolveCardTemplate(ps.back_template, card, customTags) : parseCardBBCode(rawBack, customTags);
               const frontImg = card.front_img || card.others?.front_img;
               const backImg = card.back_img || card.image || card.others?.back_img;
 
@@ -1419,7 +1424,7 @@ export default function LearningInsightsModal({
                     </div>
                     <div
                       className="text-base sm:text-lg font-bold text-slate-900 leading-relaxed break-words"
-                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(parseBBCodeToHtml(frontText || '—')) }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(frontText || '—') }}
                     />
                     {frontImg && (
                       <img

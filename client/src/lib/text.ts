@@ -3,13 +3,94 @@ import { sanitizeHtml } from '@/lib/sanitize';
 const MAX_BBCODE_CACHE = 1000;
 const bbcodeCache = new Map<string, string>();
 
-export const parseBBCodeToHtml = (text: string): string => {
+const BOX_STYLES: Record<string, string> = {
+  indigo: 'background: #eef2ff; border: 1px solid #c7d2fe; color: #312e81;',
+  amber: 'background: #fffbeb; border: 1px solid #fde68a; color: #92400e;',
+  rose: 'background: #fff1f2; border: 1px solid #fecdd3; color: #9f1239;',
+  emerald: 'background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;',
+  teal: 'background: #f0fdfa; border: 1px solid #99f6e4; color: #115e59;',
+  violet: 'background: #f5f3ff; border: 1px solid #ddd6fe; color: #5b21b6;',
+  sky: 'background: #f0f9ff; border: 1px solid #bae6fd; color: #075985;',
+  slate: 'background: #f8fafc; border: 1px solid #e2e8f0; color: #1e293b;',
+};
+
+const PILL_STYLES: Record<string, string> = {
+  indigo: 'background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe;',
+  amber: 'background: #fef3c7; color: #92400e; border: 1px solid #fde68a;',
+  rose: 'background: #ffe4e6; color: #9f1239; border: 1px solid #fecdd3;',
+  emerald: 'background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0;',
+  sky: 'background: #e0f2fe; color: #075985; border: 1px solid #bae6fd;',
+  slate: 'background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1;',
+};
+
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const expandCustomTags = (input: string, customTags?: Record<string, string>): string => {
+  if (!customTags || typeof customTags !== 'object') return input;
+  const entries = Object.entries(customTags).filter(([k, v]) => k && typeof v === 'string');
+  if (entries.length === 0) return input;
+
+  let out = input;
+  // Support up to 3 passes for nested custom tags
+  for (let pass = 0; pass < 3; pass++) {
+    let changed = false;
+    for (const [tagName, tpl] of entries) {
+      const safeTag = escapeRegex(tagName.trim());
+      const re = new RegExp(`\\[${safeTag}\\]([\\s\\S]*?)\\[\\/${safeTag}\\]`, 'gi');
+      if (re.test(out)) {
+        changed = true;
+        out = out.replace(re, (_, inner: string) => {
+          let rendered = tpl.replace(/\$1|\{\{content\}\}/g, inner);
+          if (rendered.includes('{{1}}') || rendered.includes('{{2}}')) {
+            const parts = inner.split('|').map((p) => p.trim());
+            rendered = rendered.replace(/\{\{(\d+)\}\}/g, (__, idxStr: string) => {
+              const idx = parseInt(idxStr, 10) - 1;
+              return parts[idx] ?? '';
+            });
+          }
+          return rendered;
+        });
+      }
+    }
+    if (!changed) break;
+  }
+  return out;
+};
+
+export const parseBBCodeToHtml = (text: string, customTags?: Record<string, string>): string => {
   if (!text) return '';
   if (typeof text !== 'string') return String(text);
-  const cached = bbcodeCache.get(text);
+
+  const hasCustom = Boolean(customTags && Object.keys(customTags).length > 0);
+  const cacheKey = hasCustom ? `${JSON.stringify(customTags)}::${text}` : text;
+  const cached = bbcodeCache.get(cacheKey);
   if (cached !== undefined) return cached;
 
-  let html = text;
+  let html = expandCustomTags(text, customTags);
+
+  // Built-in layout & semantic BBCodes
+  html = html.replace(
+    /\[row\]([\s\S]*?)\[\/row\]/gi,
+    '<div style="display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: 10px; width: 100%;">$1</div>'
+  );
+  html = html.replace(/\[box=([a-zA-Z0-9_-]+)\]([\s\S]*?)\[\/box\]/gi, (_, color: string, inner: string) => {
+    const sty = BOX_STYLES[color.toLowerCase()] || BOX_STYLES.slate;
+    return `<div style="${sty} border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; font-size: 13.5px; line-height: 1.55;">${inner}</div>`;
+  });
+  html = html.replace(/\[pill=([a-zA-Z0-9_-]+)\]([\s\S]*?)\[\/pill\]/gi, (_, color: string, inner: string) => {
+    const sty = PILL_STYLES[color.toLowerCase()] || PILL_STYLES.slate;
+    return `<span style="${sty} display: inline-block; padding: 2px 9px; border-radius: 9999px; font-weight: 800; font-size: 12px; line-height: 1.4;">${inner}</span>`;
+  });
+  html = html.replace(/\[ex\]([\s\S]*?)\[\/ex\]/gi, (_, inner: string) => {
+    const [jp, vi] = inner.split('|');
+    return (
+      '<div style="background: #ffffff; border-left: 4px solid #4f46e5; border: 1px solid #e2e8f0; border-left-width: 4px; border-left-color: #4f46e5; border-radius: 0 12px 12px 0; padding: 12px 15px;">' +
+      `<div style="font-size: 16px; font-weight: 700; color: #0f172a; line-height: 1.65;">${(jp || '').trim()}</div>` +
+      (vi ? `<div style="font-size: 13.5px; color: #64748b; font-style: italic; margin-top: 6px; line-height: 1.5;">${vi.trim()}</div>` : '') +
+      '</div>'
+    );
+  });
+
   // Convert Markdown bold/italic to HTML tags first to avoid parser confusion with raw HTML <ruby>
   html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
@@ -40,8 +121,71 @@ export const parseBBCodeToHtml = (text: string): string => {
       bbcodeCache.delete(firstKey);
     }
   }
-  bbcodeCache.set(text, html);
+  bbcodeCache.set(cacheKey, html);
   return html;
+};
+
+export const getCardFieldValue = (card: any, colName: string): string => {
+  if (!card || !colName) return '';
+  const cleanCol = colName.trim();
+  const norm = (s: string) => s.trim().toLowerCase().replace(/[\s_-]+/g, '_');
+
+  if (cleanCol === 'front' || cleanCol === 'content') {
+    return String(card.content || card.front || '');
+  }
+  if (cleanCol === 'back' || cleanCol === 'explanation') {
+    return String(card.explanation || card.back || '');
+  }
+  if (card[cleanCol] !== undefined && card[cleanCol] !== null && String(card[cleanCol]).trim() !== '') {
+    return String(card[cleanCol]);
+  }
+
+  let othersObj = card.others;
+  if (typeof othersObj === 'string') {
+    try {
+      othersObj = JSON.parse(othersObj);
+    } catch {
+      othersObj = null;
+    }
+  }
+  if (othersObj && typeof othersObj === 'object') {
+    if (othersObj[cleanCol] !== undefined && othersObj[cleanCol] !== null) {
+      return String(othersObj[cleanCol]);
+    }
+    const target = norm(cleanCol);
+    for (const [k, v] of Object.entries(othersObj)) {
+      if (norm(k) === target && v !== undefined && v !== null) {
+        return String(v);
+      }
+    }
+  }
+  return '';
+};
+
+export const resolveCardTemplate = (
+  template: string,
+  card: any,
+  customTags?: Record<string, string>
+): string => {
+  if (!template || !card) return '';
+  let rendered = template;
+
+  // Conditional blocks {{#col}}...{{/col}} (supports nested up to 2 passes)
+  for (let pass = 0; pass < 2; pass++) {
+    const condRe = /\{\{#([^}]+)\}\}([\s\S]*?)\{\{\/\1\}\}/g;
+    if (!condRe.test(rendered)) break;
+    rendered = rendered.replace(condRe, (_, colName: string, inner: string) => {
+      const val = getCardFieldValue(card, colName).trim();
+      return val ? inner : '';
+    });
+  }
+
+  // Value placeholders {{col}}
+  rendered = rendered.replace(/\{\{([^#/}][^}]*)\}\}/g, (_, colName: string) => {
+    return getCardFieldValue(card, colName);
+  });
+
+  return parseBBCodeToHtml(rendered, customTags);
 };
 
 export const stripBBCode = (text: string): string => {

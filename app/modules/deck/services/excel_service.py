@@ -397,7 +397,7 @@ class ExcelDeckService:
                             if "practice_settings" not in metadata or not isinstance(metadata["practice_settings"], dict):
                                 metadata["practice_settings"] = {}
                             metadata["practice_settings"]["disabled_modes"] = modes
-                    elif key in ("custom_columns", "insight_columns", "column_order", "study_modes", "default_mode", "ai_prompts", "audio_pairs", "front_audio_config", "back_audio_config", "mcq", "typing", "listening", "audio_mcq", "audio_typing"):
+                    elif key in ("custom_columns", "insight_columns", "column_order", "study_modes", "default_mode", "ai_prompts", "audio_pairs", "front_audio_config", "back_audio_config", "mcq", "typing", "listening", "audio_mcq", "audio_typing", "front_template", "back_template", "custom_tags"):
                         try:
                             parsed_val = json.loads(value)
                         except Exception:
@@ -678,6 +678,30 @@ class ExcelDeckService:
                     metadata["practice_settings"]["ai_prompts"] = ai_prompts
             except Exception as e:
                 logger.warning(f"Error parsing AI_Prompts sheet: {e}")
+
+        # 2.2b. Dedicated Sheet: Custom_Tags (BBCode macros for front/back templates)
+        ctags_sheet_name = next((sheet_name_map[s] for s in ('custom_tags', 'custom tags', 'bbcode_tags', 'shortcodes') if s in sheet_name_map), None)
+        if ctags_sheet_name:
+            try:
+                df_ct = excel_file.parse(ctags_sheet_name)
+                df_ct.columns = [str(c).strip().lower() for c in df_ct.columns]
+                ct_dict = {}
+                for _, row in df_ct.iterrows():
+                    t_name = str(row.get("tag") or row.get("tag_name") or row.get("key") or row.get("name") or "").strip()
+                    t_tpl = str(row.get("template") or row.get("html") or row.get("value") or "").strip()
+                    if not t_name or not t_tpl or t_name.lower() == "nan" or t_tpl.lower() == "nan":
+                        continue
+                    ct_dict[t_name] = t_tpl.replace('_x000D_', '').replace('\\r\\n', '\n').replace('\\n', '\n')
+                if ct_dict:
+                    if "practice_settings" not in metadata or not isinstance(metadata["practice_settings"], dict):
+                        metadata["practice_settings"] = {}
+                    existing_ct = metadata["practice_settings"].get("custom_tags")
+                    if isinstance(existing_ct, dict):
+                        existing_ct.update(ct_dict)
+                    else:
+                        metadata["practice_settings"]["custom_tags"] = ct_dict
+            except Exception as e:
+                logger.warning(f"Error parsing Custom_Tags sheet: {e}")
 
         # 2.3. Dedicated Sheet: Audio
         audio_sheet_name = next((sheet_name_map[s] for s in ('audio', 'audio_config', 'audio config', 'audio_pairs', 'âm thanh') if s in sheet_name_map), None)
@@ -1099,6 +1123,13 @@ class ExcelDeckService:
                     val_str = str(sv).lower() if isinstance(sv, bool) else str(sv)
                     info_data.append({"key": f"study_{sk}", "value": val_str})
 
+        # Front/Back dynamic templates if present
+        if isinstance(ps, dict):
+            if ps.get("front_template"):
+                info_data.append({"key": "front_template", "value": str(ps["front_template"])})
+            if ps.get("back_template"):
+                info_data.append({"key": "back_template", "value": str(ps["back_template"])})
+
         # Audio speech rate if present
         if "speech_rate" in ps and ps["speech_rate"] is not None:
             info_data.append({"key": "audio_speech_rate", "value": str(ps["speech_rate"])})
@@ -1519,6 +1550,13 @@ class ExcelDeckService:
             df_ai.to_excel(writer, sheet_name="AI_Prompts", index=False)
             df_audio.to_excel(writer, sheet_name="Audio", index=False)
             df_collab.to_excel(writer, sheet_name="Collaborators", index=False)
+            raw_custom_tags = ps.get("custom_tags") if isinstance(ps, dict) else None
+            if isinstance(raw_custom_tags, dict) and raw_custom_tags:
+                df_custom_tags = pd.DataFrame(
+                    [{"tag": k, "template": v} for k, v in raw_custom_tags.items()],
+                    columns=["tag", "template"]
+                )
+                df_custom_tags.to_excel(writer, sheet_name="Custom_Tags", index=False)
             if has_any_formulas:
                 df_formula = pd.DataFrame(rows_formula, columns=export_cols) if rows_formula else pd.DataFrame(columns=export_cols)
                 df_formula.to_excel(writer, sheet_name="Data_Formula", index=False)
