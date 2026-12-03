@@ -174,12 +174,234 @@ export const getCardFieldValue = (card: any, colName: string): string => {
   return '';
 };
 
+const toBool = (v: unknown): boolean => {
+  if (typeof v === 'boolean') return v;
+  if (typeof v === 'number') return v !== 0;
+  const s = String(v ?? '').trim().toUpperCase();
+  return s !== '' && s !== 'FALSE' && s !== '0';
+};
+
+const toStr = (v: unknown): string => {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+  return String(v);
+};
+
+/**
+ * Evaluates an Excel-style formula (starting with '=') against a card's fields.
+ * Supports {{col}} placeholders, string literals ("..."), &, =, <>, <, >, <=, >=,
+ * and functions: IF, AND, OR, NOT, ISBLANK, SUBSTITUTE, TEXTJOIN, CONCAT, CHAR, TRIM, UPPER, LOWER, LEN.
+ */
+export const evalExcelFormula = (formula: string, card: any): string => {
+  const src = formula.trim().replace(/^=+/, '');
+  let pos = 0;
+
+  const skipWs = () => {
+    while (pos < src.length && /\s/.test(src[pos])) pos++;
+  };
+
+  const parseComparison = (): unknown => {
+    let left = parseConcat();
+    while (true) {
+      skipWs();
+      let op = '';
+      if (src.startsWith('<>', pos) || src.startsWith('<=', pos) || src.startsWith('>=', pos)) {
+        op = src.slice(pos, pos + 2);
+        pos += 2;
+      } else if (src[pos] === '=' || src[pos] === '<' || src[pos] === '>') {
+        op = src[pos];
+        pos += 1;
+      } else {
+        break;
+      }
+      const right = parseConcat();
+      const ls = toStr(left);
+      const rs = toStr(right);
+      const ln = Number(ls);
+      const rn = Number(rs);
+      const bothNum = ls !== '' && rs !== '' && !Number.isNaN(ln) && !Number.isNaN(rn);
+      if (op === '=') left = bothNum ? ln === rn : ls === rs;
+      else if (op === '<>') left = bothNum ? ln !== rn : ls !== rs;
+      else if (op === '<') left = bothNum ? ln < rn : ls < rs;
+      else if (op === '>') left = bothNum ? ln > rn : ls > rs;
+      else if (op === '<=') left = bothNum ? ln <= rn : ls <= rs;
+      else if (op === '>=') left = bothNum ? ln >= rn : ls >= rs;
+    }
+    return left;
+  };
+
+  const parseConcat = (): unknown => {
+    let left = parsePrimary();
+    while (true) {
+      skipWs();
+      if (src[pos] === '&') {
+        pos++;
+        const right = parsePrimary();
+        left = toStr(left) + toStr(right);
+      } else {
+        break;
+      }
+    }
+    return left;
+  };
+
+  const parsePrimary = (): unknown => {
+    skipWs();
+    if (pos >= src.length) return '';
+
+    if (src[pos] === '(') {
+      pos++;
+      const val = parseComparison();
+      skipWs();
+      if (src[pos] === ')') pos++;
+      return val;
+    }
+
+    if (src[pos] === '"') {
+      pos++;
+      let out = '';
+      while (pos < src.length) {
+        if (src[pos] === '"') {
+          if (src[pos + 1] === '"') {
+            out += '"';
+            pos += 2;
+          } else {
+            pos++;
+            break;
+          }
+        } else {
+          out += src[pos++];
+        }
+      }
+      return out;
+    }
+
+    if (src.startsWith('{{', pos)) {
+      const end = src.indexOf('}}', pos + 2);
+      if (end !== -1) {
+        const colName = src.slice(pos + 2, end).trim();
+        pos = end + 2;
+        return getCardFieldValue(card, colName);
+      }
+    }
+
+    if (/[0-9]/.test(src[pos]) || (src[pos] === '-' && /[0-9]/.test(src[pos + 1] || ''))) {
+      const start = pos;
+      if (src[pos] === '-') pos++;
+      while (pos < src.length && /[0-9.]/.test(src[pos])) pos++;
+      return Number(src.slice(start, pos));
+    }
+
+    const start = pos;
+    while (pos < src.length && /[A-Za-z0-9_.]/.test(src[pos])) pos++;
+    const ident = src.slice(start, pos);
+    if (!ident) {
+      pos++;
+      return '';
+    }
+
+    skipWs();
+    if (src[pos] === '(') {
+      pos++;
+      const args: unknown[] = [];
+      skipWs();
+      if (src[pos] !== ')') {
+        while (pos < src.length) {
+          args.push(parseComparison());
+          skipWs();
+          if (src[pos] === ',' || src[pos] === ';') {
+            pos++;
+          } else {
+            break;
+          }
+        }
+      }
+      if (src[pos] === ')') pos++;
+      return callExcelFn(ident.toUpperCase(), args);
+    }
+
+    const upper = ident.toUpperCase();
+    if (upper === 'TRUE') return true;
+    if (upper === 'FALSE') return false;
+    return getCardFieldValue(card, ident);
+  };
+
+  const callExcelFn = (name: string, args: unknown[]): unknown => {
+    switch (name) {
+      case 'IF':
+        return toBool(args[0]) ? (args[1] ?? '') : (args[2] ?? '');
+      case 'AND':
+        return args.every(toBool);
+      case 'OR':
+        return args.some(toBool);
+      case 'NOT':
+        return !toBool(args[0]);
+      case 'ISBLANK':
+      case 'ISEMPTY':
+        return toStr(args[0]).trim() === '';
+      case 'CHAR':
+        return String.fromCharCode(Number(args[0]) || 0);
+      case 'TRIM':
+        return toStr(args[0]).trim();
+      case 'UPPER':
+        return toStr(args[0]).toUpperCase();
+      case 'LOWER':
+        return toStr(args[0]).toLowerCase();
+      case 'LEN':
+        return toStr(args[0]).length;
+      case 'SUBSTITUTE': {
+        const text = toStr(args[0]);
+        const oldText = toStr(args[1]);
+        const newText = toStr(args[2]);
+        if (!oldText) return text;
+        if (args[3] !== undefined && Number(args[3]) > 0) {
+          const nth = Number(args[3]);
+          let count = 0;
+          let idx = 0;
+          while (true) {
+            const found = text.indexOf(oldText, idx);
+            if (found === -1) break;
+            count++;
+            if (count === nth) {
+              return text.slice(0, found) + newText + text.slice(found + oldText.length);
+            }
+            idx = found + oldText.length;
+          }
+          return text;
+        }
+        return text.split(oldText).join(newText);
+      }
+      case 'TEXTJOIN': {
+        const delim = toStr(args[0]);
+        const ignoreEmpty = toBool(args[1]);
+        const items = args.slice(2).map(toStr);
+        const filtered = ignoreEmpty ? items.filter((s) => s !== '') : items;
+        return filtered.join(delim);
+      }
+      case 'CONCAT':
+      case 'CONCATENATE':
+        return args.map(toStr).join('');
+      default:
+        return '';
+    }
+  };
+
+  try {
+    return toStr(parseComparison());
+  } catch {
+    return '';
+  }
+};
+
 export const resolveCardTemplate = (
   template: string,
   card: any,
   customTags?: Record<string, string>
 ): string => {
   if (!template || !card) return '';
+  if (template.trim().startsWith('=')) {
+    return parseBBCodeToHtml(evalExcelFormula(template, card), customTags);
+  }
   let rendered = template;
 
   // Conditional blocks {{#col}}...{{/col}} (supports nested up to 2 passes)

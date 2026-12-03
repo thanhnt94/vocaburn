@@ -157,6 +157,9 @@ class AdminInterface:
         "pill_amber": '<span style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a; display: inline-block; padding: 2px 9px; border-radius: 9999px; font-weight: 800; font-size: 12px; line-height: 1.4;">$1</span>',
         "pill_emerald": '<span style="background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; display: inline-block; padding: 2px 9px; border-radius: 9999px; font-weight: 800; font-size: 12px; line-height: 1.4;">$1</span>',
         "ex": '<div style="background: #ffffff; border-left: 4px solid #4f46e5; border: 1px solid #e2e8f0; border-left-width: 4px; border-left-color: #4f46e5; border-radius: 0 12px 12px 0; padding: 12px 15px;"><div style="font-size: 16px; font-weight: 700; color: #0f172a; line-height: 1.65;">{{1}}</div><div style="font-size: 13.5px; color: #64748b; font-style: italic; margin-top: 6px; line-height: 1.5;">{{2}}</div></div>',
+        "r": '<ruby style="ruby-align: center;">{{1}}<rt style="font-size: 0.62em; color: #64748b; font-weight: 500; user-select: none;">{{2}}</rt></ruby>',
+        "hl": '<span style="color: #4f46e5; font-weight: 800;">$1</span>',
+        "sub": '<div style="font-size: 13.5px; color: #64748b; font-style: italic; margin-top: 5px; line-height: 1.5;">$1</div>',
     }
 
     @staticmethod

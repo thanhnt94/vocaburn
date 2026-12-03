@@ -16,6 +16,7 @@ import {
   DeckPersonalSettings,
   DeckStudyDefaults,
   DeckSubLessonSettings,
+  DeckTemplateSettings,
 } from '../settings'
 import { Settings, Sparkles, Volume2, Sliders, Columns3, BookmarkCheck, User } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -282,10 +283,25 @@ export function DeckSettingsTab({ embedded = false, deckId }: DeckSettingsTabPro
                 return (
                   <div className="space-y-4">
                     {currentSection === 'cols' && (
-                      <DeckColumnSettings
+                      <>
+                        <DeckColumnSettings
+                          deckId={id!}
+                          isOwner={isOwner}
+                          hideSubLessons
+                        />
+                        <DeckTemplateSettings
+                          deckId={id!}
+                          initialSettings={deckData?.practice_settings}
+                          onSaved={() => refetch()}
+                        />
+                      </>
+                    )}
+
+                    {currentSection === 'templates' && (
+                      <DeckTemplateSettings
                         deckId={id!}
-                        isOwner={isOwner}
-                        hideSubLessons
+                        initialSettings={deckData?.practice_settings}
+                        onSaved={() => refetch()}
                       />
                     )}
 

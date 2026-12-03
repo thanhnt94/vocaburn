@@ -998,6 +998,11 @@ class ExcelDeckService:
             if "column_formulas" not in metadata["practice_settings"]:
                 metadata["practice_settings"]["column_formulas"] = {}
             metadata["practice_settings"]["column_formulas"].update(deck_column_formulas)
+            # Auto-populate dynamic front_template / back_template from column formulas if not explicitly set in Info
+            if deck_column_formulas.get("front") and not metadata["practice_settings"].get("front_template"):
+                metadata["practice_settings"]["front_template"] = deck_column_formulas["front"]
+            if deck_column_formulas.get("back") and not metadata["practice_settings"].get("back_template"):
+                metadata["practice_settings"]["back_template"] = deck_column_formulas["back"]
 
         # Extract actual columns found in cards
         from app.modules.deck.utils import clean_col_name, reconcile_practice_pairs, reconcile_column_name
