@@ -975,7 +975,7 @@ export default function Dashboard() {
                   if (navigator.vibrate) navigator.vibrate(8)
                   setIsDailyDrawerOpen(true)
                 }}
-                className="flex items-center gap-1 px-2.5 py-1 bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-full text-xs font-black shadow-xs shadow-orange-500/20 active:scale-95 transition-all cursor-pointer tabular-nums"
+                className="flex items-center gap-1 px-2.5 py-1 bg-orange-500 hover:bg-orange-600 text-white rounded-full text-xs font-bold active:scale-95 transition-all cursor-pointer tabular-nums"
                 title="Daily Streak & Activity"
               >
                 <Flame className="w-3 h-3 fill-white text-white" />
@@ -1006,10 +1006,10 @@ export default function Dashboard() {
           <div className="bg-white border-t border-slate-100/90 px-3.5 flex items-center justify-between w-full select-none flex-shrink-0 h-10">
             {/* Title & Carousel Paging in Spotlight mode */}
             <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-orange-50 border border-orange-200/70 text-orange-600 flex items-center justify-center shrink-0">
-                <BookOpen className="w-3.5 h-3.5 stroke-[2.4]" />
+              <div className="w-6 h-6 rounded-lg bg-slate-100 border border-slate-200/70 text-orange-500 flex items-center justify-center shrink-0">
+                <BookOpen className="w-3.5 h-3.5 stroke-[2.2]" />
               </div>
-              <span className="text-xs font-black text-slate-900 tracking-tight">Decks</span>
+              <span className="text-xs font-bold text-slate-900 tracking-tight">Decks</span>
 
               {homeViewMode === 'spotlight' && displayDecks.length > 0 ? (
                 <div className="flex items-center bg-slate-100/90 px-1.5 py-0.5 rounded-full border border-slate-200/90 gap-1 ml-0.5">

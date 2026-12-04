@@ -385,7 +385,7 @@ export function DashboardRoadmapSection({
     return (
       <div className={cn("grid gap-2", data.isPracticeDisabled ? "grid-cols-1" : "grid-cols-2")}>
         {/* Flashcard Action Group */}
-        <div className="flex items-center rounded-2xl bg-gradient-to-r from-orange-500 via-orange-600 to-amber-500 shadow-xs p-1 gap-1">
+        <div className="flex items-center rounded-xl bg-orange-500 hover:bg-orange-600 transition-colors shadow-xs shadow-orange-500/20 overflow-hidden">
           <button
             type="button"
             onClick={() => {
@@ -397,38 +397,37 @@ export function DashboardRoadmapSection({
                 navigate(`/flashcard/${id}/play?mode=${data.activeStudyMode}`)
               }
             }}
-            className="flex-1 py-2 px-2.5 flex items-center justify-center gap-2 text-white active:scale-95 transition-all cursor-pointer min-w-0"
+            className="flex-1 h-11 px-3 flex items-center justify-center gap-2 text-white active:scale-[0.98] transition-all cursor-pointer min-w-0"
             title={`Start studying with ${data.studyModeLabel}`}
           >
-            <div className="w-7 h-7 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
-              <Brain className="w-4 h-4 text-white" />
-            </div>
+            <Brain className="w-4 h-4 text-white shrink-0" />
             <div className="text-left min-w-0">
-              <span className="text-xs sm:text-[13px] font-black tracking-wide uppercase text-white block leading-tight truncate">
+              <span className="text-xs font-bold text-white block leading-tight truncate">
                 Study
               </span>
-              <span className="text-[9.5px] text-orange-100 font-bold block leading-tight truncate">
+              <span className="text-[9.5px] text-orange-100 font-medium block leading-tight truncate">
                 {data.studyModeLabel}
               </span>
             </div>
           </button>
 
+          <div className="w-[1px] h-5 bg-white/25 shrink-0" />
           <button
             type="button"
             onClick={() => {
               if (typeof window !== 'undefined' && window.navigator?.vibrate) window.navigator.vibrate(8)
               onOpenStudyModal?.(targetDeck, 'flashcard')
             }}
-            className="w-8 h-10 rounded-xl bg-white/15 hover:bg-white/25 active:bg-white/30 text-white flex items-center justify-center transition-all cursor-pointer shrink-0 border border-white/20"
+            className="w-9 h-11 hover:bg-white/15 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
             title="Quick Study Mode Settings"
           >
-            <SlidersHorizontal className="w-4 h-4" />
+            <SlidersHorizontal className="w-3.5 h-3.5" />
           </button>
         </div>
 
         {/* Practice Action Group */}
         {!data.isPracticeDisabled && (
-          <div className="flex items-center rounded-2xl bg-gradient-to-r from-teal-500 via-emerald-500 to-teal-600 shadow-xs p-1 gap-1">
+          <div className="flex items-center rounded-xl bg-slate-100/90 hover:bg-slate-200/70 border border-slate-200/70 transition-colors overflow-hidden">
             <button
               type="button"
               onClick={() => {
@@ -436,32 +435,31 @@ export function DashboardRoadmapSection({
                 const id = targetDeck.deck_id ?? targetDeck.id
                 navigate(`/practice/${id}/${data.activePracticeMode}`)
               }}
-              className="flex-1 py-2 px-2.5 flex items-center justify-center gap-2 text-white active:scale-95 transition-all cursor-pointer min-w-0"
+              className="flex-1 h-11 px-3 flex items-center justify-center gap-2 text-slate-800 active:scale-[0.98] transition-all cursor-pointer min-w-0"
               title={`Start practice with ${data.practiceModeLabel}`}
             >
-              <div className="w-7 h-7 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
-                <Trophy className="w-4 h-4 text-white" />
-              </div>
+              <Trophy className="w-4 h-4 text-slate-600 shrink-0" />
               <div className="text-left min-w-0">
-                <span className="text-xs sm:text-[13px] font-black tracking-wide uppercase text-white block leading-tight truncate">
+                <span className="text-xs font-bold text-slate-800 block leading-tight truncate">
                   Practice
                 </span>
-                <span className="text-[9.5px] text-teal-100 font-bold block leading-tight truncate">
+                <span className="text-[9.5px] text-slate-500 font-medium block leading-tight truncate">
                   {data.practiceModeLabel}
                 </span>
               </div>
             </button>
 
+            <div className="w-[1px] h-5 bg-slate-200 shrink-0" />
             <button
               type="button"
               onClick={() => {
                 if (typeof window !== 'undefined' && window.navigator?.vibrate) window.navigator.vibrate(8)
                 onOpenStudyModal?.(targetDeck, 'practice')
               }}
-              className="w-8 h-10 rounded-xl bg-white/15 hover:bg-white/25 active:bg-white/30 text-white flex items-center justify-center transition-all cursor-pointer shrink-0 border border-white/20"
+              className="w-9 h-11 hover:bg-slate-200/70 text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
               title="Quick Practice Mode Settings"
             >
-              <SlidersHorizontal className="w-4 h-4" />
+              <SlidersHorizontal className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
@@ -567,313 +565,168 @@ export function DashboardRoadmapSection({
           exit="exit"
           className="flex-1 flex flex-col justify-between gap-2.5 short:gap-1.5 min-h-0 cursor-grab active:cursor-grabbing touch-pan-y"
         >
-          {/* ── 2A. HERO STAGE (CLEAN CARD + LIFECYCLE BAR + MATRIX + MASCOT) ── */}
-          <div className="bg-gradient-to-br from-white via-orange-50/35 to-amber-50/50 border border-slate-200/90 rounded-3xl p-3.5 sm:p-4.5 short:p-2.5 relative overflow-y-auto overflow-x-hidden custom-scrollbar shadow-[0_8px_30px_rgba(15,23,42,0.05)] flex-1 flex flex-col justify-between min-h-0">
+          {/* ── 2A. CLEAN FLAT HERO CARD ── */}
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 short:p-2.5 relative overflow-y-auto overflow-x-hidden custom-scrollbar shadow-[0_2px_12px_rgba(15,23,42,0.04)] flex-1 flex flex-col justify-between gap-3 min-h-0">
             
             {/* 1. TOP HEADER & FULL-WIDTH PROGRESS */}
-            <div className="relative z-20 w-full shrink-0 space-y-2">
+            <div className="w-full shrink-0 space-y-3">
               {/* Deck Title, Level & Creator */}
               <div>
                 <Link
                   to={`/decks/${deck.deck_id ?? deck.id}`}
-                  className="inline-flex items-center gap-1.5 max-w-full group cursor-pointer"
+                  className="flex items-center justify-between gap-2 max-w-full group cursor-pointer"
                 >
-                  <div className="w-7 h-7 rounded-xl bg-orange-500/15 border border-orange-300/70 text-orange-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform shadow-2xs">
-                    <BookOpen className="w-4 h-4 stroke-[2.4]" />
-                  </div>
-                  <h3 className="text-sm sm:text-base font-black text-slate-900 truncate group-hover:text-orange-600 transition-colors">
-                    {deck.title}
-                  </h3>
-                  {deck.level && (
-                    <span className="px-1.5 py-0.2 rounded-md bg-orange-100 text-orange-700 border border-orange-200 text-[10px] font-black shrink-0">
-                      {deck.level}
-                    </span>
-                  )}
-                  <span className="text-[10px] font-black text-orange-600 bg-white/80 group-hover:bg-orange-100 border border-orange-200/60 px-1.5 py-0.5 rounded-full flex items-center gap-0.5 transition-colors shrink-0 shadow-2xs ml-0.5">
-                    <span>Details</span>
-                    <ChevronRight className="w-2.5 h-2.5 stroke-[2.5]" />
-                  </span>
-                </Link>
-
-                {/* Creator & Creation Date Info */}
-                <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-semibold mt-1">
-                  <span className="flex items-center gap-1">
-                    <User className="w-3 h-3 text-slate-400" />
-                    <span>Uploaded by <strong className="text-slate-800 font-black">{authorName}</strong></span>
-                  </span>
-                  <span className="text-slate-300">•</span>
-                  <span className="flex items-center gap-1">
-                    <Calendar className="w-3 h-3 text-slate-400" />
-                    <span>{createdAtStr}</span>
-                  </span>
-                </div>
-              </div>
-
-              {/* GAMIFIED MASTERY & CARD LIFECYCLE HUD */}
-              <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-2.5 sm:p-3 relative overflow-hidden">
-                {/* Decorative background glow */}
-                <div className="absolute -right-6 -top-6 w-20 h-20 bg-amber-400/20 rounded-full blur-xl pointer-events-none" />
-                <div className="absolute -left-6 -bottom-6 w-20 h-20 bg-emerald-400/15 rounded-full blur-xl pointer-events-none" />
-
-                {/* Top Row: Fiery Quest Badge + Status + Glowing Status Badge */}
-                <div className="flex items-center justify-between gap-2 mb-2 relative z-10">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-red-500 text-white flex items-center justify-center font-black shadow-md shadow-orange-500/30 shrink-0 text-sm">
-                      🔥
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-orange-50 border border-orange-200/70 text-orange-600 flex items-center justify-center shrink-0">
+                      <BookOpen className="w-4 h-4 stroke-[2]" />
                     </div>
                     <div className="min-w-0">
-                      <span className="text-[9px] font-black uppercase tracking-wider text-orange-600 block leading-tight">
-                        Daily Learning Goal
-                      </span>
-                      <span className="text-xs sm:text-[13px] font-black text-slate-900 truncate block leading-tight">
-                        {mascotHeadline}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate group-hover:text-orange-600 transition-colors">
+                          {deck.title}
+                        </h3>
+                        {deck.level && (
+                          <span className="px-1.5 py-0.2 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0">
+                            {deck.level}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium mt-0.5">
+                        <span>@{authorName}</span>
+                        <span>·</span>
+                        <span>{createdAtStr}</span>
+                      </div>
                     </div>
                   </div>
+                  <span className="h-7 px-2.5 rounded-lg bg-slate-100/80 group-hover:bg-slate-200/70 text-slate-700 text-[11px] font-bold flex items-center gap-0.5 transition-colors shrink-0">
+                    <span>Details</span>
+                    <ChevronRight className="w-3.5 h-3.5 stroke-[2]" />
+                  </span>
+                </Link>
+              </div>
 
-                  {/* High-impact Status Badge */}
+              {/* CLEAN MASTERY PROGRESS BLOCK */}
+              <div className="bg-slate-50/80 border border-slate-200/60 rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block leading-tight">
+                      Daily Learning Goal
+                    </span>
+                    <span className="text-xs sm:text-[13px] font-bold text-slate-800 truncate block leading-tight mt-0.5">
+                      {mascotHeadline}
+                    </span>
+                  </div>
+
                   {dueRecallCount > 0 ? (
-                    <div className="px-2.5 py-1 rounded-xl bg-gradient-to-r from-rose-500 to-red-500 text-white text-xs sm:text-[13px] font-black shadow-sm shadow-rose-500/25 flex items-center gap-1 shrink-0 animate-pulse">
-                      <Clock className="w-3.5 h-3.5 stroke-[2.5]" />
-                      <span>{dueRecallCount} Due Recall</span>
-                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200/80 text-rose-600 text-[11px] font-bold flex items-center gap-1 shrink-0 tabular-nums">
+                      <Clock className="w-3 h-3" />
+                      <span>{dueRecallCount} due</span>
+                    </span>
                   ) : (
-                    <div className="px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-xs sm:text-[13px] font-black shadow-sm shadow-emerald-500/25 flex items-center gap-1 shrink-0">
-                      <Sparkles className="w-3.5 h-3.5 stroke-[2.5]" />
-                      <span>{pct}% Retained</span>
-                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[11px] font-bold flex items-center gap-1 shrink-0 tabular-nums">
+                      <Sparkles className="w-3 h-3" />
+                      <span>{pct}% retained</span>
+                    </span>
                   )}
                 </div>
                 
-                {/* Unified Master 6-State Flow Bar */}
-                <div className="h-3.5 w-full bg-white/90 rounded-full overflow-hidden p-0.5 border border-orange-200/80 shadow-inner flex gap-0.5 relative z-10">
-                  {/* 1. Fresh (slate) */}
+                {/* Clean 6-State Progress Bar */}
+                <div className="h-2 w-full bg-slate-200/70 rounded-full overflow-hidden flex gap-px">
                   {freshCount > 0 && (
-                    <div 
-                      style={{ width: `${(freshCount / Math.max(1, totalCards)) * 100}%` }} 
-                      className="h-full bg-slate-300 transition-all duration-300 rounded-xs relative overflow-hidden" 
-                      title={`Fresh: ${freshCount.toLocaleString()} cards`} 
-                    >
-                      <div className="absolute inset-x-0 top-0 h-1/2 bg-white/40 rounded-t-full pointer-events-none" />
-                    </div>
+                    <div style={{ width: `${(freshCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-slate-300" title={`Fresh: ${freshCount.toLocaleString()} cards`} />
                   )}
-                  {/* 2. Previewed (amber) */}
                   {previewedCount > 0 && (
-                    <div 
-                      style={{ width: `${(previewedCount / Math.max(1, totalCards)) * 100}%` }} 
-                      className="h-full bg-amber-400 transition-all duration-300 rounded-xs relative overflow-hidden" 
-                      title={`Previewed: ${previewedCount.toLocaleString()} cards`} 
-                    >
-                      <div className="absolute inset-x-0 top-0 h-1/2 bg-white/40 rounded-t-full pointer-events-none" />
-                    </div>
+                    <div style={{ width: `${(previewedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-amber-400" title={`Previewed: ${previewedCount.toLocaleString()} cards`} />
                   )}
-                  {/* 3. Practiced (sky) */}
                   {practicedCount > 0 && (
-                    <div 
-                      style={{ width: `${(practicedCount / Math.max(1, totalCards)) * 100}%` }} 
-                      className="h-full bg-sky-500 transition-all duration-300 rounded-xs relative overflow-hidden" 
-                      title={`Practiced: ${practicedCount.toLocaleString()} cards`} 
-                    >
-                      <div className="absolute inset-x-0 top-0 h-1/2 bg-white/40 rounded-t-full pointer-events-none" />
-                    </div>
+                    <div style={{ width: `${(practicedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-sky-500" title={`Practiced: ${practicedCount.toLocaleString()} cards`} />
                   )}
-                  {/* 4. Reinforced (purple) */}
                   {reinforcedCount > 0 && (
-                    <div 
-                      style={{ width: `${(reinforcedCount / Math.max(1, totalCards)) * 100}%` }} 
-                      className="h-full bg-purple-500 transition-all duration-300 rounded-xs relative overflow-hidden" 
-                      title={`Reinforced: ${reinforcedCount.toLocaleString()} cards`} 
-                    >
-                      <div className="absolute inset-x-0 top-0 h-1/2 bg-white/40 rounded-t-full pointer-events-none" />
-                    </div>
+                    <div style={{ width: `${(reinforcedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-purple-500" title={`Reinforced: ${reinforcedCount.toLocaleString()} cards`} />
                   )}
-                  {/* 5. Retained (emerald) */}
                   {retainedCount > 0 && (
-                    <div 
-                      style={{ width: `${(retainedCount / Math.max(1, totalCards)) * 100}%` }} 
-                      className="h-full bg-emerald-500 transition-all duration-300 rounded-xs relative overflow-hidden" 
-                      title={`Retained: ${retainedCount.toLocaleString()} cards`} 
-                    >
-                      <div className="absolute inset-x-0 top-0 h-1/2 bg-white/40 rounded-t-full pointer-events-none" />
-                    </div>
+                    <div style={{ width: `${(retainedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-emerald-500" title={`Retained: ${retainedCount.toLocaleString()} cards`} />
                   )}
-                  {/* 6. Due Recall (rose) */}
                   {dueRecallCount > 0 && (
-                    <div 
-                      style={{ width: `${(dueRecallCount / Math.max(1, totalCards)) * 100}%` }} 
-                      className="h-full bg-rose-500 transition-all duration-300 rounded-xs animate-pulse relative overflow-hidden" 
-                      title={`Due Recall: ${dueRecallCount.toLocaleString()} cards`} 
-                    >
-                      <div className="absolute inset-x-0 top-0 h-1/2 bg-white/40 rounded-t-full pointer-events-none" />
-                    </div>
+                    <div style={{ width: `${(dueRecallCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-rose-500" title={`Due Recall: ${dueRecallCount.toLocaleString()} cards`} />
                   )}
                 </div>
 
-                {/* Bottom Row: Clean Total Progress Caption (No duplication with Matrix below) */}
-                <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 mt-1.5 px-0.5 relative z-10">
+                <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
                   <span>
-                    <strong className="text-slate-800 font-black tabular-nums">{learnedCards.toLocaleString()}</strong> / {totalCards.toLocaleString()} cards learned
+                    <strong className="text-slate-800 font-bold tabular-nums">{learnedCards.toLocaleString()}</strong> / {totalCards.toLocaleString()} learned
                   </span>
-                  <span className="text-orange-600 font-black tabular-nums">
+                  <span className="text-orange-600 font-bold tabular-nums">
                     {pct}% complete
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* 2. LOWER BODY (LEFT: 6-Stage Priority Grid | RIGHT: Mascot Anchored Bottom-Right) */}
-            <div className="relative z-10 flex-1 flex flex-row items-end justify-between min-h-0 pt-2 gap-2">
-              
-              {/* Left Column (~58% - 62% width): Balanced Center Stack to Eliminate Gaps */}
-              <div className="flex-1 max-w-[58%] sm:max-w-[62%] min-w-0 flex flex-col justify-center h-full py-1 text-left gap-1.5">
-                
-                {/* Header: Card Progression Matrix */}
-                <div className="flex items-center justify-between px-1">
-                  <div className="flex items-center gap-1 text-[9px] sm:text-[9.5px] font-black uppercase tracking-wider text-orange-600">
-                    <span>⚡</span>
-                    <span>Card Progression Matrix</span>
-                  </div>
-                  <span className="text-[8.5px] font-bold text-slate-400">
-                    Priority Flow
-                  </span>
-                </div>
-
-                {/* 6-Stage Waterfall Priority Grid (2 Cols x 3 Rows) */}
-                <div className="grid grid-cols-2 gap-1 sm:gap-1.5 shrink-0">
-                  {/* 1. Fresh */}
-                  <div 
-                    title="Fresh: Untouched new cards, never studied or practiced" 
-                    className="bg-white/85 border border-slate-200/80 rounded-xl p-1 sm:p-1.5 flex items-center gap-1.5 shadow-2xs"
-                  >
-                    <div className="w-5 h-5 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center text-[10px] shrink-0 font-black">
-                      ✨
-                    </div>
-                    <div className="min-w-0">
-                      <span className="text-[7.5px] sm:text-[8px] font-extrabold uppercase text-slate-400 block leading-tight">Fresh</span>
-                      <span className="text-[10.5px] sm:text-[11px] font-black text-slate-800 leading-tight truncate block">{freshCount.toLocaleString()}</span>
-                    </div>
-                  </div>
-
-                  {/* 2. Previewed */}
-                  <div 
-                    title="Previewed: Browsed in Speed Skim to get familiar" 
-                    className="bg-white/85 border border-amber-200/70 rounded-xl p-1 sm:p-1.5 flex items-center gap-1.5 shadow-2xs"
-                  >
-                    <div className="w-5 h-5 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center text-[10px] shrink-0 font-black">
-                      👀
-                    </div>
-                    <div className="min-w-0">
-                      <span className="text-[7.5px] sm:text-[8px] font-extrabold uppercase text-amber-700/80 block leading-tight">Previewed</span>
-                      <span className="text-[10.5px] sm:text-[11px] font-black text-slate-800 leading-tight truncate block">{previewedCount.toLocaleString()}</span>
-                    </div>
-                  </div>
-
-                  {/* 3. Practiced */}
-                  <div 
-                    title="Practiced: Answered in Quiz/Typing drills (overrides Previewed)" 
-                    className="bg-white/85 border border-sky-200/70 rounded-xl p-1 sm:p-1.5 flex items-center gap-1.5 shadow-2xs"
-                  >
-                    <div className="w-5 h-5 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center text-[10px] shrink-0 font-black">
-                      🎯
-                    </div>
-                    <div className="min-w-0">
-                      <span className="text-[7.5px] sm:text-[8px] font-extrabold uppercase text-sky-700/80 block leading-tight">Practiced</span>
-                      <span className="text-[10.5px] sm:text-[11px] font-black text-slate-800 leading-tight truncate block">{practicedCount.toLocaleString()}</span>
-                    </div>
-                  </div>
-
-                  {/* 4. Reinforced */}
-                  <div 
-                    title="Reinforced: Studied in Hybrid Recall mode (overrides Practiced & Previewed)" 
-                    className="bg-white/85 border border-purple-200/70 rounded-xl p-1 sm:p-1.5 flex items-center gap-1.5 shadow-2xs"
-                  >
-                    <div className="w-5 h-5 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center text-[10px] shrink-0 font-black">
-                      ⚡
-                    </div>
-                    <div className="min-w-0">
-                      <span className="text-[7.5px] sm:text-[8px] font-extrabold uppercase text-purple-700/80 block leading-tight">Reinforced</span>
-                      <span className="text-[10.5px] sm:text-[11px] font-black text-slate-800 leading-tight truncate block">{reinforcedCount.toLocaleString()}</span>
-                    </div>
-                  </div>
-
-                  {/* 5. Retained */}
-                  <div 
-                    title="Retained: Memorized in FSRS, memory interval still active (not due yet)" 
-                    className="bg-white/85 border border-emerald-200/70 rounded-xl p-1 sm:p-1.5 flex items-center gap-1.5 shadow-2xs"
-                  >
-                    <div className="w-5 h-5 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center text-[10px] shrink-0 font-black">
-                      🌱
-                    </div>
-                    <div className="min-w-0">
-                      <span className="text-[7.5px] sm:text-[8px] font-extrabold uppercase text-emerald-700/80 block leading-tight">Retained</span>
-                      <span className="text-[10.5px] sm:text-[11px] font-black text-slate-800 leading-tight truncate block">{retainedCount.toLocaleString()}</span>
-                    </div>
-                  </div>
-
-                  {/* 6. Due Recall */}
-                  <div 
-                    title="Due Recall: Currently due for spaced repetition review right now" 
-                    className={`rounded-xl p-1 sm:p-1.5 flex items-center gap-1.5 shadow-2xs transition-all ${
-                      dueRecallCount > 0 
-                        ? 'bg-rose-50/90 border border-rose-300/80 shadow-rose-100/50' 
-                        : 'bg-white/85 border border-slate-200/70'
-                    }`}
-                  >
-                    <div className={`w-5 h-5 rounded-lg flex items-center justify-center text-[10px] shrink-0 font-black ${
-                      dueRecallCount > 0 ? 'bg-rose-500 text-white animate-pulse' : 'bg-slate-100 text-slate-500'
-                    }`}>
-                      ⏰
-                    </div>
-                    <div className="min-w-0">
-                      <span className={`text-[7.5px] sm:text-[8px] font-extrabold uppercase block leading-tight ${
-                        dueRecallCount > 0 ? 'text-rose-600 font-extrabold' : 'text-slate-400'
-                      }`}>
-                        Due Recall
-                      </span>
-                      <span className={`text-[10.5px] sm:text-[11px] font-black leading-tight truncate block ${
-                        dueRecallCount > 0 ? 'text-rose-700' : 'text-slate-800'
-                      }`}>
-                        {dueRecallCount.toLocaleString()}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+            {/* 2. CLEAN FULL-WIDTH 3x2 CARD PROGRESSION GRID */}
+            <div className="w-full space-y-2 text-left">
+              <div className="flex items-center justify-between px-0.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Card Progression
+                </span>
+                <span className="text-[10px] font-medium text-slate-400">
+                  {totalCards.toLocaleString()} total
+                </span>
               </div>
 
-              {/* Right Side: Large 3D Mascot anchored to bottom right */}
-              <div 
-                onClick={handleMascotTap}
-                title="Tap Vocaburn mascot for extra motivation! 🔥"
-                className="w-[42%] max-w-[280px] absolute right-0 bottom-0 top-0 flex items-end justify-center z-10 cursor-pointer group pointer-events-auto"
-              >
-                {/* Tap Speech Bubble: Positioned right above mascot head & close */}
-                <AnimatePresence>
-                  {mascotCheer && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 8, scale: 0.85 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -8, scale: 0.85 }}
-                      className="absolute bottom-[175px] sm:bottom-[195px] right-2 bg-white/95 backdrop-blur-md border border-orange-200 text-slate-900 text-[10.5px] font-black px-3 py-2 rounded-2xl shadow-xl z-30 max-w-[165px] pointer-events-none text-center"
-                    >
-                      <div className="relative">
-                        {mascotCheer}
-                        {/* Tail pointing right down at mascot flame head */}
-                        <div className="absolute -bottom-2.5 right-10 w-0 h-0 border-x-[5px] border-x-transparent border-t-[6px] border-t-white" />
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl p-2 sm:p-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-slate-300 shrink-0" />
+                    <span className="text-[10px] font-semibold text-slate-500 truncate">Fresh</span>
+                  </div>
+                  <span className="text-sm font-bold text-slate-900 tabular-nums block mt-0.5">{freshCount.toLocaleString()}</span>
+                </div>
 
-                {/* Large, Beautiful Mascot anchored right as originally designed */}
-                <motion.img 
-                  key={mascotImg}
-                  initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
-                  animate={{ scale: 1, opacity: 1, rotate: 0 }}
-                  transition={{ type: 'spring', stiffness: 350, damping: 22 }}
-                  src={`${mascotImg}?v=2`} 
-                  alt={mascotAlt} 
-                  className="h-[105%] max-h-[220px] sm:max-h-[250px] short:max-h-[155px] w-auto max-w-none object-contain object-bottom drop-shadow-2xl translate-y-1 transition-transform group-hover:scale-105 active:scale-95 select-none"
-                />
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl p-2 sm:p-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+                    <span className="text-[10px] font-semibold text-slate-500 truncate">Previewed</span>
+                  </div>
+                  <span className="text-sm font-bold text-slate-900 tabular-nums block mt-0.5">{previewedCount.toLocaleString()}</span>
+                </div>
+
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl p-2 sm:p-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />
+                    <span className="text-[10px] font-semibold text-slate-500 truncate">Practiced</span>
+                  </div>
+                  <span className="text-sm font-bold text-slate-900 tabular-nums block mt-0.5">{practicedCount.toLocaleString()}</span>
+                </div>
+
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl p-2 sm:p-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-purple-500 shrink-0" />
+                    <span className="text-[10px] font-semibold text-slate-500 truncate">Reinforced</span>
+                  </div>
+                  <span className="text-sm font-bold text-slate-900 tabular-nums block mt-0.5">{reinforcedCount.toLocaleString()}</span>
+                </div>
+
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl p-2 sm:p-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                    <span className="text-[10px] font-semibold text-slate-500 truncate">Retained</span>
+                  </div>
+                  <span className="text-sm font-bold text-slate-900 tabular-nums block mt-0.5">{retainedCount.toLocaleString()}</span>
+                </div>
+
+                <div className={cn(
+                  "rounded-xl p-2 sm:p-2.5 border transition-colors",
+                  dueRecallCount > 0
+                    ? "bg-rose-50/80 border-rose-200/80"
+                    : "bg-slate-50/70 border-slate-200/60"
+                )}>
+                  <div className="flex items-center gap-1.5">
+                    <span className={cn("w-2 h-2 rounded-full shrink-0", dueRecallCount > 0 ? "bg-rose-500" : "bg-slate-300")} />
+                    <span className={cn("text-[10px] font-semibold truncate", dueRecallCount > 0 ? "text-rose-600" : "text-slate-500")}>Due Recall</span>
+                  </div>
+                  <span className={cn("text-sm font-bold tabular-nums block mt-0.5", dueRecallCount > 0 ? "text-rose-700" : "text-slate-900")}>{dueRecallCount.toLocaleString()}</span>
+                </div>
               </div>
             </div>
           </div>
