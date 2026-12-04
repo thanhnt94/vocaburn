@@ -129,40 +129,45 @@ async def get_deck_data(request: Request, deck_id: int, db: AsyncSession = Depen
             .limit(15)
         )
         db_attempts = attempts_q.scalars().all()
-        for att in db_attempts:
-            # Check actual answers logged for this attempt
-            ans_stats = await db.execute(
+        if db_attempts:
+            attempt_ids = [att.id for att in db_attempts]
+            stats_q = await db.execute(
                 select(
+                    UserAnswer.attempt_id,
                     func.count(UserAnswer.id).label("total"),
                     func.sum(case((or_(UserAnswer.is_correct == True, UserAnswer.rating >= 3), 1), else_=0)).label("correct"),
                     func.min(UserAnswer.created_at).label("first_answer"),
                     func.max(UserAnswer.created_at).label("last_answer")
                 )
-                .where(UserAnswer.attempt_id == att.id)
+                .where(UserAnswer.attempt_id.in_(attempt_ids))
+                .group_by(UserAnswer.attempt_id)
             )
-            row = ans_stats.one_or_none()
-            total = (row.total if row and row.total else 0) or (att.total_cards or 0)
-            correct = (row.correct if row and row.correct else 0) or (att.score or 0)
+            stats_by_att = {row.attempt_id: row for row in stats_q.all()}
 
-            # Skip empty auto-enrolled attempts with 0 answers
-            if total == 0:
-                continue
+            for att in db_attempts:
+                row = stats_by_att.get(att.id)
+                total = (row.total if row and row.total else 0) or (att.total_cards or 0)
+                correct = (row.correct if row and row.correct else 0) or (att.score or 0)
 
-            started = (row.first_answer if row and row.first_answer else None) or att.started_at
-            completed = (row.last_answer if row and row.last_answer else None) or att.completed_at
+                # Skip empty auto-enrolled attempts with 0 answers
+                if total == 0:
+                    continue
 
-            recent_attempts.append({
-                "id": att.id,
-                "mode": att.mode or "play",
-                "score": int(correct),
-                "total_cards": int(total),
-                "accuracy": round((correct / total) * 100) if total > 0 else 0,
-                "started_at": started.isoformat() if started else "",
-                "completed_at": completed.isoformat() if completed else None
-            })
+                started = (row.first_answer if row and row.first_answer else None) or att.started_at
+                completed = (row.last_answer if row and row.last_answer else None) or att.completed_at
 
-            if len(recent_attempts) >= 5:
-                break
+                recent_attempts.append({
+                    "id": att.id,
+                    "mode": att.mode or "play",
+                    "score": int(correct),
+                    "total_cards": int(total),
+                    "accuracy": round((correct / total) * 100) if total > 0 else 0,
+                    "started_at": started.isoformat() if started else "",
+                    "completed_at": completed.isoformat() if completed else None
+                })
+
+                if len(recent_attempts) >= 5:
+                    break
 
     return {
         "id": deck.id,

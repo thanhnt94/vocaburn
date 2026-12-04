@@ -15,6 +15,7 @@ import {
   X
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { InlineLoadingState } from '@/components/common/PageLoadingScreen'
 
 export interface DeckSubLessonsSectionProps {
   deckId: string | number
@@ -110,16 +111,13 @@ export function DeckSubLessonsSection({
 
   if (isLoading) {
     return (
-      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/70 p-4 sm:p-5 space-y-3.5 shadow-2xs animate-pulse">
-        <div className="flex items-center justify-between">
-          <div className="h-5 w-44 bg-slate-100 rounded-lg" />
-          <div className="h-7 w-28 bg-slate-100 rounded-xl" />
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-24 bg-slate-50 rounded-2xl border border-slate-100" />
-          ))}
-        </div>
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/70 p-4 sm:p-5 shadow-2xs">
+        <InlineLoadingState
+          label="Loading sub-lessons..."
+          sublabel="Grouping cards & mastery progress"
+          icon={<FolderTree className="w-4 h-4 animate-pulse" />}
+          className="py-8"
+        />
       </div>
     )
   }

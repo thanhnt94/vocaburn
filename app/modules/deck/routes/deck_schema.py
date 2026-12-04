@@ -3,7 +3,7 @@ from typing import Optional
 import logging
 from fastapi.responses import RedirectResponse, JSONResponse, FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete, func, Integer, or_
+from sqlalchemy import select, delete, func, Integer, String, or_, and_, case, not_
 from sqlalchemy.orm import selectinload
 from app.core.db import get_db
 from app.modules.auth.services.auth_service import AuthService
@@ -18,11 +18,16 @@ from app.modules.deck.services.typing_engine import TypingEngine
 import json
 import re
 import os
+import time
 import asyncio
 from datetime import datetime, timezone, date, timedelta
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Deck Features"])
+
+# Lightweight TTL cache for deck available_columns discovery (avoids re-parsing thousands of JSON blobs)
+_SUB_LESSON_COLS_CACHE: dict[tuple, tuple[float, list]] = {}
+_SUB_LESSON_COLS_TTL = 300.0  # 5 minutes
 
 @router.get("/{deck_id}/columns-overview")
 async def get_deck_columns_overview(deck_id: int, db: AsyncSession = Depends(get_db)):
@@ -104,22 +109,19 @@ async def get_deck_sub_lessons(
         return JSONResponse(status_code=404, content={"error": "Deck not found"})
         
     from app.modules.deck.models import Flashcard, UserCardMastery
-    import re
-    
-    # 1. Fetch lightweight cards (id, others, question_type) instead of heavy ORM objects
-    res = await db.execute(
-        select(Flashcard.id, Flashcard.others, Flashcard.question_type)
-        .where(Flashcard.deck_id == deck_id)
+
+    # 1. Fast card count first (avoids loading all JSON blobs when cached or computing groups in SQL)
+    cnt_res = await db.execute(
+        select(func.count(Flashcard.id)).where(Flashcard.deck_id == deck_id)
     )
-    raw_cards = res.all()
-    total_cards = len(raw_cards)
-    
+    total_cards = cnt_res.scalar() or 0
+
     # 2. Extract practice_settings configuration
     practice_settings = deck.practice_settings or {}
     grouping_cfg = practice_settings.get("sub_lesson_grouping", {})
     is_configured_enabled = bool(grouping_cfg.get("enabled", False))
     configured_column = grouping_cfg.get("column")
-    
+
     # Category columns explicitly designated by deck creator
     raw_cat_cols = practice_settings.get("category_columns") or grouping_cfg.get("category_columns") or []
     if isinstance(raw_cat_cols, str):
@@ -142,57 +144,6 @@ async def get_deck_sub_lessons(
             if raw_pref:
                 user_pref_col = clean_col_name(str(raw_pref))
 
-    # 3. Discover all candidate columns in this deck
-    excluded_cols = {
-        "id", "item_id", "order_in_container", "_formulas", "_formula",
-        "front_audio_url", "back_audio_url", "front_audio_content", "back_audio_content",
-        "meaning_audio_url", "meaning_audio_content", "podcast_audio_url", "podcast_audio_content",
-        "front_img", "back_img"
-    }
-    
-    col_distinct_map = {}
-    for c_id, c_others, c_qtype in raw_cards:
-        if c_others and isinstance(c_others, dict):
-            for k, v in c_others.items():
-                k_clean = clean_col_name(k)
-                if k_clean and k_clean not in excluded_cols and not k_clean.startswith("_") and not k_clean.startswith("["):
-                    if k_clean not in col_distinct_map:
-                        col_distinct_map[k_clean] = set()
-                    val_str = str(v).strip() if v is not None else ""
-                    if val_str:
-                        col_distinct_map[k_clean].add(val_str)
-
-    # Filter candidate columns:
-    # If creator explicitly configured category_columns, STRICTLY respect that whitelist!
-    if category_columns:
-        allowed_set = set(category_columns)
-        if configured_column:
-            allowed_set.add(clean_col_name(configured_column))
-        col_distinct_map = {k: v for k, v in col_distinct_map.items() if k in allowed_set}
-    else:
-        # Smart noise reduction for unconfigured decks:
-        # Exclude long text columns (translations, notes, sentences, nuances)
-        noisy_keywords = (
-            "audio", "dịch", "dich", "ví_dụ", "vi_du", "chú_ý", "chu_y",
-            "sắc_thái", "sac_thai", "lưu_ý", "luu_y", "bản_chất", "ban_chat",
-            "cách_kết_hợp", "cach_ket_hop", "mã", "ma_", "stt"
-        )
-        filtered_map = {}
-        for k, v in col_distinct_map.items():
-            k_lower = k.lower()
-            if any(nw in k_lower for nw in noisy_keywords):
-                continue
-            # If all cards have distinct values, it's not a group/category
-            if total_cards > 10 and len(v) >= total_cards * 0.9:
-                continue
-            # Calculate average length of distinct values
-            avg_len = sum(len(x) for x in v) / max(len(v), 1)
-            if avg_len > 35:
-                continue
-            filtered_map[k] = v
-        col_distinct_map = filtered_map
-
-    # Build candidate columns list (prioritizing educational grouping columns)
     def column_priority_key(col_key: str):
         col_lower = col_key.lower().replace(" ", "_").replace("-", "_")
         high_priority_keywords = [
@@ -205,38 +156,113 @@ async def get_deck_sub_lessons(
                 return (0, idx, col_lower)
         return (1, 0, col_lower)
 
-    available_columns = []
-    for col_key, distinct_vals in sorted(col_distinct_map.items()):
-        val_count = len(distinct_vals)
-        clean_label = col_key.replace("_", " ").title()
-        sample_preview = sorted(list(distinct_vals))[:4]
-        available_columns.append({
-            "column": col_key,
-            "label": clean_label,
-            "distinct_count": val_count,
-            "sample_values": sample_preview
-        })
-            
-    # Also add question_type if deck has multiple question types
-    q_types = set(str(c_qtype).strip() for _, _, c_qtype in raw_cards if c_qtype)
-    if len(q_types) > 1 and (not category_columns or "question_type" in category_columns):
-        available_columns.append({
-            "column": "question_type",
-            "label": "Question Type",
-            "distinct_count": len(q_types),
-            "sample_values": sorted(list(q_types))[:4]
-        })
+    # 3. Discover candidate columns (cached per deck + card count + config)
+    cache_key = (deck_id, total_cards, tuple(category_columns), str(configured_column or ""))
+    now_ts = time.monotonic()
+    cached_entry = _SUB_LESSON_COLS_CACHE.get(cache_key)
+    if cached_entry and (now_ts - cached_entry[0]) < _SUB_LESSON_COLS_TTL:
+        available_columns = cached_entry[1]
+    else:
+        excluded_cols = {
+            "id", "item_id", "order_in_container", "_formulas", "_formula",
+            "front_audio_url", "back_audio_url", "front_audio_content", "back_audio_content",
+            "meaning_audio_url", "meaning_audio_content", "podcast_audio_url", "podcast_audio_content",
+            "front_img", "back_img"
+        }
 
-    # Sort columns by educational priority key
-    available_columns.sort(key=lambda x: column_priority_key(x["column"]))
+        col_distinct_map: dict[str, set[str]] = {}
+        q_types: set[str] = set()
+
+        if category_columns:
+            # Fast targeted SQL extraction: only extract whitelisted columns instead of parsing full JSON blobs
+            allowed_cols = list(dict.fromkeys(
+                category_columns + ([clean_col_name(configured_column)] if configured_column else [])
+            ))
+            json_cols = [c for c in allowed_cols if c != "question_type"]
+            extract_exprs = [
+                func.json_extract(Flashcard.others, f'$."{c.replace(chr(34), "")}"')
+                for c in json_cols
+            ]
+            if extract_exprs:
+                t_res = await db.execute(
+                    select(Flashcard.question_type, *extract_exprs).where(Flashcard.deck_id == deck_id)
+                )
+                for row in t_res.all():
+                    if row[0]:
+                        q_types.add(str(row[0]).strip())
+                    for idx_c, col_k in enumerate(json_cols):
+                        raw_v = row[idx_c + 1]
+                        if raw_v is not None:
+                            val_str = str(raw_v).strip()
+                            if val_str:
+                                col_distinct_map.setdefault(col_k, set()).add(val_str)
+            else:
+                t_res = await db.execute(
+                    select(Flashcard.question_type).where(Flashcard.deck_id == deck_id).distinct()
+                )
+                for (qt,) in t_res.all():
+                    if qt:
+                        q_types.add(str(qt).strip())
+        else:
+            res = await db.execute(
+                select(Flashcard.others, Flashcard.question_type)
+                .where(Flashcard.deck_id == deck_id)
+            )
+            for c_others, c_qtype in res.all():
+                if c_qtype:
+                    q_types.add(str(c_qtype).strip())
+                if c_others and isinstance(c_others, dict):
+                    for k, v in c_others.items():
+                        k_clean = clean_col_name(k)
+                        if k_clean and k_clean not in excluded_cols and not k_clean.startswith("_") and not k_clean.startswith("["):
+                            val_str = str(v).strip() if v is not None else ""
+                            if val_str:
+                                col_distinct_map.setdefault(k_clean, set()).add(val_str)
+
+            # Smart noise reduction for unconfigured decks
+            noisy_keywords = (
+                "audio", "dịch", "dich", "ví_dụ", "vi_du", "chú_ý", "chu_y",
+                "sắc_thái", "sac_thai", "lưu_ý", "luu_y", "bản_chất", "ban_chat",
+                "cách_kết_hợp", "cach_ket_hop", "mã", "ma_", "stt"
+            )
+            filtered_map = {}
+            for k, v in col_distinct_map.items():
+                k_lower = k.lower()
+                if any(nw in k_lower for nw in noisy_keywords):
+                    continue
+                if total_cards > 10 and len(v) >= total_cards * 0.9:
+                    continue
+                avg_len = sum(len(x) for x in v) / max(len(v), 1)
+                if avg_len > 35:
+                    continue
+                filtered_map[k] = v
+            col_distinct_map = filtered_map
+
+        available_columns = []
+        for col_key, distinct_vals in sorted(col_distinct_map.items()):
+            available_columns.append({
+                "column": col_key,
+                "label": col_key.replace("_", " ").title(),
+                "distinct_count": len(distinct_vals),
+                "sample_values": sorted(list(distinct_vals))[:4]
+            })
+
+        if len(q_types) > 1 and (not category_columns or "question_type" in category_columns):
+            available_columns.append({
+                "column": "question_type",
+                "label": "Question Type",
+                "distinct_count": len(q_types),
+                "sample_values": sorted(list(q_types))[:4]
+            })
+
+        available_columns.sort(key=lambda x: column_priority_key(x["column"]))
+        if len(_SUB_LESSON_COLS_CACHE) >= 200:
+            _SUB_LESSON_COLS_CACHE.clear()
+        _SUB_LESSON_COLS_CACHE[cache_key] = (now_ts, available_columns)
 
     valid_col_names = set(c["column"] for c in available_columns)
 
     # Active column resolution:
-    # 1. Explicit query parameter ?column=...
-    # 2. Learner's personal remembered preference (user_pref_col) IF valid
-    # 3. Creator's configured column IF valid
-    # 4. First available candidate column
     if column and clean_col_name(column) in valid_col_names:
         active_col = clean_col_name(column)
     elif user_pref_col and user_pref_col in valid_col_names:
@@ -250,81 +276,91 @@ async def get_deck_sub_lessons(
     else:
         active_col = None
 
-    # 4. If we have an active column, compute groups & mastery progress
+    # 4. Compute groups & mastery progress directly in SQL (no Python loop over thousands of cards)
     groups = []
-    if active_col:
-        mastery_map = {}
-        if user_id and total_cards > 0:
-            card_id_subq = select(Flashcard.id).where(Flashcard.deck_id == deck_id)
-            m_res = await db.execute(
-                select(
-                    UserCardMastery.card_id,
-                    UserCardMastery.state,
-                    UserCardMastery.last_review,
-                    UserCardMastery.box_level,
-                    UserCardMastery.due
-                ).where(
-                    UserCardMastery.user_id == user_id,
-                    UserCardMastery.card_id.in_(card_id_subq)
-                )
+    if active_col and total_cards > 0:
+        if active_col == "question_type":
+            group_expr = func.coalesce(
+                func.nullif(func.trim(func.cast(Flashcard.question_type, String)), ""),
+                "__empty__"
             )
-            for m_row in m_res.all():
-                mastery_map[m_row[0]] = {
-                    "state": m_row[1],
-                    "last_review": m_row[2],
-                    "box_level": m_row[3],
-                    "due": m_row[4]
-                }
+        else:
+            safe_col = active_col.replace('"', '')
+            raw_json_val = func.json_extract(Flashcard.others, f'$."{safe_col}"')
+            group_expr = func.coalesce(
+                func.nullif(func.trim(func.cast(raw_json_val, String)), ""),
+                "__empty__"
+            )
 
         now_utc = datetime.utcnow()
-        group_cards_map = {}
+        if user_id:
+            is_new_expr = or_(
+                UserCardMastery.id.is_(None),
+                and_(UserCardMastery.state == 0, UserCardMastery.last_review.is_(None))
+            )
+            is_mastered_expr = and_(
+                UserCardMastery.id.isnot(None),
+                not_(and_(UserCardMastery.state == 0, UserCardMastery.last_review.is_(None))),
+                or_(UserCardMastery.state == 2, UserCardMastery.box_level == 5)
+            )
+            is_due_expr = and_(
+                UserCardMastery.due.isnot(None),
+                UserCardMastery.due <= now_utc
+            )
 
-        for c_id, c_others, c_qtype in raw_cards:
-            c_val = ""
-            if c_others and isinstance(c_others, dict):
-                c_val = str(c_others.get(active_col, "") or "").strip()
-            elif active_col == "question_type":
-                c_val = str(c_qtype or "").strip()
-                
-            group_key = c_val if c_val else "__empty__"
-            if group_key not in group_cards_map:
-                group_cards_map[group_key] = []
-            group_cards_map[group_key].append(c_id)
+            agg_q = (
+                select(
+                    group_expr.label("g_key"),
+                    func.count(Flashcard.id).label("total_cnt"),
+                    func.sum(case((is_new_expr, 1), else_=0)).label("new_cnt"),
+                    func.sum(case((is_mastered_expr, 1), else_=0)).label("mastered_cnt"),
+                    func.sum(case((is_due_expr, 1), else_=0)).label("due_cnt"),
+                )
+                .select_from(Flashcard)
+                .outerjoin(
+                    UserCardMastery,
+                    and_(
+                        UserCardMastery.card_id == Flashcard.id,
+                        UserCardMastery.user_id == user_id
+                    )
+                )
+                .where(Flashcard.deck_id == deck_id)
+                .group_by(group_expr)
+            )
+        else:
+            agg_q = (
+                select(
+                    group_expr.label("g_key"),
+                    func.count(Flashcard.id).label("total_cnt"),
+                    func.count(Flashcard.id).label("new_cnt"),
+                    func.literal(0).label("mastered_cnt"),
+                    func.literal(0).label("due_cnt"),
+                )
+                .select_from(Flashcard)
+                .where(Flashcard.deck_id == deck_id)
+                .group_by(group_expr)
+            )
+
+        agg_rows = (await db.execute(agg_q)).all()
 
         def natural_sort_key(s):
             return [int(text) if text.isdigit() else text.lower() for text in re.split(r'(\d+)', s)]
 
-        sorted_keys = sorted(
-            [k for k in group_cards_map.keys() if k != "__empty__"],
-            key=natural_sort_key
-        )
-        if "__empty__" in group_cards_map:
-            sorted_keys.append("__empty__")
+        non_empty_rows = [r for r in agg_rows if r.g_key != "__empty__"]
+        empty_rows = [r for r in agg_rows if r.g_key == "__empty__"]
+        non_empty_rows.sort(key=lambda r: natural_sort_key(str(r.g_key)))
+        ordered_rows = non_empty_rows + empty_rows
 
-        for g_key in sorted_keys:
-            g_cards = group_cards_map[g_key]
-            g_total = len(g_cards)
-            
-            mastered_cnt = 0
-            learning_cnt = 0
-            new_cnt = 0
-            due_cnt = 0
-            
-            for gc_id in g_cards:
-                m = mastery_map.get(gc_id)
-                if not m or (m["state"] == 0 and not m["last_review"]):
-                    new_cnt += 1
-                elif m["state"] == 2 or m["box_level"] == 5:
-                    mastered_cnt += 1
-                else:
-                    learning_cnt += 1
-                    
-                if m and m["due"] and m["due"] <= now_utc:
-                    due_cnt += 1
-
+        for r in ordered_rows:
+            g_key = str(r.g_key)
+            g_total = int(r.total_cnt or 0)
+            new_cnt = int(r.new_cnt or 0)
+            mastered_cnt = int(r.mastered_cnt or 0)
+            due_cnt = int(r.due_cnt or 0)
+            learning_cnt = max(0, g_total - new_cnt - mastered_cnt)
             pct = round((mastered_cnt / g_total) * 100) if g_total > 0 else 0
             display_name = g_key if g_key != "__empty__" else "(Uncategorized)"
-            
+
             groups.append({
                 "value": g_key,
                 "label": display_name,
