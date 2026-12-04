@@ -84,19 +84,24 @@ class DeckService:
     async def set_deck_tags(db: AsyncSession, deck_id: int, tag_names: list[str]):
         from app.modules.deck.models import Tag
         
-        # 1. Get or create tags
+        # 1. Get or create tags in a single batch query
+        clean_names = list(dict.fromkeys(
+            n.strip().upper() for n in tag_names if n and n.strip()
+        ))
         tags = []
-        for name in tag_names:
-            name = name.strip().upper()
-            if not name: continue
-            
-            result = await db.execute(select(Tag).where(Tag.name == name))
-            tag = result.scalar_one_or_none()
-            if not tag:
-                tag = Tag(name=name)
-                db.add(tag)
+        if clean_names:
+            existing_res = await db.execute(select(Tag).where(Tag.name.in_(clean_names)))
+            existing_map = {t.name: t for t in existing_res.scalars().all()}
+            new_tags = []
+            for name in clean_names:
+                tag = existing_map.get(name)
+                if not tag:
+                    tag = Tag(name=name)
+                    db.add(tag)
+                    new_tags.append(tag)
+                tags.append(tag)
+            if new_tags:
                 await db.flush()
-            tags.append(tag)
             
         # 2. Assign to deck
         result = await db.execute(select(FlashcardDeck).where(FlashcardDeck.id == deck_id).options(selectinload(FlashcardDeck.tags)))

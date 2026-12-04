@@ -227,26 +227,42 @@ async def import_update_deck(request: Request, deck_id: int, file: UploadFile = 
         if metadata.get("tags"):
             await DeckService.set_deck_tags(db, deck_id, metadata["tags"])
             
-        # Import collaborators if present in Excel
+        # Import collaborators if present in Excel (batched lookup)
         if metadata.get("collaborators"):
-            for collab_info in metadata["collaborators"]:
-                uname = collab_info.get("username")
-                role = collab_info.get("role", "editor")
-                if not uname: continue
-                
-                u_res = await db.execute(select(UserDB).where((UserDB.username == uname) | (UserDB.email == uname)))
-                target_user = u_res.scalar_one_or_none()
-                if target_user and target_user.id != deck.creator_id:
-                    c_check = await db.execute(select(DeckCollaborator).where(
-                        DeckCollaborator.deck_id == deck_id,
-                        DeckCollaborator.user_id == target_user.id
-                    ))
-                    existing_collab = c_check.scalar_one_or_none()
-                    if existing_collab:
-                        if hasattr(existing_collab, "role"):
-                            setattr(existing_collab, "role", role)
-                    else:
-                        db.add(DeckCollaborator(deck_id=deck_id, user_id=target_user.id))
+            unames = list({
+                c.get("username") for c in metadata["collaborators"] if c.get("username")
+            })
+            if unames:
+                u_res = await db.execute(
+                    select(UserDB).where((UserDB.username.in_(unames)) | (UserDB.email.in_(unames)))
+                )
+                users_by_key = {}
+                for u in u_res.scalars().all():
+                    if u.username:
+                        users_by_key[u.username] = u
+                    if u.email:
+                        users_by_key[u.email] = u
+
+                existing_collabs_res = await db.execute(
+                    select(DeckCollaborator).where(DeckCollaborator.deck_id == deck_id)
+                )
+                existing_collabs = {c.user_id: c for c in existing_collabs_res.scalars().all()}
+
+                for collab_info in metadata["collaborators"]:
+                    uname = collab_info.get("username")
+                    role = collab_info.get("role", "editor")
+                    if not uname:
+                        continue
+                    target_user = users_by_key.get(uname)
+                    if target_user and target_user.id != deck.creator_id:
+                        existing_collab = existing_collabs.get(target_user.id)
+                        if existing_collab:
+                            if hasattr(existing_collab, "role"):
+                                setattr(existing_collab, "role", role)
+                        else:
+                            new_collab = DeckCollaborator(deck_id=deck_id, user_id=target_user.id)
+                            db.add(new_collab)
+                            existing_collabs[target_user.id] = new_collab
             
         from app.modules.deck.models import Flashcard
         

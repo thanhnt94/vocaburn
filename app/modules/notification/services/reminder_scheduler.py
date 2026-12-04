@@ -145,6 +145,16 @@ async def check_and_send_reminders_for_minute(current_time_str: str):
             if c.get("reminder_time") == current_time_str and c.get("is_active") is True
         ]
 
+        # Pre-fetch all PushSubscriptions for active reminder users in 1 query
+        reminder_user_ids = list({c["local_user_id"] for c in active_reminders})
+        subs_by_user: dict[int, list] = {}
+        if reminder_user_ids:
+            push_res = await db.execute(
+                select(PushSubscription).where(PushSubscription.user_id.in_(reminder_user_ids))
+            )
+            for sub in push_res.scalars().all():
+                subs_by_user.setdefault(sub.user_id, []).append(sub)
+
         for config in active_reminders:
             try:
                 user_id = config["local_user_id"]
@@ -161,9 +171,7 @@ async def check_and_send_reminders_for_minute(current_time_str: str):
                         )
 
                     # 2. Send Web Push
-                    push_res = await db.execute(select(PushSubscription).where(PushSubscription.user_id == user_id))
-                    subs = push_res.scalars().all()
-                    for sub in subs:
+                    for sub in subs_by_user.get(user_id, []):
                         await PushService.send_push(db, sub, title or "🎯 Lộ trình Vocaburn", body.replace("<b>", "").replace("</b>", "").replace("👉 ", ""), action_url or "/dashboard")
 
             except Exception as e:

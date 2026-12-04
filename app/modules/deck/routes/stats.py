@@ -274,61 +274,67 @@ async def get_user_badges(request: Request, db: AsyncSession = Depends(get_db)):
     badges_res = await db.execute(select(Badge))
     all_badges = badges_res.scalars().all()
     
+    # Pre-fetch unearned badge metrics in batched queries (avoid N+1 loop queries)
+    unearned_ids = {b.id for b in all_badges if b.id not in unlocked_badge_ids}
+    ans_total_cnt = 0
+    fast_correct_cnt = 0
+    if "first_steps" in unearned_ids or "speed_demon" in unearned_ids:
+        ans_agg = (await db.execute(
+            select(
+                func.count(UserAnswer.id).label("total_ans"),
+                func.sum(case((and_(UserAnswer.is_correct == True, UserAnswer.active_time <= 5.0, UserAnswer.active_time > 0.0), 1), else_=0)).label("fast_cnt")
+            )
+            .join(DeckAttempt)
+            .where(DeckAttempt.user_id == user_id)
+        )).one_or_none()
+        if ans_agg:
+            ans_total_cnt = int(ans_agg.total_ans or 0)
+            fast_correct_cnt = int(ans_agg.fast_cnt or 0)
+
+    goals_met_cnt = 0
+    if "goal_crusher" in unearned_ids:
+        goals_res = await db.execute(
+            select(func.count(UserDailyProgress.id)).where(
+                UserDailyProgress.goal_id.in_(
+                    select(UserDeckGoal.id).where(UserDeckGoal.user_id == user_id)
+                ),
+                UserDailyProgress.is_target_met == True
+            )
+        )
+        goals_met_cnt = goals_res.scalar() or 0
+
+    mastered_cnt = 0
+    if "card_master" in unearned_ids:
+        mastered_res = await db.execute(
+            select(func.count(UserCardMastery.id)).where(
+                UserCardMastery.user_id == user_id,
+                UserCardMastery.box_level == 5,
+                or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None))
+            )
+        )
+        mastered_cnt = mastered_res.scalar() or 0
+
+    streak = user_gamify.streak_count if user_gamify else 0
     badges_list = []
     for badge in all_badges:
         is_unlocked = badge.id in unlocked_badge_ids
         progress = 0
         if is_unlocked:
             progress = 100
-        else:
-            if badge.id == "first_steps":
-                ans_res = await db.execute(
-                    select(func.count(UserAnswer.id)).join(DeckAttempt).where(DeckAttempt.user_id == user_id)
-                )
-                cnt = ans_res.scalar() or 0
-                progress = min(100, int((cnt / 1) * 100))
-            elif badge.id == "streak_starter":
-                streak = user_gamify.streak_count if user_gamify else 0
-                progress = min(100, int((streak / 3) * 100))
-            elif badge.id == "streak_legend":
-                streak = user_gamify.streak_count if user_gamify else 0
-                progress = min(100, int((streak / 7) * 100))
-            elif badge.id == "perfect_score":
-                progress = 0
-            elif badge.id == "speed_demon":
-                fast_res = await db.execute(
-                    select(func.count(UserAnswer.id))
-                    .join(DeckAttempt)
-                    .where(
-                        DeckAttempt.user_id == user_id,
-                        UserAnswer.is_correct == True,
-                        UserAnswer.active_time <= 5.0,
-                        UserAnswer.active_time > 0.0
-                    )
-                )
-                cnt = fast_res.scalar() or 0
-                progress = min(100, int((cnt / 5) * 100))
-            elif badge.id == "goal_crusher":
-                goals_res = await db.execute(
-                    select(func.count(UserDailyProgress.id)).where(
-                        UserDailyProgress.goal_id.in_(
-                            select(UserDeckGoal.id).where(UserDeckGoal.user_id == user_id)
-                        ),
-                        UserDailyProgress.is_target_met == True
-                    )
-                )
-                cnt = goals_res.scalar() or 0
-                progress = min(100, int((cnt / 3) * 100))
-            elif badge.id == "card_master":
-                mastered_res = await db.execute(
-                    select(func.count(UserCardMastery.id)).where(
-                        UserCardMastery.user_id == user_id,
-                        UserCardMastery.box_level == 5,
-                        or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None))
-                    )
-                )
-                cnt = mastered_res.scalar() or 0
-                progress = min(100, int((cnt / 10) * 100))
+        elif badge.id == "first_steps":
+            progress = min(100, int((ans_total_cnt / 1) * 100))
+        elif badge.id == "streak_starter":
+            progress = min(100, int((streak / 3) * 100))
+        elif badge.id == "streak_legend":
+            progress = min(100, int((streak / 7) * 100))
+        elif badge.id == "perfect_score":
+            progress = 0
+        elif badge.id == "speed_demon":
+            progress = min(100, int((fast_correct_cnt / 5) * 100))
+        elif badge.id == "goal_crusher":
+            progress = min(100, int((goals_met_cnt / 3) * 100))
+        elif badge.id == "card_master":
+            progress = min(100, int((mastered_cnt / 10) * 100))
 
         badges_list.append({
             "id": badge.id,
