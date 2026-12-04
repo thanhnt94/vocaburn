@@ -565,177 +565,106 @@ export function DashboardRoadmapSection({
           exit="exit"
           className="flex-1 flex flex-col justify-between gap-2.5 short:gap-1.5 min-h-0 cursor-grab active:cursor-grabbing touch-pan-y"
         >
-          {/* ── 2A. CLEAN FLAT HERO CARD ── */}
+          {/* ── 2A. CLEAN FLAT HERO CARD (HEADER + CENTER MASCOT STAGE + 3x2 GRID) ── */}
           <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 short:p-2.5 relative overflow-y-auto overflow-x-hidden custom-scrollbar shadow-[0_2px_12px_rgba(15,23,42,0.04)] flex-1 flex flex-col justify-between gap-3 min-h-0">
             
-            {/* 1. TOP HEADER & FULL-WIDTH PROGRESS */}
-            <div className="w-full shrink-0 space-y-3">
-              {/* Deck Title, Level & Creator */}
-              <div>
-                <Link
-                  to={`/decks/${deck.deck_id ?? deck.id}`}
-                  className="flex items-center justify-between gap-2 max-w-full group cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-orange-50 border border-orange-200/70 text-orange-600 flex items-center justify-center shrink-0">
-                      <BookOpen className="w-4 h-4 stroke-[2]" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate group-hover:text-orange-600 transition-colors">
-                          {deck.title}
-                        </h3>
-                        {deck.level && (
-                          <span className="px-1.5 py-0.2 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0">
-                            {deck.level}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium mt-0.5">
-                        <span>@{authorName}</span>
-                        <span>·</span>
-                        <span>{createdAtStr}</span>
-                      </div>
-                    </div>
+            {/* 1. TOP HEADER */}
+            <div className="w-full shrink-0">
+              <Link
+                to={`/decks/${deck.deck_id ?? deck.id}`}
+                className="flex items-center justify-between gap-2 max-w-full group cursor-pointer"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-orange-50 border border-orange-200/70 text-orange-600 flex items-center justify-center shrink-0">
+                    <BookOpen className="w-4 h-4 stroke-[2]" />
                   </div>
-                  <span className="h-7 px-2.5 rounded-lg bg-slate-100/80 group-hover:bg-slate-200/70 text-slate-700 text-[11px] font-bold flex items-center gap-0.5 transition-colors shrink-0">
-                    <span>Details</span>
-                    <ChevronRight className="w-3.5 h-3.5 stroke-[2]" />
-                  </span>
-                </Link>
-              </div>
-
-              {/* CLEAN MASTERY PROGRESS BLOCK */}
-              <div className="bg-slate-50/80 border border-slate-200/60 rounded-xl p-3 space-y-2">
-                <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block leading-tight">
-                      Daily Learning Goal
-                    </span>
-                    <span className="text-xs sm:text-[13px] font-bold text-slate-800 truncate block leading-tight mt-0.5">
-                      {mascotHeadline}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate group-hover:text-orange-600 transition-colors">
+                        {deck.title}
+                      </h3>
+                      {deck.level && (
+                        <span className="px-1.5 py-0.2 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold shrink-0">
+                          {deck.level}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium mt-0.5">
+                      <span>@{authorName}</span>
+                      <span>·</span>
+                      <span>{createdAtStr}</span>
+                    </div>
                   </div>
+                </div>
+                <span className="h-7 px-2.5 rounded-lg bg-slate-100/80 group-hover:bg-slate-200/70 text-slate-700 text-[11px] font-bold flex items-center gap-0.5 transition-colors shrink-0">
+                  <span>Details</span>
+                  <ChevronRight className="w-3.5 h-3.5 stroke-[2]" />
+                </span>
+              </Link>
+            </div>
 
+            {/* 2. MIDDLE HERO STAGE: LEFT (Goal + Progress) | RIGHT (Mascot) */}
+            <div className="flex-1 min-h-0 flex items-center justify-between gap-2.5 sm:gap-3">
+              {/* Left: Daily Learning Goal & Progress */}
+              <div className="flex-1 min-w-0 bg-slate-50/80 border border-slate-200/60 rounded-2xl p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+                    Daily Goal
+                  </span>
                   {dueRecallCount > 0 ? (
-                    <span className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200/80 text-rose-600 text-[11px] font-bold flex items-center gap-1 shrink-0 tabular-nums">
+                    <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200/80 text-rose-600 text-[10.5px] font-bold flex items-center gap-1 shrink-0 tabular-nums">
                       <Clock className="w-3 h-3" />
                       <span>{dueRecallCount} due</span>
                     </span>
                   ) : (
-                    <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[11px] font-bold flex items-center gap-1 shrink-0 tabular-nums">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[10.5px] font-bold flex items-center gap-1 shrink-0 tabular-nums">
                       <Sparkles className="w-3 h-3" />
                       <span>{pct}% retained</span>
                     </span>
                   )}
                 </div>
-                
+
+                <p className="text-xs sm:text-[13px] font-bold text-slate-800 leading-snug line-clamp-2">
+                  {mascotHeadline}
+                </p>
+
                 {/* Clean 6-State Progress Bar */}
-                <div className="h-2 w-full bg-slate-200/70 rounded-full overflow-hidden flex gap-px">
-                  {freshCount > 0 && (
-                    <div style={{ width: `${(freshCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-slate-300" title={`Fresh: ${freshCount.toLocaleString()} cards`} />
-                  )}
-                  {previewedCount > 0 && (
-                    <div style={{ width: `${(previewedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-amber-400" title={`Previewed: ${previewedCount.toLocaleString()} cards`} />
-                  )}
-                  {practicedCount > 0 && (
-                    <div style={{ width: `${(practicedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-sky-500" title={`Practiced: ${practicedCount.toLocaleString()} cards`} />
-                  )}
-                  {reinforcedCount > 0 && (
-                    <div style={{ width: `${(reinforcedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-purple-500" title={`Reinforced: ${reinforcedCount.toLocaleString()} cards`} />
-                  )}
-                  {retainedCount > 0 && (
-                    <div style={{ width: `${(retainedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-emerald-500" title={`Retained: ${retainedCount.toLocaleString()} cards`} />
-                  )}
-                  {dueRecallCount > 0 && (
-                    <div style={{ width: `${(dueRecallCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-rose-500" title={`Due Recall: ${dueRecallCount.toLocaleString()} cards`} />
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
-                  <span>
-                    <strong className="text-slate-800 font-bold tabular-nums">{learnedCards.toLocaleString()}</strong> / {totalCards.toLocaleString()} learned
-                  </span>
-                  <span className="text-orange-600 font-bold tabular-nums">
-                    {pct}% complete
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* 2. LOWER BODY (LEFT: Clean 2x3 Card Progression | RIGHT: Interactive Mascot) */}
-            <div className="relative z-10 flex-1 flex flex-row items-end justify-between min-h-0 pt-1 gap-2">
-              <div className="flex-1 max-w-[58%] sm:max-w-[62%] min-w-0 flex flex-col justify-center h-full py-1 text-left gap-1.5">
-                <div className="flex items-center justify-between px-0.5">
-                  <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
-                    Card Progression
-                  </span>
-                  <span className="text-[9.5px] font-medium text-slate-400 tabular-nums">
-                    {totalCards.toLocaleString()}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-1.5 shrink-0">
-                  <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2 py-1.5">
-                    <div className="flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
-                      <span className="text-[9px] font-semibold text-slate-500 truncate">Fresh</span>
-                    </div>
-                    <span className="text-xs font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{freshCount.toLocaleString()}</span>
+                <div className="space-y-1.5">
+                  <div className="h-2 w-full bg-slate-200/70 rounded-full overflow-hidden flex gap-px">
+                    {freshCount > 0 && (
+                      <div style={{ width: `${(freshCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-slate-300" title={`Fresh: ${freshCount.toLocaleString()} cards`} />
+                    )}
+                    {previewedCount > 0 && (
+                      <div style={{ width: `${(previewedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-amber-400" title={`Previewed: ${previewedCount.toLocaleString()} cards`} />
+                    )}
+                    {practicedCount > 0 && (
+                      <div style={{ width: `${(practicedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-sky-500" title={`Practiced: ${practicedCount.toLocaleString()} cards`} />
+                    )}
+                    {reinforcedCount > 0 && (
+                      <div style={{ width: `${(reinforcedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-purple-500" title={`Reinforced: ${reinforcedCount.toLocaleString()} cards`} />
+                    )}
+                    {retainedCount > 0 && (
+                      <div style={{ width: `${(retainedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-emerald-500" title={`Retained: ${retainedCount.toLocaleString()} cards`} />
+                    )}
+                    {dueRecallCount > 0 && (
+                      <div style={{ width: `${(dueRecallCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-rose-500" title={`Due Recall: ${dueRecallCount.toLocaleString()} cards`} />
+                    )}
                   </div>
 
-                  <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2 py-1.5">
-                    <div className="flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-                      <span className="text-[9px] font-semibold text-slate-500 truncate">Previewed</span>
-                    </div>
-                    <span className="text-xs font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{previewedCount.toLocaleString()}</span>
-                  </div>
-
-                  <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2 py-1.5">
-                    <div className="flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
-                      <span className="text-[9px] font-semibold text-slate-500 truncate">Practiced</span>
-                    </div>
-                    <span className="text-xs font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{practicedCount.toLocaleString()}</span>
-                  </div>
-
-                  <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2 py-1.5">
-                    <div className="flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
-                      <span className="text-[9px] font-semibold text-slate-500 truncate">Reinforced</span>
-                    </div>
-                    <span className="text-xs font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{reinforcedCount.toLocaleString()}</span>
-                  </div>
-
-                  <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2 py-1.5">
-                    <div className="flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                      <span className="text-[9px] font-semibold text-slate-500 truncate">Retained</span>
-                    </div>
-                    <span className="text-xs font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{retainedCount.toLocaleString()}</span>
-                  </div>
-
-                  <div className={cn(
-                    "rounded-xl px-2 py-1.5 border transition-colors",
-                    dueRecallCount > 0
-                      ? "bg-rose-50/80 border-rose-200/80"
-                      : "bg-slate-50/70 border-slate-200/60"
-                  )}>
-                    <div className="flex items-center gap-1">
-                      <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", dueRecallCount > 0 ? "bg-rose-500 animate-pulse" : "bg-slate-300")} />
-                      <span className={cn("text-[9px] font-semibold truncate", dueRecallCount > 0 ? "text-rose-600" : "text-slate-500")}>Due Recall</span>
-                    </div>
-                    <span className={cn("text-xs font-bold tabular-nums block leading-tight mt-0.5", dueRecallCount > 0 ? "text-rose-700" : "text-slate-900")}>{dueRecallCount.toLocaleString()}</span>
+                  <div className="flex items-center justify-between text-[10.5px] font-medium text-slate-500 tabular-nums">
+                    <span>
+                      <strong className="text-slate-800 font-bold">{learnedCards.toLocaleString()}</strong>/{totalCards.toLocaleString()}
+                    </span>
+                    <span className="text-orange-600 font-bold">{pct}%</span>
                   </div>
                 </div>
               </div>
 
-              {/* Right Side: Interactive Vocaburn Mascot */}
+              {/* Right: Interactive Vocaburn Mascot centered in Hero Stage */}
               <div
                 onClick={handleMascotTap}
                 title="Tap Vocaburn mascot for extra motivation!"
-                className="w-[42%] max-w-[260px] absolute right-0 bottom-0 top-0 flex items-end justify-center z-10 cursor-pointer group pointer-events-auto"
+                className="relative w-[118px] sm:w-[155px] shrink-0 flex items-center justify-center cursor-pointer group select-none"
               >
                 <AnimatePresence>
                   {mascotCheer && (
@@ -743,11 +672,11 @@ export function DashboardRoadmapSection({
                       initial={{ opacity: 0, y: 8, scale: 0.85 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: -8, scale: 0.85 }}
-                      className="absolute bottom-[175px] sm:bottom-[195px] right-2 bg-white/95 backdrop-blur-md border border-slate-200 text-slate-900 text-[10.5px] font-bold px-3 py-2 rounded-2xl shadow-lg z-30 max-w-[165px] pointer-events-none text-center"
+                      className="absolute -top-8 right-0 bg-white/95 backdrop-blur-md border border-slate-200 text-slate-900 text-[10px] font-bold px-2.5 py-1.5 rounded-xl shadow-lg z-30 max-w-[150px] pointer-events-none text-center"
                     >
                       <div className="relative">
                         {mascotCheer}
-                        <div className="absolute -bottom-2.5 right-10 w-0 h-0 border-x-[5px] border-x-transparent border-t-[6px] border-t-white" />
+                        <div className="absolute -bottom-2 right-8 w-0 h-0 border-x-[4px] border-x-transparent border-t-[5px] border-t-white" />
                       </div>
                     </motion.div>
                   )}
@@ -760,8 +689,75 @@ export function DashboardRoadmapSection({
                   transition={{ type: 'spring', stiffness: 350, damping: 22 }}
                   src={`${mascotImg}?v=2`}
                   alt={mascotAlt}
-                  className="h-[105%] max-h-[215px] sm:max-h-[245px] short:max-h-[155px] w-auto max-w-none object-contain object-bottom drop-shadow-xl translate-y-1 transition-transform group-hover:scale-105 active:scale-95 select-none"
+                  className="w-full max-h-[145px] sm:max-h-[175px] short:max-h-[115px] object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
                 />
+              </div>
+            </div>
+
+            {/* 3. BOTTOM FULL-WIDTH 3x2 CARD PROGRESSION GRID */}
+            <div className="w-full shrink-0 space-y-1.5 text-left">
+              <div className="flex items-center justify-between px-0.5">
+                <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+                  Card Progression
+                </span>
+                <span className="text-[9.5px] font-medium text-slate-400 tabular-nums">
+                  {totalCards.toLocaleString()} total
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5">
+                  <div className="flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
+                    <span className="text-[9.5px] font-semibold text-slate-500 truncate">Fresh</span>
+                  </div>
+                  <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{freshCount.toLocaleString()}</span>
+                </div>
+
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5">
+                  <div className="flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                    <span className="text-[9.5px] font-semibold text-slate-500 truncate">Previewed</span>
+                  </div>
+                  <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{previewedCount.toLocaleString()}</span>
+                </div>
+
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5">
+                  <div className="flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
+                    <span className="text-[9.5px] font-semibold text-slate-500 truncate">Practiced</span>
+                  </div>
+                  <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{practicedCount.toLocaleString()}</span>
+                </div>
+
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5">
+                  <div className="flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
+                    <span className="text-[9.5px] font-semibold text-slate-500 truncate">Reinforced</span>
+                  </div>
+                  <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{reinforcedCount.toLocaleString()}</span>
+                </div>
+
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5">
+                  <div className="flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                    <span className="text-[9.5px] font-semibold text-slate-500 truncate">Retained</span>
+                  </div>
+                  <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{retainedCount.toLocaleString()}</span>
+                </div>
+
+                <div className={cn(
+                  "rounded-xl px-2.5 py-1.5 border transition-colors",
+                  dueRecallCount > 0
+                    ? "bg-rose-50/80 border-rose-200/80"
+                    : "bg-slate-50/70 border-slate-200/60"
+                )}>
+                  <div className="flex items-center gap-1">
+                    <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", dueRecallCount > 0 ? "bg-rose-500 animate-pulse" : "bg-slate-300")} />
+                    <span className={cn("text-[9.5px] font-semibold truncate", dueRecallCount > 0 ? "text-rose-600" : "text-slate-500")}>Due Recall</span>
+                  </div>
+                  <span className={cn("text-xs sm:text-sm font-bold tabular-nums block leading-tight mt-0.5", dueRecallCount > 0 ? "text-rose-700" : "text-slate-900")}>{dueRecallCount.toLocaleString()}</span>
+                </div>
               </div>
             </div>
           </div>
