@@ -566,7 +566,7 @@ export function DashboardRoadmapSection({
           className="flex-1 flex flex-col justify-between gap-2.5 short:gap-1.5 min-h-0 cursor-grab active:cursor-grabbing touch-pan-y"
         >
           {/* ── 2A. CLEAN FLAT HERO CARD (HEADER + CENTER MASCOT STAGE + 3x2 GRID) ── */}
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 short:p-2.5 relative overflow-y-auto overflow-x-hidden custom-scrollbar shadow-[0_2px_12px_rgba(15,23,42,0.04)] flex-1 flex flex-col justify-between gap-3 min-h-0">
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 short:p-2.5 relative overflow-y-auto overflow-x-hidden custom-scrollbar shadow-[0_2px_12px_rgba(15,23,42,0.04)] flex-1 flex flex-col justify-evenly gap-2.5 min-h-0">
             
             {/* 1. TOP HEADER */}
             <div className="w-full shrink-0">
@@ -604,9 +604,9 @@ export function DashboardRoadmapSection({
             </div>
 
             {/* 2. MIDDLE HERO STAGE: LEFT (Goal + Progress) | RIGHT (Mascot) */}
-            <div className="flex-1 min-h-0 flex items-center justify-between gap-2.5 sm:gap-3">
+            <div className="bg-gradient-to-br from-slate-50/90 via-slate-50/60 to-orange-50/40 border border-slate-200/60 rounded-2xl p-3 sm:p-3.5 flex-1 max-h-[230px] min-h-[145px] flex items-center justify-between gap-3">
               {/* Left: Daily Learning Goal & Progress */}
-              <div className="flex-1 min-w-0 bg-slate-50/80 border border-slate-200/60 rounded-2xl p-3 space-y-2.5">
+              <div className="flex-1 min-w-0 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
                     Daily Goal
@@ -664,7 +664,7 @@ export function DashboardRoadmapSection({
               <div
                 onClick={handleMascotTap}
                 title="Tap Vocaburn mascot for extra motivation!"
-                className="relative w-[118px] sm:w-[155px] shrink-0 flex items-center justify-center cursor-pointer group select-none"
+                className="relative w-[132px] sm:w-[170px] shrink-0 flex items-center justify-center cursor-pointer group select-none"
               >
                 <AnimatePresence>
                   {mascotCheer && (
@@ -689,7 +689,7 @@ export function DashboardRoadmapSection({
                   transition={{ type: 'spring', stiffness: 350, damping: 22 }}
                   src={`${mascotImg}?v=2`}
                   alt={mascotAlt}
-                  className="w-full max-h-[145px] sm:max-h-[175px] short:max-h-[115px] object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
+                  className="w-full max-h-[175px] sm:max-h-[205px] short:max-h-[125px] object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
                 />
               </div>
             </div>
@@ -705,8 +705,8 @@ export function DashboardRoadmapSection({
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5">
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-2 sm:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Fresh</span>
@@ -714,7 +714,7 @@ export function DashboardRoadmapSection({
                   <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{freshCount.toLocaleString()}</span>
                 </div>
 
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-2 sm:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Previewed</span>
@@ -722,7 +722,7 @@ export function DashboardRoadmapSection({
                   <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{previewedCount.toLocaleString()}</span>
                 </div>
 
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-2 sm:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Practiced</span>
@@ -730,7 +730,7 @@ export function DashboardRoadmapSection({
                   <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{practicedCount.toLocaleString()}</span>
                 </div>
 
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-2 sm:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Reinforced</span>
@@ -738,7 +738,7 @@ export function DashboardRoadmapSection({
                   <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{reinforcedCount.toLocaleString()}</span>
                 </div>
 
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-2 sm:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Retained</span>
@@ -747,7 +747,7 @@ export function DashboardRoadmapSection({
                 </div>
 
                 <div className={cn(
-                  "rounded-xl px-2.5 py-1.5 border transition-colors",
+                  "rounded-xl px-2.5 py-2 sm:py-2.5 border transition-colors",
                   dueRecallCount > 0
                     ? "bg-rose-50/80 border-rose-200/80"
                     : "bg-slate-50/70 border-slate-200/60"
