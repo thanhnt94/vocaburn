@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { 
   Search, Plus, ChevronRight, ChevronLeft, Archive, 
   RotateCcw, Trophy, X,
-  Play, Sparkles, Layers, Eye, Check,
+  Play, Sparkles, Layers, Eye,
   Compass, ChevronDown, BookOpen, Folder as FolderIcon, FolderPlus,
   Edit3, Trash2,   Zap, Target, Flame, Globe, GraduationCap, Star, Award, Bookmark, ArrowUpDown
 } from 'lucide-react'
@@ -67,18 +67,18 @@ export interface DeckTheme {
 }
 
 export const DECK_THEMES: DeckTheme[] = [
-  { icon: BookOpen, gradient: 'from-amber-500 to-orange-500', iconColor: 'text-white', bgLight: 'bg-amber-50', accentColor: '#F59E0B' },
-  { icon: Zap, gradient: 'from-violet-500 to-indigo-600', iconColor: 'text-white', bgLight: 'bg-indigo-50', accentColor: '#6366F1' },
-  { icon: Sparkles, gradient: 'from-rose-500 to-pink-500', iconColor: 'text-white', bgLight: 'bg-rose-50', accentColor: '#EC4899' },
-  { icon: Target, gradient: 'from-emerald-500 to-teal-600', iconColor: 'text-white', bgLight: 'bg-emerald-50', accentColor: '#10B981' },
-  { icon: Flame, gradient: 'from-orange-500 to-red-500', iconColor: 'text-white', bgLight: 'bg-orange-50', accentColor: '#EF4444' },
-  { icon: Compass, gradient: 'from-cyan-500 to-blue-600', iconColor: 'text-white', bgLight: 'bg-cyan-50', accentColor: '#06B6D4' },
-  { icon: Trophy, gradient: 'from-amber-400 to-yellow-600', iconColor: 'text-white', bgLight: 'bg-amber-50', accentColor: '#D97706' },
-  { icon: Globe, gradient: 'from-blue-500 to-indigo-500', iconColor: 'text-white', bgLight: 'bg-blue-50', accentColor: '#3B82F6' },
-  { icon: GraduationCap, gradient: 'from-purple-500 to-indigo-700', iconColor: 'text-white', bgLight: 'bg-purple-50', accentColor: '#8B5CF6' },
-  { icon: Star, gradient: 'from-yellow-400 to-amber-500', iconColor: 'text-white', bgLight: 'bg-yellow-50', accentColor: '#F59E0B' },
-  { icon: Award, gradient: 'from-teal-400 to-emerald-600', iconColor: 'text-white', bgLight: 'bg-teal-50', accentColor: '#14B8A6' },
-  { icon: Bookmark, gradient: 'from-pink-500 to-rose-600', iconColor: 'text-white', bgLight: 'bg-pink-50', accentColor: '#F43F5E' }
+  { icon: BookOpen, gradient: 'bg-orange-50 border border-orange-200/70', iconColor: 'text-orange-600', bgLight: 'bg-orange-50', accentColor: '#F97316' },
+  { icon: Zap, gradient: 'bg-indigo-50 border border-indigo-200/70', iconColor: 'text-indigo-600', bgLight: 'bg-indigo-50', accentColor: '#6366F1' },
+  { icon: Sparkles, gradient: 'bg-rose-50 border border-rose-200/70', iconColor: 'text-rose-600', bgLight: 'bg-rose-50', accentColor: '#EC4899' },
+  { icon: Target, gradient: 'bg-emerald-50 border border-emerald-200/70', iconColor: 'text-emerald-600', bgLight: 'bg-emerald-50', accentColor: '#10B981' },
+  { icon: Flame, gradient: 'bg-amber-50 border border-amber-200/70', iconColor: 'text-amber-600', bgLight: 'bg-amber-50', accentColor: '#F59E0B' },
+  { icon: Compass, gradient: 'bg-sky-50 border border-sky-200/70', iconColor: 'text-sky-600', bgLight: 'bg-sky-50', accentColor: '#0284C7' },
+  { icon: Trophy, gradient: 'bg-violet-50 border border-violet-200/70', iconColor: 'text-violet-600', bgLight: 'bg-violet-50', accentColor: '#7C3AED' },
+  { icon: Globe, gradient: 'bg-blue-50 border border-blue-200/70', iconColor: 'text-blue-600', bgLight: 'bg-blue-50', accentColor: '#2563EB' },
+  { icon: GraduationCap, gradient: 'bg-purple-50 border border-purple-200/70', iconColor: 'text-purple-600', bgLight: 'bg-purple-50', accentColor: '#8B5CF6' },
+  { icon: Star, gradient: 'bg-yellow-50 border border-yellow-200/70', iconColor: 'text-yellow-600', bgLight: 'bg-yellow-50', accentColor: '#CA8A04' },
+  { icon: Award, gradient: 'bg-teal-50 border border-teal-200/70', iconColor: 'text-teal-600', bgLight: 'bg-teal-50', accentColor: '#0D9488' },
+  { icon: Bookmark, gradient: 'bg-pink-50 border border-pink-200/70', iconColor: 'text-pink-600', bgLight: 'bg-pink-50', accentColor: '#DB2777' }
 ]
 
 export function getDeckTheme(quiz: { id: number; title?: string }): DeckTheme {
@@ -1212,17 +1212,17 @@ export default function DecksPage() {
                           }
                         }}
                         className={cn(
-                          "relative rounded-2xl p-3 sm:p-3.5 flex items-center gap-3.5 transition-all duration-200 cursor-pointer select-none active:scale-[0.99]",
+                          "relative rounded-2xl p-3 flex items-center gap-3 transition-all duration-200 cursor-pointer select-none active:scale-[0.99] group/deck",
                           isSelected
-                            ? "border-[1.5px] border-orange-500 bg-gradient-to-r from-orange-50/60 via-white to-amber-50/30 shadow-[0_6px_20px_-4px_rgba(249,115,22,0.18)]"
-                            : "bg-white border border-slate-200/80 hover:border-slate-300 shadow-[0_1px_4px_rgba(15,23,42,0.03)] hover:shadow-xs"
+                            ? "border border-orange-400 bg-orange-50/40 shadow-[0_6px_20px_-6px_rgba(249,115,22,0.22)] ring-1 ring-orange-400/30"
+                            : "bg-white border border-slate-200/70 hover:border-slate-300 shadow-[0_1px_3px_rgba(15,23,42,0.03)] hover:shadow-sm"
                         )}
                       >
-                        {/* Deck Mascot / Themed Avatar */}
+                        {/* Deck Avatar (Soft Modern Tint or Cover) */}
                         <div className="relative shrink-0">
                           <div className={cn(
-                            "w-12 h-12 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center overflow-hidden shadow-xs",
-                            hasCover ? "bg-slate-100" : cn("bg-gradient-to-br text-white", deckTheme.gradient)
+                            "w-11 h-11 rounded-xl flex items-center justify-center overflow-hidden transition-transform group-hover/deck:scale-[1.03]",
+                            hasCover ? "bg-slate-100 border border-slate-200/60" : deckTheme.gradient
                           )}>
                             {hasCover ? (
                               <img
@@ -1234,22 +1234,42 @@ export default function DecksPage() {
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <ThemeIcon className="w-6 h-6 stroke-[2.1] text-white drop-shadow-2xs" />
+                              <ThemeIcon className={cn("w-5 h-5 stroke-[2]", deckTheme.iconColor)} />
                             )}
                           </div>
                         </div>
 
                         {/* Deck Details */}
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-1.5">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <h4 className="text-sm sm:text-base font-black text-slate-900 tracking-tight leading-tight truncate">
-                                {quiz.title}
-                              </h4>
-                            </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <h4 className={cn(
+                              "text-[13.5px] sm:text-sm font-bold tracking-tight leading-snug truncate transition-colors",
+                              isSelected ? "text-orange-700" : "text-slate-900 group-hover/deck:text-orange-600"
+                            )}>
+                              {quiz.title}
+                            </h4>
 
-                            {/* Right Indicator: Clean Selection Checkmark or Direct Open Details */}
+                            {/* Right Actions: Quick Play + Details */}
                             <div className="flex items-center gap-1 shrink-0">
+                              {activeTab === 'my' && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    if (navigator.vibrate) navigator.vibrate(6)
+                                    handleLaunchDefaultStudy(quiz)
+                                  }}
+                                  className={cn(
+                                    "w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer active:scale-90",
+                                    isSelected
+                                      ? "bg-gradient-to-br from-orange-500 to-rose-500 text-white shadow-xs shadow-orange-500/25"
+                                      : "bg-slate-100 text-slate-600 hover:bg-orange-500 hover:text-white"
+                                  )}
+                                  title="Quick Study"
+                                >
+                                  <Play className="w-3 h-3 fill-current ml-0.5" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1257,64 +1277,54 @@ export default function DecksPage() {
                                   if (navigator.vibrate) navigator.vibrate(6)
                                   navigate(`/decks/${quiz.id}`)
                                 }}
-                                className={cn(
-                                  "w-7.5 h-7.5 rounded-xl flex items-center justify-center transition-all cursor-pointer active:scale-90",
-                                  isSelected
-                                    ? "bg-orange-500 text-white shadow-xs"
-                                    : "text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-                                )}
+                                className="w-6 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                                 title="Open deck details"
                               >
-                                {isSelected ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : <ChevronRight className="w-4 h-4 stroke-[2.5]" />}
+                                <ChevronRight className="w-4 h-4 stroke-[2]" />
                               </button>
                             </div>
                           </div>
 
-                          {/* Meta Badges: Clean inline stats without emoji box */}
-                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 mt-1 flex-wrap">
-                            <span className="inline-flex items-center gap-1 text-slate-700 font-bold">
-                              <BookOpen className="w-3 h-3 text-orange-500 shrink-0" />
-                              <span>{quiz.questions_count} cards</span>
-                            </span>
-                            <span className="text-slate-300">•</span>
-                            <span className="text-slate-500 font-semibold truncate max-w-[110px]">
-                              @{quiz.creator_name || 'Vocaburn'}
-                            </span>
-                            {formattedDate && (
-                              <>
-                                <span className="hidden sm:inline text-slate-300">•</span>
-                                <span className="hidden sm:inline text-slate-400 font-medium text-[10px]">
-                                  {formattedDate}
+                          {/* Meta + Progress Row */}
+                          <div className="flex items-center justify-between gap-2 mt-1">
+                            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400 min-w-0">
+                              <span className="text-slate-600 font-semibold tabular-nums shrink-0">
+                                {quiz.questions_count.toLocaleString()} cards
+                              </span>
+                              <span>·</span>
+                              <span className="truncate max-w-[95px]">
+                                @{quiz.creator_name || 'Vocaburn'}
+                              </span>
+                              {formattedDate && (
+                                <span className="hidden sm:inline text-[10px]">· {formattedDate}</span>
+                              )}
+                            </div>
+
+                            {activeTab !== 'discover' && (
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <div className={cn(
+                                  "w-14 sm:w-16 h-1 rounded-full overflow-hidden",
+                                  isSelected ? "bg-orange-100" : "bg-slate-100"
+                                )}>
+                                  <div
+                                    className={cn(
+                                      "h-full rounded-full transition-all duration-500",
+                                      progressPct === 100
+                                        ? "bg-emerald-500"
+                                        : "bg-gradient-to-r from-orange-500 to-rose-500"
+                                    )}
+                                    style={{ width: `${Math.max(progressPct, total > 0 ? 4 : 0)}%` }}
+                                  />
+                                </div>
+                                <span className={cn(
+                                  "text-[10px] font-bold tabular-nums w-7 text-right",
+                                  isSelected ? "text-orange-600" : "text-slate-400"
+                                )}>
+                                  {progressPct}%
                                 </span>
-                              </>
+                              </div>
                             )}
                           </div>
-
-                          {/* Progress Bar (if not in discover tab) */}
-                          {activeTab !== 'discover' && (
-                            <div className="flex items-center gap-2 mt-1.5">
-                              <div className={cn(
-                                "flex-1 h-1.5 rounded-full overflow-hidden",
-                                isSelected ? "bg-orange-100" : "bg-slate-100"
-                              )}>
-                                <div
-                                  className={cn(
-                                    "h-full rounded-full transition-all duration-500",
-                                    progressPct === 100
-                                      ? "bg-gradient-to-r from-emerald-400 to-teal-500"
-                                      : "bg-gradient-to-r from-orange-400 to-amber-500"
-                                  )}
-                                  style={{ width: `${Math.max(progressPct, total > 0 ? 3 : 0)}%` }}
-                                />
-                              </div>
-                              <span className={cn(
-                                "text-[10.5px] font-black shrink-0 leading-none font-mono",
-                                isSelected ? "text-orange-600" : "text-slate-500"
-                              )}>
-                                {progressPct}%
-                              </span>
-                            </div>
-                          )}
                         </div>
                       </motion.div>
                     )
@@ -1357,16 +1367,16 @@ export default function DecksPage() {
         const DockIcon = dockTheme.icon
         const dockPct = selectedDeck.progress_percent ?? Math.min(100, Math.round(((selectedDeck.learned_count || 0) / Math.max(1, selectedDeck.questions_count || 1)) * 100))
         return (
-        <div className="shrink-0 z-30 bg-white/95 backdrop-blur-2xl rounded-t-[24px] border-t border-slate-200/90 shadow-[0_-10px_35px_rgba(15,23,42,0.08)] px-3.5 sm:px-6 lg:px-8 xl:px-10 pt-2 pb-2.5">
-          <div className="w-full max-w-[1700px] 2xl:max-w-[1900px] mx-auto flex flex-col gap-2">
+        <div className="shrink-0 z-30 px-2.5 sm:px-6 lg:px-8 xl:px-10 pb-2 pt-1 bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC]/90 to-transparent">
+          <div className="w-full max-w-[1700px] 2xl:max-w-[1900px] mx-auto bg-white/95 backdrop-blur-2xl rounded-2xl border border-slate-200/80 shadow-[0_8px_30px_rgba(15,23,42,0.08)] px-3 py-2.5 flex flex-col gap-2">
             {/* Selected Deck Identity Strip */}
             <div className="flex items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className={cn(
-                  "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 shadow-2xs overflow-hidden",
+                  "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 overflow-hidden",
                   (selectedDeck.cover_image && !failedCoverIds[selectedDeck.id])
-                    ? "bg-slate-100"
-                    : cn("bg-gradient-to-br text-white", dockTheme.gradient)
+                    ? "bg-slate-100 border border-slate-200/60"
+                    : dockTheme.gradient
                 )}>
                   {(selectedDeck.cover_image && !failedCoverIds[selectedDeck.id]) ? (
                     <img
@@ -1378,19 +1388,19 @@ export default function DecksPage() {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <DockIcon className="w-4 h-4 stroke-[2.2]" />
+                    <DockIcon className={cn("w-4 h-4 stroke-[2]", dockTheme.iconColor)} />
                   )}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-black text-slate-900 truncate leading-tight">
+                  <div className="text-xs font-bold text-slate-900 truncate leading-tight">
                     {selectedDeck.title}
                   </div>
-                  <div className="text-[10px] font-bold text-slate-500 leading-tight mt-0.5 flex items-center gap-1.5">
-                    <span>{selectedDeck.questions_count} cards</span>
+                  <div className="text-[10px] font-semibold text-slate-400 leading-tight mt-0.5 flex items-center gap-1.5">
+                    <span className="tabular-nums">{selectedDeck.questions_count.toLocaleString()} cards</span>
                     {activeTab !== 'discover' && (
                       <>
-                        <span className="text-slate-300">•</span>
-                        <span className="text-orange-600 font-extrabold">{dockPct}% learned</span>
+                        <span>·</span>
+                        <span className="text-orange-600 font-bold">{dockPct}% learned</span>
                       </>
                     )}
                   </div>
@@ -1405,7 +1415,7 @@ export default function DecksPage() {
                       archiveMutation.mutate(selectedDeck.id)
                     }}
                     disabled={archiveMutation.isPending}
-                    className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-amber-50 text-slate-500 hover:text-amber-600 flex items-center justify-center transition-colors cursor-pointer"
+                    className="w-7.5 h-7.5 rounded-xl bg-slate-100/80 hover:bg-amber-50 text-slate-500 hover:text-amber-600 flex items-center justify-center transition-colors cursor-pointer"
                     title="Archive deck"
                   >
                     <Archive className="w-3.5 h-3.5" />
@@ -1414,10 +1424,10 @@ export default function DecksPage() {
                 <button
                   type="button"
                   onClick={() => navigate(`/decks/${selectedDeck.id}`)}
-                  className="h-8 px-3 rounded-xl bg-slate-100 hover:bg-orange-50 text-slate-700 hover:text-orange-600 text-[11px] font-black flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                  className="h-7.5 px-2.5 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 text-slate-700 text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
                 >
                   <span>Details</span>
-                  <ChevronRight className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <ChevronRight className="w-3.5 h-3.5 stroke-[2]" />
                 </button>
               </div>
             </div>
@@ -1425,19 +1435,19 @@ export default function DecksPage() {
             {activeTab === 'my' && (
               <div className="flex-1 min-w-0 flex items-center gap-2">
                 {/* Study */}
-                <div className="flex-1 min-w-0 flex items-center rounded-2xl bg-gradient-to-r from-[#FF7A00] to-[#FFA100] hover:from-[#f36b00] hover:to-[#ff9100] text-white shadow-md shadow-orange-500/20 transition-all overflow-hidden border-b-[3px] border-[#c44e00]">
+                <div className="flex-1 min-w-0 flex items-center rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white shadow-sm shadow-orange-500/20 transition-all overflow-hidden">
                   <button
                     onClick={() => handleLaunchDefaultStudy(selectedDeck)}
-                    className="flex-1 h-11 pl-3 pr-2 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all min-w-0 select-none"
+                    className="flex-1 h-10 pl-3 pr-2 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all min-w-0 select-none"
                     title="Launch default study mode"
                   >
                     <Play className="w-3.5 h-3.5 fill-current shrink-0" />
                     <span className="text-xs font-black truncate">Study</span>
                   </button>
-                  <div className="w-[1px] h-5 bg-white/25 shrink-0" />
+                  <div className="w-[1px] h-4.5 bg-white/25 shrink-0" />
                   <button
                     onClick={() => handleStudyTrigger(selectedDeck, 'flashcard')}
-                    className="h-11 px-2.5 hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-[0.98] transition-all shrink-0"
+                    className="h-10 px-2.5 hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-[0.98] transition-all shrink-0"
                     title="Choose study mode (FSRS, Flip, Review, New)"
                   >
                     <ChevronDown className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -1446,10 +1456,10 @@ export default function DecksPage() {
 
                 {/* Practice with Dropdown (only when practice is enabled) */}
                 {!isSelectedDeckPracticeDisabled && (
-                  <div className="flex-1 min-w-0 flex items-center rounded-2xl bg-white hover:bg-orange-50/30 text-slate-800 border-2 border-orange-100 hover:border-orange-300 shadow-sm transition-all overflow-hidden border-b-[3px] border-orange-200">
+                  <div className="flex-1 min-w-0 flex items-center rounded-xl bg-slate-100/90 hover:bg-slate-200/70 text-slate-800 border border-slate-200/80 transition-all overflow-hidden">
                     <button
                       onClick={() => navigate(`/practice/${selectedDeck.id}/mcq`)}
-                      className="flex-1 h-11 pl-3 pr-2 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all min-w-0 select-none"
+                      className="flex-1 h-10 pl-3 pr-2 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all min-w-0 select-none"
                       title="Launch default Practice (MCQ)"
                     >
                       <Trophy className="w-3.5 h-3.5 text-orange-500 shrink-0" />
