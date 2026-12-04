@@ -441,17 +441,17 @@ export default function DecksPage() {
 
           {/* Row 1: Header Brand, Desktop Tabs, and Quick Actions */}
           <div className={cn("items-center justify-between pt-2.5 pb-1 md:py-2.5", isSearchOpen ? "hidden md:flex" : "flex")}>
-            {/* Left: Warm Branding with Mascot / Orange Badge */}
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-xl md:rounded-2xl bg-orange-50 dark:bg-orange-950/50 border border-orange-200/80 dark:border-orange-800/60 text-orange-600 dark:text-orange-400 flex items-center justify-center shadow-2xs shrink-0">
-                <Layers className="w-4 h-4 md:w-5 md:h-5 stroke-[2.4]" />
+            {/* Left: Clean Minimal Branding */}
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700 text-orange-500 flex items-center justify-center shrink-0">
+                <Layers className="w-4 h-4 md:w-4.5 md:h-4.5 stroke-[2.2]" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h1 className="text-base sm:text-lg md:text-xl font-black text-slate-900 dark:text-slate-100 tracking-tight leading-none truncate">
                     Decks Library
                   </h1>
-                  <span className="px-2 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/50 border border-orange-200/70 dark:border-orange-800/60 text-orange-700 dark:text-orange-400 text-[10px] font-black shrink-0 leading-none">
+                  <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10.5px] font-bold shrink-0 leading-none tabular-nums">
                     {activeTab === 'folders' ? filteredFolders.length : filteredData.length}
                   </span>
 
@@ -581,20 +581,20 @@ export default function DecksPage() {
               </button>
             </div>
 
-            {/* Mobile Actions: Clean, Uncluttered & App-Like */}
+            {/* Mobile Actions: Unified Minimal & Cohesive */}
             <div className="flex md:hidden items-center gap-1.5">
               {/* Search Toggle */}
               <button
                 onClick={() => setIsSearchOpen(prev => !prev)}
                 className={cn(
-                  "h-8.5 w-8.5 rounded-xl border flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-2xs",
+                  "h-8 w-8 rounded-xl border flex items-center justify-center transition-all active:scale-95 cursor-pointer",
                   isSearchOpen || searchQuery
-                    ? "bg-orange-50 dark:bg-orange-950/50 border-orange-200 dark:border-orange-800/80 text-orange-600 dark:text-orange-400 font-bold"
-                    : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-750"
+                    ? "bg-slate-900 border-slate-900 text-white"
+                    : "bg-slate-100/80 dark:bg-slate-800 border-slate-200/60 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200/60"
                 )}
                 title="Search decks"
               >
-                <Search className="w-4 h-4" />
+                <Search className="w-3.5 h-3.5" />
               </button>
 
               {/* Folder Quick Button */}
@@ -603,19 +603,19 @@ export default function DecksPage() {
                   setEditingFolder(null)
                   setIsFolderModalOpen(true)
                 }}
-                className="h-8.5 w-8.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-2xs"
+                className="h-8 w-8 rounded-xl bg-slate-100/80 hover:bg-slate-200/60 border border-slate-200/60 text-slate-600 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
                 title="Create folder"
               >
-                <FolderPlus className="w-4 h-4" />
+                <FolderPlus className="w-3.5 h-3.5" />
               </button>
 
               {/* New Deck Primary Action */}
               <button
                 onClick={() => setIsCreateModalOpen(true)}
-                className="h-8.5 px-2.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white flex items-center gap-1 text-xs font-black shadow-xs shadow-orange-500/20 active:scale-95 transition-all cursor-pointer"
+                className="h-8 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white flex items-center gap-1 text-[11.5px] font-bold active:scale-95 transition-all cursor-pointer"
                 title="Create new deck"
               >
-                <Plus className="w-3.5 h-3.5 stroke-[3]" />
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                 <span>New</span>
               </button>
             </div>
@@ -1342,12 +1342,12 @@ export default function DecksPage() {
         const dockPct = selectedDeck.progress_percent ?? Math.min(100, Math.round(((selectedDeck.learned_count || 0) / Math.max(1, selectedDeck.questions_count || 1)) * 100))
         return (
         <div className="shrink-0 z-30 px-2.5 sm:px-6 lg:px-8 xl:px-10 pb-2 pt-1 bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC]/90 to-transparent">
-          <div className="w-full max-w-[1700px] 2xl:max-w-[1900px] mx-auto bg-white/95 backdrop-blur-2xl rounded-2xl border border-slate-200/80 shadow-[0_8px_30px_rgba(15,23,42,0.08)] px-3 py-2.5 flex flex-col gap-2">
+          <div className="w-full max-w-[1700px] 2xl:max-w-[1900px] mx-auto bg-white/95 backdrop-blur-2xl rounded-2xl border border-slate-200/80 shadow-[0_6px_24px_rgba(15,23,42,0.07)] px-3 py-2 flex flex-col gap-2">
             {/* Selected Deck Identity Strip */}
             <div className="flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <div className={cn(
-                  "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 overflow-hidden",
+                  "w-7.5 h-7.5 rounded-lg flex items-center justify-center shrink-0 overflow-hidden",
                   (selectedDeck.cover_image && !failedCoverIds[selectedDeck.id])
                     ? "bg-slate-100 border border-slate-200/60"
                     : dockTheme.gradient
@@ -1362,15 +1362,15 @@ export default function DecksPage() {
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <DockIcon className={cn("w-4 h-4 stroke-[2]", dockTheme.iconColor)} />
+                    <DockIcon className={cn("w-3.5 h-3.5 stroke-[2]", dockTheme.iconColor)} />
                   )}
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-slate-900 truncate leading-tight">
                     {selectedDeck.title}
                   </div>
-                  <div className="text-[10px] font-semibold text-slate-400 leading-tight mt-0.5 flex items-center gap-1.5">
-                    <span className="tabular-nums">{selectedDeck.questions_count.toLocaleString()} cards</span>
+                  <div className="text-[10px] font-medium text-slate-400 leading-tight mt-0.5 flex items-center gap-1.5">
+                    <span className="tabular-nums text-slate-500 font-semibold">{selectedDeck.questions_count.toLocaleString()} cards</span>
                     {activeTab !== 'discover' && (
                       <>
                         <span>·</span>
@@ -1389,7 +1389,7 @@ export default function DecksPage() {
                       archiveMutation.mutate(selectedDeck.id)
                     }}
                     disabled={archiveMutation.isPending}
-                    className="w-7.5 h-7.5 rounded-xl bg-slate-100/80 hover:bg-amber-50 text-slate-500 hover:text-amber-600 flex items-center justify-center transition-colors cursor-pointer"
+                    className="w-7 h-7 rounded-lg bg-slate-100/80 hover:bg-slate-200/70 text-slate-500 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
                     title="Archive deck"
                   >
                     <Archive className="w-3.5 h-3.5" />
@@ -1398,7 +1398,7 @@ export default function DecksPage() {
                 <button
                   type="button"
                   onClick={() => navigate(`/decks/${selectedDeck.id}`)}
-                  className="h-7.5 px-2.5 rounded-xl bg-slate-100/80 hover:bg-slate-200/70 text-slate-700 text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                  className="h-7 px-2.5 rounded-lg bg-slate-100/80 hover:bg-slate-200/70 text-slate-700 text-[11px] font-bold flex items-center gap-0.5 shrink-0 cursor-pointer transition-colors"
                 >
                   <span>Details</span>
                   <ChevronRight className="w-3.5 h-3.5 stroke-[2]" />
@@ -1409,34 +1409,34 @@ export default function DecksPage() {
             {activeTab === 'my' && (
               <div className="flex-1 min-w-0 flex items-center gap-2">
                 {/* Study */}
-                <div className="flex-1 min-w-0 flex items-center rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white shadow-sm shadow-orange-500/20 transition-all overflow-hidden">
+                <div className="flex-1 min-w-0 flex items-center rounded-xl bg-orange-500 hover:bg-orange-600 text-white shadow-xs shadow-orange-500/20 transition-colors overflow-hidden">
                   <button
                     onClick={() => handleLaunchDefaultStudy(selectedDeck)}
-                    className="flex-1 h-10 pl-3 pr-2 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all min-w-0 select-none"
+                    className="flex-1 h-9 pl-3 pr-2 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all min-w-0 select-none"
                     title="Launch default study mode"
                   >
                     <Play className="w-3.5 h-3.5 fill-current shrink-0" />
-                    <span className="text-xs font-black truncate">Study</span>
+                    <span className="text-xs font-bold truncate">Study</span>
                   </button>
-                  <div className="w-[1px] h-4.5 bg-white/25 shrink-0" />
+                  <div className="w-[1px] h-4 bg-white/25 shrink-0" />
                   <button
                     onClick={() => handleStudyTrigger(selectedDeck, 'flashcard')}
-                    className="h-10 px-2.5 hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-[0.98] transition-all shrink-0"
+                    className="h-9 px-2.5 hover:bg-white/15 flex items-center justify-center cursor-pointer active:scale-[0.98] transition-all shrink-0"
                     title="Choose study mode (FSRS, Flip, Review, New)"
                   >
-                    <ChevronDown className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <ChevronDown className="w-3.5 h-3.5 stroke-[2.2]" />
                   </button>
                 </div>
 
                 {/* Practice with Dropdown (only when practice is enabled) */}
                 {!isSelectedDeckPracticeDisabled && (
-                  <div className="flex-1 min-w-0 flex items-center rounded-xl bg-slate-100/90 hover:bg-slate-200/70 text-slate-800 border border-slate-200/80 transition-all overflow-hidden">
+                  <div className="flex-1 min-w-0 flex items-center rounded-xl bg-slate-100/90 hover:bg-slate-200/70 text-slate-800 border border-slate-200/70 transition-colors overflow-hidden">
                     <button
                       onClick={() => navigate(`/practice/${selectedDeck.id}/mcq`)}
-                      className="flex-1 h-10 pl-3 pr-2 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all min-w-0 select-none"
+                      className="flex-1 h-9 pl-3 pr-2 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all min-w-0 select-none"
                       title="Launch default Practice (MCQ)"
                     >
-                      <Trophy className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                      <Trophy className="w-3.5 h-3.5 text-slate-600 shrink-0" />
                       <span className="text-xs font-black truncate">Practice</span>
                     </button>
                     <div className="w-[1px] h-5 bg-orange-200 shrink-0" />
