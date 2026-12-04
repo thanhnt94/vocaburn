@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from 'react'
 import axios from 'axios'
-import { speakWithEdgeTTS, speakEdgeTTSSequentially, registerAudioElement, cancelAllAudio, unlockAudio } from '@/lib/audio'
+import { speakWithEdgeTTS, registerAudioElement, cancelAllAudio, unlockAudio } from '@/lib/audio'
 import { resolveMediaUrl } from '@/components/common/MediaUrlInput'
 import type { Question } from '@/types/flashcard'
 import type { PracticeQuestionData } from '@/types/practice'

@@ -1,4 +1,3 @@
-import React from 'react'
 import { Star, EyeOff, Trash2, CheckSquare, Square, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 

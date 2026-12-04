@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react'
-import { Sparkles, Check, X, Volume2, CornerDownLeft, HelpCircle, Eye } from 'lucide-react'
+import { Sparkles, Check, X, Volume2, CornerDownLeft, Eye } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { parseBBCodeToHtml } from '@/lib/text'
 import { CardImageGallery } from '@/components/common/CardImageGallery'

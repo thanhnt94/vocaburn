@@ -19,9 +19,7 @@ import {
   Bot,
   Flame,
   Calendar,
-  Layers,
-  Zap,
-} from 'lucide-react'
+    } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore'
 import { cn } from '@/lib/utils'
 import { StudySettingsEditor } from '@/components/common/study'

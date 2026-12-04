@@ -1,4 +1,3 @@
-import React from 'react'
 import { Brain, Clock, CheckCircle2, Play, Sliders } from 'lucide-react'
 
 export interface FsrsMasteryStats {

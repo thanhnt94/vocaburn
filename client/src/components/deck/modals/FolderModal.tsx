@@ -8,8 +8,7 @@ import {
   Search, 
   Trash2, 
   Loader2, 
-  Plus,
-  Palette
+    Palette
 } from 'lucide-react'
 
 export interface FolderData {

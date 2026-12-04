@@ -1,6 +1,6 @@
 import React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ChevronDown, CheckCircle2, XCircle, AlertCircle } from 'lucide-react'
+import { CheckCircle2, XCircle, AlertCircle } from 'lucide-react'
 import { QuestionMapModal } from '@/components/QuestionMapModal'
 import { OverdriveStrikeOverlay } from '@/components/OverdriveStrikeOverlay'
 import { PlayStatsDrawer } from '@/components/PlayStatsDrawer'

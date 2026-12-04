@@ -1,11 +1,8 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { usePreventPullToRefresh } from '@/hooks/usePreventPullToRefresh'
 import { 
-  X, TrendingUp, Target, Trophy, Flame, ChevronLeft, Crown, Medal, Award, 
-  Brain, Clock, Zap, Sparkles, BookOpen, Layers, CheckCircle2, XCircle, 
-  AlertCircle, BarChart3, RotateCcw, Calendar, ArrowUpRight, ArrowDownRight, 
-  Percent, Timer
+  Flame, ChevronLeft,   Brain, Clock, Zap, Sparkles,     Timer
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'

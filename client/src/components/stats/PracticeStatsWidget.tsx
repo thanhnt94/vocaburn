@@ -1,5 +1,4 @@
 import { BookOpen, CheckCircle2, XCircle, Clock } from 'lucide-react'
-import { cn } from '@/lib/utils'
 
 interface PracticeStatsWidgetProps {
   practiceStats: {

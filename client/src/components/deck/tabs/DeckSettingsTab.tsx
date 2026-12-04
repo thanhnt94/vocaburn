@@ -1,4 +1,3 @@
-import React from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import axios from 'axios'
@@ -18,7 +17,7 @@ import {
   DeckSubLessonSettings,
   DeckTemplateSettings,
 } from '../settings'
-import { Settings, Sparkles, Volume2, Sliders, Columns3, BookmarkCheck, User, Code2 } from 'lucide-react'
+import { Settings, Sparkles, Volume2, Sliders, BookmarkCheck, User, Code2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export interface DeckSettingsTabProps {

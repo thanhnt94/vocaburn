@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react'
-import { Sparkles, Wand2, RefreshCw, CheckCircle2, Plus, Trash2, HelpCircle, Code2, Server } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import { Sparkles, Wand2, RefreshCw, CheckCircle2, Plus, Trash2, Server } from 'lucide-react'
 import axios from 'axios'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn } from '@/lib/utils'

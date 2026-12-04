@@ -1,6 +1,4 @@
-import React from 'react'
-import { History, Clock, Trophy, ArrowRight, CheckCircle2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { History } from 'lucide-react'
 
 export interface StudyAttempt {
   id: number

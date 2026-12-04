@@ -1,6 +1,4 @@
-import { Globe, Users, BookOpen, Layers, CheckCircle2, Zap, BrainCircuit, ShieldCheck, Activity, Clock, Cpu, Award } from 'lucide-react'
-import { motion } from 'framer-motion'
-import { cn } from '@/lib/utils'
+import { Globe, Users, BookOpen, Layers, CheckCircle2, Zap, BrainCircuit, ShieldCheck, Activity, Cpu, Award } from 'lucide-react'
 
 export interface GlobalStatsData {
   total_questions: number

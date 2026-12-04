@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import confetti from 'canvas-confetti'
 import { triggerCelebrationSparkles } from '@/utils/celebration'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, ChevronDown, MessageSquare, Play, Volume2, Maximize2, Hash, Minimize2, Check, X, RotateCcw, AlertCircle, LayoutGrid, Timer, Flame, Trophy, Sparkles, Lightbulb, StickyNote, Target, CheckCircle2, XCircle, Clock, BookOpen, Copy, Edit3, Brain, FileText, HelpCircle, Sliders, ListOrdered, Shuffle, Eye, EyeOff, TrendingUp, Award, Lock, Keyboard, VolumeX, Settings, RefreshCw, Undo2, LogOut, Zap, Music, Image, Plus, Star, Bookmark, Headphones } from 'lucide-react'
+import { Check, X, Flame, Trophy, Sparkles, Target, BookOpen, HelpCircle, Sliders, Lock } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { FlashcardEditModal } from '@/components/FlashcardEditModal'
 import { QuitSessionModal } from '@/components/flashcard/QuitSessionModal'
@@ -17,15 +17,14 @@ import rehypeRaw from 'rehype-raw'
 import { cn } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import { useAppStore } from '@/store/useAppStore'
-import { playCorrectSound, playIncorrectSound, speakMultiLanguage, stripTagsAndBBCode, speakSequentially, speakWithEdgeTTS, speakEdgeTTSSequentially, cancelAllAudio, preloadAudioUrls, registerAudioElement } from '@/lib/audio'
-import { parseBBCodeToHtml, stripBBCode, isJapanese, getJpPattern, extractTokens, tokensOverlapHigh, formatFrontText } from '@/lib/text'
+import { playCorrectSound, playIncorrectSound, speakWithEdgeTTS, cancelAllAudio, preloadAudioUrls, registerAudioElement } from '@/lib/audio'
+import { parseBBCodeToHtml, isJapanese, formatFrontText } from '@/lib/text'
 import { selectDistractors, type SmartDistractorConfig } from '@/lib/distractor'
 import {
   parseUTCDate,
   formatRelativeTime,
   formatOverdueTime,
-  getMapTitleInfo,
-  getFSRSIntervals,
+    getFSRSIntervals,
   getMasteryPill
 } from '@/lib/flashcard-utils'
 import { getCardLifecycleState } from '@/utils/cardLifecycle'
@@ -36,7 +35,6 @@ import { PracticeSetupScreen } from '@/components/PracticeSetupScreen'
 import { QuestionMapGrid } from '@/components/QuestionMapGrid'
 import type { FilterMapMode } from '@/types/flashcard'
 import LearningInsightsModal from '@/components/LearningInsightsModal'
-import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts'
 import { usePlaySettings } from '@/hooks/usePlaySettings'
 import { getFrontFontSizeStyle } from '@/components/common/study'
 import { PlaySessionSummary } from '@/components/PlaySessionSummary'
@@ -45,7 +43,7 @@ import { QuestionMapModal } from '@/components/QuestionMapModal'
 import { OverdriveStrikeOverlay } from '@/components/OverdriveStrikeOverlay'
 import { PlayStatsDrawer } from '@/components/PlayStatsDrawer'
 import { useLeaderboard } from '@/hooks/useLeaderboard'
-import { StudyHeaderTracker, type PipelineStepStatus } from '@/components/StudyHeaderTracker'
+import { type PipelineStepStatus } from '@/components/StudyHeaderTracker'
 import { FlashcardHeader } from '@/components/flashcard/FlashcardHeader'
 import {
   PracticeMcqCard,
@@ -56,9 +54,8 @@ import {
   type PracticeScope,
   type PracticeSubMode
 } from '@/components/practice'
-import { usePracticeAudio, resolveAudioConfig, getCardFieldValue } from '@/hooks/usePracticeAudio'
+import { resolveAudioConfig, getCardFieldValue } from '@/hooks/usePracticeAudio'
 import type { Question, Option } from '@/types/flashcard'
-import type { PracticeQuestionData } from '@/types/practice'
 
 
 const getBaseMode = (mode: string | undefined): string => {

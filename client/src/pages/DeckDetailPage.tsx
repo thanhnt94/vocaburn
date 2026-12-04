@@ -1,14 +1,13 @@
 import React, { useState, useRef, Suspense, lazy } from 'react'
 import { createPortal } from 'react-dom'
-import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { 
   ChevronLeft, 
   Sparkles, 
   Layers, 
   Settings as SettingsIcon, 
-  Compass, 
-  BookOpen, 
+    BookOpen, 
   Globe, 
   Lock,
   Search,
@@ -17,8 +16,7 @@ import {
   ClipboardPaste,
   Plus,
   ChevronDown,
-  User,
-  Check,
+    Check,
   ArrowRight,
   Target,
   Columns3,

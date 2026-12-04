@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react'
-import { Users, UserPlus, Trash2, Search, ArrowRightLeft, ShieldCheck, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Users, UserPlus, Trash2, Search, ArrowRightLeft, ShieldCheck, CheckCircle2, AlertCircle } from 'lucide-react'
 import axios from 'axios'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'

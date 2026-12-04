@@ -4,13 +4,11 @@ import {
   Folder as FolderIcon, 
   Layers, 
   BookOpen, 
-  Sparkles, 
-  Edit3, 
+    Edit3, 
   ChevronRight,
   GraduationCap,
   Play,
-  Flame,
-  BarChart2
+    BarChart2
 } from 'lucide-react'
 import type { FolderData } from './FolderModal'
 

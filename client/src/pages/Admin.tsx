@@ -5,8 +5,8 @@ import { useAppStore } from '../store/useAppStore';
 import { setCentralAuthUrl } from '../components/common/MediaUrlInput';
 import { PageLoadingScreen } from '../components/common/PageLoadingScreen';
 import { 
-  Sparkles, Zap, BookOpen, Plus, Edit2, Trash2, RotateCcw, X, Check, Save,
-  Sliders, Volume2, Eye, EyeOff, CheckCircle2, Award, Star, Flame, Feather, Move, Layout 
+  Sparkles, Zap, BookOpen, Plus, Edit2, Trash2, RotateCcw, X, Save,
+  Sliders, Volume2, Eye, Move, Layout 
 } from 'lucide-react';
 
 const CardListSelector = ({ 

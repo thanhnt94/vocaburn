@@ -7,22 +7,12 @@ import {
   EyeOff, 
   Shuffle, 
   RotateCcw, 
-  Volume2, 
-  Search, 
-  Check, 
+      Check, 
   X, 
-  Filter, 
-  Layers, 
-  Sparkles, 
-  Columns3,
-  SlidersHorizontal,
-  ChevronDown,
-  ArrowUp,
-  CheckCircle2,
-  XCircle,
-  HelpCircle
+        Columns3,
+      ArrowUp,
+      HelpCircle
 } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
 import axios from 'axios'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'

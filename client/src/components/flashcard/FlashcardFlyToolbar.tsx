@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import {
@@ -9,35 +9,25 @@ import {
   Eye,
   EyeOff,
   Shuffle,
-  MousePointer,
-  Star,
-  RefreshCw,
-  Settings,
+        Settings,
   X,
   Sliders,
   Clock,
-  RotateCcw,
-  Hand,
+    Hand,
   Layers,
   MoveHorizontal,
   Vibrate,
   VibrateOff,
   Pencil,
-  PenLine,
-  Type,
+    Type,
   FileText,
   Brain,
-  BrainCircuit,
-  Lightbulb,
-  ChevronRight,
-  TrendingUp,
-  Lock,
-  AlignLeft,
+        TrendingUp,
+    AlignLeft,
   AlignCenter,
   Copy,
   Check,
-  ClipboardCopy,
-  Gauge,
+    Gauge,
   ArrowLeftRight,
   LayoutGrid
 } from 'lucide-react'

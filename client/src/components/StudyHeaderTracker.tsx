@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { Clock, Flame, Trophy, Zap, X, Target, Sparkles, Brain, Gauge, ArrowRightLeft, ArrowUpDown, Shuffle, RotateCcw, Filter, ChevronDown, ChevronsUpDown } from 'lucide-react'
+import { Clock, Flame, Trophy, Zap, X, Target, Sparkles, Gauge, ArrowRightLeft, Shuffle, RotateCcw, Filter, ChevronDown, ChevronsUpDown } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 

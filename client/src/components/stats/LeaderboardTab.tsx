@@ -1,14 +1,9 @@
-import React from 'react'
 import { 
-  Trophy, 
-  Crown, 
-  Zap, 
+      Zap, 
   Flame, 
   Target, 
   Clock, 
-  Sparkles,
-  TrendingUp,
-  Award
+      Award
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'

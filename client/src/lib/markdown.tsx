@@ -1,4 +1,3 @@
-import React from 'react'
 
 export const MarkdownComponents = {
   code({ node, className, children, ...props }: any) {

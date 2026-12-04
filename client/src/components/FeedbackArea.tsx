@@ -1,8 +1,8 @@
 import React from 'react'
 import { 
-  Lightbulb, Sparkles, StickyNote, X, Check, Edit3, FileText, Copy, 
+  Sparkles, StickyNote, X, Check, Edit3, Copy, 
   ChevronRight, MessageSquare, Heart, Trash2, Send, BarChart3, Clock, 
-  TrendingUp, Volume2, RotateCcw, AlertCircle, Eye, EyeOff
+  Volume2, RotateCcw, EyeOff
 } from 'lucide-react'
 import axios from 'axios'
 import ReactMarkdown from 'react-markdown'

@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Trophy, User, Globe, TrendingUp, Zap, BrainCircuit } from 'lucide-react'
+import { Trophy, User, Globe, Zap, BrainCircuit } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import axios from 'axios'
 import { cn } from '@/lib/utils'

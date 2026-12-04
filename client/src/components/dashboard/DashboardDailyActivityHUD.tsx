@@ -1,7 +1,6 @@
-import React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import axios from 'axios'
-import { Clock, Zap, ChevronRight, Sparkles, Layers, Target, Keyboard, Headphones } from 'lucide-react'
+import { Clock, ChevronRight, Layers, Target, Keyboard, Headphones } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface DashboardDailyActivityHUDProps {

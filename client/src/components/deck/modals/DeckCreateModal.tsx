@@ -6,18 +6,13 @@ import {
   Sparkles, 
   Globe, 
   Lock, 
-  Image as ImageIcon, 
-  PenLine, 
+  Image as   PenLine, 
   FileSpreadsheet, 
   UploadCloud, 
   Download, 
-  CheckCircle2, 
-  AlertCircle, 
+    AlertCircle, 
   RefreshCw, 
-  Eye, 
-  FileText,
-  ChevronRight,
-  Layers
+        Layers
 } from 'lucide-react'
 import axios from 'axios'
 import { useQueryClient } from '@tanstack/react-query'

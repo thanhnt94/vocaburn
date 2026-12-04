@@ -4,22 +4,19 @@ import {
   ChevronRight,
   LayoutGrid,
   BookOpen,
-  TrendingUp,
-  Undo2,
-  X,
-  Sparkles,
+    Undo2,
+    Sparkles,
   Play,
   Pause,
   SkipBack,
   SkipForward,
   RotateCw,
-  RotateCcw,
-  Volume2,
+    Volume2,
   RefreshCw,
   Lightbulb,
   Check
 } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 
 export interface FlashcardActionDockProps {

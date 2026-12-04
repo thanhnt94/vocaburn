@@ -2,46 +2,35 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import confetti from 'canvas-confetti'
 import { triggerCelebrationSparkles } from '@/utils/celebration'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import { Timer, Flame, Trophy, Check, X, Sparkles, Play, Target, Clock, Copy, HelpCircle, Sliders, Shuffle, Lock, Keyboard, Settings, Star } from 'lucide-react'
-import { motion, AnimatePresence, useAnimationControls } from 'framer-motion'
+import { Flame, Trophy, Check, X, Sparkles, Play, Target, HelpCircle, Sliders, Lock } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
 import axios from 'axios'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import rehypeRaw from 'rehype-raw'
 import { cn } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import { useAppStore } from '@/store/useAppStore'
 import { playCorrectSound, playIncorrectSound, speakWithEdgeTTS, cancelAllAudio, preloadAudioUrls } from '@/lib/audio'
 import { triggerHaptic } from '@/lib/haptic'
-import { parseBBCodeToHtml, stripBBCode, isJapanese, getJpPattern, extractTokens, tokensOverlapHigh } from '@/lib/text'
+import { parseBBCodeToHtml } from '@/lib/text'
 import { compileGrammarBackFormula } from '@/lib/grammar-formula'
 import { normalizePlayCards, mergePlayStateIntoCards } from '@/lib/cardNormalizer'
 import { getCachedDeck, setCachedDeck, invalidateDeckCache } from '@/lib/deckCache'
-import { selectDistractors } from '@/lib/distractor'
-import { MarkdownComponents } from '@/lib/markdown'
 import {
   parseUTCDate,
-  formatRelativeTime,
-  formatOverdueTime,
-  getMapTitleInfo,
-  getCardBoxId,
-  getMasteryPill,
-  formatHeaderTime,
+        getCardBoxId,
+    formatHeaderTime,
   getFSRSIntervals
 } from '@/lib/flashcard-utils'
 import type { Option, Question } from '@/types/flashcard'
 import { TypewriterText } from '@/components/TypewriterText'
 import { PracticeSetupScreen } from '@/components/PracticeSetupScreen'
-import { QuestionMapGrid } from '@/components/QuestionMapGrid'
 import { usePracticeAudio } from '@/hooks/usePracticeAudio'
 import { useSessionStats } from '@/hooks/useSessionStats'
 import { usePracticeMode } from '@/hooks/usePracticeMode'
 import { resolveMediaUrl } from '@/components/common/MediaUrlInput'
 import { splitImageUrls } from '@/lib/image-utils'
 import { usePlaySettings } from '@/hooks/usePlaySettings'
-import { getFrontFontSizeStyle } from '@/components/common/study'
 import { PlaySessionSummary } from '@/components/PlaySessionSummary'
-import { StudyHeaderTracker, type PipelineStepStatus } from '@/components/StudyHeaderTracker'
+import { type PipelineStepStatus } from '@/components/StudyHeaderTracker'
 import {
   SessionLoadingScreen,
   FsrsCompleteScreen,
@@ -1905,46 +1894,10 @@ export default function FlashcardPlay() {
             questions: updatedQuestions
           }
         })
-
-        // Disable mastery level-up celebration overlay to keep study flow clean
-        /*
-        if (masteryUpdate.level_up && masteryUpdate.new_level > masteryUpdate.old_level) {
-          confetti({ zIndex: 9999,
-            particleCount: 50,
-            angle: 90,
-            spread: 45,
-            origin: { y: 0.5 },
-            colors: ['#34D399', '#10B981', '#FBBF24']
-          })
-
-          setActiveMasteryUpgrade({
-            old_level: masteryUpdate.old_level,
-            new_level: masteryUpdate.new_level,
-            question_id: currentQuestion.id
-          })
-
-          setTimeout(() => {
-            setActiveMasteryUpgrade(null)
-          }, 3000)
-        }
-        */
       }
 
       const goalUpdate = res.data.goal_update
       if (goalUpdate) {
-        // Disabled goal completed toast
-        /*
-        setGoalToast({
-          visible: !goalUpdate.just_completed,
-          message: goalUpdate.motivational_message,
-          isTargetMet: goalUpdate.is_target_met,
-          justCompleted: goalUpdate.just_completed,
-          streakCount: goalUpdate.streak_count,
-          doneToday: goalUpdate.done_today,
-          dailyTarget: goalUpdate.daily_target,
-          bonusXP: goalUpdate.bonus_xp
-        })
-        */
         
         setActiveGoal((prev: any) => {
           if (!prev) return {

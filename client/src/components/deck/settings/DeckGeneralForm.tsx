@@ -1,10 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   Globe,
   Lock,
-  Tag,
-  Check,
-  FileText
+      FileText
 } from 'lucide-react'
 import axios from 'axios'
 import { useQueryClient } from '@tanstack/react-query'

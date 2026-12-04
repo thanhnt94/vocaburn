@@ -1,4 +1,3 @@
-import React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Check, RefreshCw, AlertCircle } from 'lucide-react'
 import { useAutoSaveStore } from './useAutoSaveNotifier'

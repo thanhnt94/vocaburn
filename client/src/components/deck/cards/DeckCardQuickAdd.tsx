@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { Plus, X, Maximize2, Sparkles, Settings2, RotateCcw, Check, Layers } from 'lucide-react'
+import { Plus, X, Maximize2, Settings2, RotateCcw, Check } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useQuery } from '@tanstack/react-query'
 import axios from 'axios'

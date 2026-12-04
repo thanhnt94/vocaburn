@@ -1,6 +1,5 @@
 import React, { useState } from 'react'
-import { Maximize2, Image as ImageIcon, Sparkles } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { Maximize2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export interface CardImageGalleryProps {

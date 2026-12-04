@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Star, RotateCcw, Check, AlertCircle, Zap, ChevronRight, ChevronLeft, Undo2, Eye, Lightbulb, Volume2, RefreshCw, BookOpen, Sparkles, Layers, LayoutGrid } from 'lucide-react'
+import { Star, RotateCcw, Check, AlertCircle, Zap, ChevronRight, ChevronLeft, Undo2, Eye, Layers, LayoutGrid } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
@@ -14,7 +14,6 @@ import {
   getMasteryPill,
   getFSRSIntervals
 } from '@/lib/flashcard-utils'
-import { resolveMediaUrl } from '@/components/common/MediaUrlInput'
 import { getFrontFontSizeStyle, getBackFontSizeStyle } from '@/components/common/study'
 import type { BackPageItem } from '@/components/common/study/StudyConstants'
 import { CardImageGallery } from '@/components/common/CardImageGallery'

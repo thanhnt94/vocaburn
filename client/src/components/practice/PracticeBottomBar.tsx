@@ -2,7 +2,6 @@ import React, { useRef } from 'react'
 import { cn } from '@/lib/utils'
 import type { Question } from '@/types/flashcard'
 import type { PracticeQuestionData } from '@/types/practice'
-import { PracticeTypingInput } from './PracticeTypingInput'
 import { PracticeActionControls } from './PracticeActionControls'
 import { PracticeMobileTabs } from './PracticeMobileTabs'
 

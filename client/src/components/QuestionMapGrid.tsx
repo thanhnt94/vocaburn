@@ -5,16 +5,11 @@ import axios from 'axios'
 import { cn } from '@/lib/utils'
 import {
   LayoutGrid,
-  BookOpen,
-  Brain,
-  Trophy,
-  Flame,
-  Star,
+          Star,
   EyeOff,
   Search,
   Sparkles,
-  FolderTree,
-  ChevronDown,
+    ChevronDown,
   ArrowRight,
   X,
   Zap,

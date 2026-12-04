@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Save, Pencil, Sparkles, RefreshCw, Volume2, Lock } from 'lucide-react'
+import { X, Save, Pencil, Sparkles, RefreshCw, Lock } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { resolveCardTemplate } from '@/lib/text'
 import axios from 'axios'

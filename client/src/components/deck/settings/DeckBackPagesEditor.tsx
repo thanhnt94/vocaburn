@@ -1,5 +1,5 @@
 import React from 'react'
-import { Plus, Trash2, ArrowUp, ArrowDown, BookOpen, Layers } from 'lucide-react'
+import { Plus, Trash2, ArrowUp, ArrowDown, Layers } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { BackPageItem } from '@/components/common/study/StudyConstants'
 

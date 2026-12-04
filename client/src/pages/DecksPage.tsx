@@ -3,11 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { 
   Search, Plus, ChevronRight, ChevronLeft, Archive, 
-  RotateCcw, Users, Trophy, X,
+  RotateCcw, Trophy, X,
   Play, Sparkles, Layers, Eye, Check,
   Compass, ChevronDown, BookOpen, Folder as FolderIcon, FolderPlus,
-  Edit3, Trash2, Settings,
-  Zap, Target, Flame, Globe, GraduationCap, Star, Award, Bookmark, ArrowUpDown
+  Edit3, Trash2,   Zap, Target, Flame, Globe, GraduationCap, Star, Award, Bookmark, ArrowUpDown
 } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore'
 import { cn } from '@/lib/utils'

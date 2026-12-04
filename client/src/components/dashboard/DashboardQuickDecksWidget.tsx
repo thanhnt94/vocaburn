@@ -1,13 +1,10 @@
-import React, { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import {
   BookOpen,
   SlidersHorizontal,
   Check,
   ChevronRight,
-  Flame,
-  Sparkles,
-  Layers,
-  Brain,
+        Brain,
   Trophy
 } from 'lucide-react'
 import { cn } from '@/lib/utils'

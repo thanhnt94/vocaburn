@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import {
-  Sliders,
-  Check,
+    Check,
   Trophy,
   Keyboard,
   Headphones,
@@ -9,18 +8,14 @@ import {
   Plus,
   Trash2,
   Sparkles,
-  Zap,
-  Sprout,
-  CheckCircle2,
+      CheckCircle2,
   HelpCircle,
   Target,
   Volume2,
-  Info,
-  Image as ImageIcon,
+    Image as ImageIcon,
 } from 'lucide-react'
 import axios from 'axios'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { useAutoSaveStore } from './useAutoSaveNotifier'
 import { type SmartDistractorConfig, DEFAULT_SMART_DISTRACTOR_CONFIG } from '@/lib/distractor'

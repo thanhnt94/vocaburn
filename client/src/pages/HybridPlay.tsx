@@ -9,32 +9,16 @@ import {
   RotateCw,
   Sparkles,
   Check,
-  X,
-  ArrowRight,
+    ArrowRight,
   Target,
-  Brain,
-  Trophy,
-  Clock,
-  Zap,
-  Volume2,
+          Volume2,
   ChevronLeft,
   ChevronRight,
   RefreshCw,
   Award,
-  Flame,
-  HelpCircle,
-  Layers,
-  CheckCircle2,
-  Play,
-  Shuffle,
-  ListOrdered,
-  Eye,
-  AlertCircle,
-  FileQuestion,
-  AlignLeft,
-  AlignCenter,
-  Type,
-  Lightbulb
+      Layers,
+            AlertCircle,
+          Lightbulb
 } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
@@ -61,8 +45,7 @@ import {
   CARD_LIFECYCLE_META,
   filterCardsByScope,
   findSmartSequentialIndex,
-  HYBRID_SCOPE_OPTIONS,
-  type HybridScope,
+    type HybridScope,
   type HybridOrder,
   type CardLifecycleState
 } from '@/utils/cardLifecycle'

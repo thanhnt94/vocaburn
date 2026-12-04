@@ -3,10 +3,8 @@ import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
   ChevronRight, 
-  ChevronLeft,
-  BookOpen, 
-  Flame, 
-  Brain, 
+    BookOpen, 
+    Brain, 
   Trophy, 
   Sparkles,
   SlidersHorizontal,

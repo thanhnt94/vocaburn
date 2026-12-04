@@ -1,6 +1,5 @@
 import { useState, useMemo } from 'react'
-import { Target, Activity, Clock, CheckCircle2, Flame, Award, Calendar, Layers, Timer, Zap, TrendingUp, BrainCircuit, BarChart2 } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { Target, Activity, Calendar, Zap } from 'lucide-react'
 import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, Cell } from 'recharts'
 import { cn } from '@/lib/utils'
 import ReviewForecastWidget from './ReviewForecastWidget'

@@ -1,10 +1,8 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
   Sparkles, StickyNote, MessageSquare, BarChart3, Volume2, X, ChevronLeft, 
-  ChevronRight, Edit2, Edit3, Check, Copy, Trash2, Send, ThumbsUp, 
-  CornerDownRight, CheckCircle2, XCircle, Clock, RotateCcw, AlertCircle, 
-  Heart, Flame, Target, Timer, ArrowUpDown, ArrowUp, ArrowDown, Layers,
+  ChevronRight, Edit2, Edit3, Check, Copy, Trash2, Send,   CheckCircle2, XCircle, Clock, RotateCcw,   Heart, ArrowUpDown, ArrowUp, ArrowDown, Layers,
   Eye, Brain, CheckSquare, Keyboard, Headphones, Calendar
 } from 'lucide-react'
 import axios from 'axios'
@@ -17,7 +15,7 @@ import { speakWithEdgeTTS } from '@/lib/audio'
 import { resolveMediaUrl } from '@/components/common/MediaUrlInput'
 import { usePreventPullToRefresh } from '@/hooks/usePreventPullToRefresh'
 import { useAuthStore } from '@/store/useAuthStore'
-import { parseUTCDate, formatRelativeTime, formatOverdueTime } from '@/lib/flashcard-utils'
+import { formatRelativeTime, formatOverdueTime } from '@/lib/flashcard-utils'
 import { parseBBCodeToHtml as parseCardBBCode, resolveCardTemplate } from '@/lib/text'
 
 // Helper to parse BBCode & Japanese Ruby to HTML

@@ -1,5 +1,5 @@
 import React, { memo } from 'react'
-import { Volume2, Star, EyeOff, Eye, Edit2, Trash2, Image as ImageIcon, Sparkles } from 'lucide-react'
+import { Volume2, Star, EyeOff, Eye, Edit2, Trash2, Image as Sparkles } from 'lucide-react'
 import { parseBBCodeToHtml, formatFrontText } from '@/lib/text'
 import { resolveMediaUrl } from '@/components/common/MediaUrlInput'
 import { registerAudioElement, cancelAllAudio } from '@/lib/audio'
