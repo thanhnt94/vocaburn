@@ -663,70 +663,105 @@ export function DashboardRoadmapSection({
               </div>
             </div>
 
-            {/* 2. CLEAN FULL-WIDTH 3x2 CARD PROGRESSION GRID */}
-            <div className="w-full space-y-2 text-left">
-              <div className="flex items-center justify-between px-0.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Card Progression
-                </span>
-                <span className="text-[10px] font-medium text-slate-400">
-                  {totalCards.toLocaleString()} total
-                </span>
+            {/* 2. LOWER BODY (LEFT: Clean 2x3 Card Progression | RIGHT: Interactive Mascot) */}
+            <div className="relative z-10 flex-1 flex flex-row items-end justify-between min-h-0 pt-1 gap-2">
+              <div className="flex-1 max-w-[58%] sm:max-w-[62%] min-w-0 flex flex-col justify-center h-full py-1 text-left gap-1.5">
+                <div className="flex items-center justify-between px-0.5">
+                  <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
+                    Card Progression
+                  </span>
+                  <span className="text-[9.5px] font-medium text-slate-400 tabular-nums">
+                    {totalCards.toLocaleString()}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 shrink-0">
+                  <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2 py-1.5">
+                    <div className="flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
+                      <span className="text-[9px] font-semibold text-slate-500 truncate">Fresh</span>
+                    </div>
+                    <span className="text-xs font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{freshCount.toLocaleString()}</span>
+                  </div>
+
+                  <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2 py-1.5">
+                    <div className="flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+                      <span className="text-[9px] font-semibold text-slate-500 truncate">Previewed</span>
+                    </div>
+                    <span className="text-xs font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{previewedCount.toLocaleString()}</span>
+                  </div>
+
+                  <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2 py-1.5">
+                    <div className="flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
+                      <span className="text-[9px] font-semibold text-slate-500 truncate">Practiced</span>
+                    </div>
+                    <span className="text-xs font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{practicedCount.toLocaleString()}</span>
+                  </div>
+
+                  <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2 py-1.5">
+                    <div className="flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
+                      <span className="text-[9px] font-semibold text-slate-500 truncate">Reinforced</span>
+                    </div>
+                    <span className="text-xs font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{reinforcedCount.toLocaleString()}</span>
+                  </div>
+
+                  <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2 py-1.5">
+                    <div className="flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                      <span className="text-[9px] font-semibold text-slate-500 truncate">Retained</span>
+                    </div>
+                    <span className="text-xs font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{retainedCount.toLocaleString()}</span>
+                  </div>
+
+                  <div className={cn(
+                    "rounded-xl px-2 py-1.5 border transition-colors",
+                    dueRecallCount > 0
+                      ? "bg-rose-50/80 border-rose-200/80"
+                      : "bg-slate-50/70 border-slate-200/60"
+                  )}>
+                    <div className="flex items-center gap-1">
+                      <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", dueRecallCount > 0 ? "bg-rose-500 animate-pulse" : "bg-slate-300")} />
+                      <span className={cn("text-[9px] font-semibold truncate", dueRecallCount > 0 ? "text-rose-600" : "text-slate-500")}>Due Recall</span>
+                    </div>
+                    <span className={cn("text-xs font-bold tabular-nums block leading-tight mt-0.5", dueRecallCount > 0 ? "text-rose-700" : "text-slate-900")}>{dueRecallCount.toLocaleString()}</span>
+                  </div>
+                </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl p-2 sm:p-2.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-slate-300 shrink-0" />
-                    <span className="text-[10px] font-semibold text-slate-500 truncate">Fresh</span>
-                  </div>
-                  <span className="text-sm font-bold text-slate-900 tabular-nums block mt-0.5">{freshCount.toLocaleString()}</span>
-                </div>
+              {/* Right Side: Interactive Vocaburn Mascot */}
+              <div
+                onClick={handleMascotTap}
+                title="Tap Vocaburn mascot for extra motivation!"
+                className="w-[42%] max-w-[260px] absolute right-0 bottom-0 top-0 flex items-end justify-center z-10 cursor-pointer group pointer-events-auto"
+              >
+                <AnimatePresence>
+                  {mascotCheer && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.85 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -8, scale: 0.85 }}
+                      className="absolute bottom-[175px] sm:bottom-[195px] right-2 bg-white/95 backdrop-blur-md border border-slate-200 text-slate-900 text-[10.5px] font-bold px-3 py-2 rounded-2xl shadow-lg z-30 max-w-[165px] pointer-events-none text-center"
+                    >
+                      <div className="relative">
+                        {mascotCheer}
+                        <div className="absolute -bottom-2.5 right-10 w-0 h-0 border-x-[5px] border-x-transparent border-t-[6px] border-t-white" />
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl p-2 sm:p-2.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-                    <span className="text-[10px] font-semibold text-slate-500 truncate">Previewed</span>
-                  </div>
-                  <span className="text-sm font-bold text-slate-900 tabular-nums block mt-0.5">{previewedCount.toLocaleString()}</span>
-                </div>
-
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl p-2 sm:p-2.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />
-                    <span className="text-[10px] font-semibold text-slate-500 truncate">Practiced</span>
-                  </div>
-                  <span className="text-sm font-bold text-slate-900 tabular-nums block mt-0.5">{practicedCount.toLocaleString()}</span>
-                </div>
-
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl p-2 sm:p-2.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-purple-500 shrink-0" />
-                    <span className="text-[10px] font-semibold text-slate-500 truncate">Reinforced</span>
-                  </div>
-                  <span className="text-sm font-bold text-slate-900 tabular-nums block mt-0.5">{reinforcedCount.toLocaleString()}</span>
-                </div>
-
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl p-2 sm:p-2.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                    <span className="text-[10px] font-semibold text-slate-500 truncate">Retained</span>
-                  </div>
-                  <span className="text-sm font-bold text-slate-900 tabular-nums block mt-0.5">{retainedCount.toLocaleString()}</span>
-                </div>
-
-                <div className={cn(
-                  "rounded-xl p-2 sm:p-2.5 border transition-colors",
-                  dueRecallCount > 0
-                    ? "bg-rose-50/80 border-rose-200/80"
-                    : "bg-slate-50/70 border-slate-200/60"
-                )}>
-                  <div className="flex items-center gap-1.5">
-                    <span className={cn("w-2 h-2 rounded-full shrink-0", dueRecallCount > 0 ? "bg-rose-500" : "bg-slate-300")} />
-                    <span className={cn("text-[10px] font-semibold truncate", dueRecallCount > 0 ? "text-rose-600" : "text-slate-500")}>Due Recall</span>
-                  </div>
-                  <span className={cn("text-sm font-bold tabular-nums block mt-0.5", dueRecallCount > 0 ? "text-rose-700" : "text-slate-900")}>{dueRecallCount.toLocaleString()}</span>
-                </div>
+                <motion.img
+                  key={mascotImg}
+                  initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
+                  animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                  transition={{ type: 'spring', stiffness: 350, damping: 22 }}
+                  src={`${mascotImg}?v=2`}
+                  alt={mascotAlt}
+                  className="h-[105%] max-h-[215px] sm:max-h-[245px] short:max-h-[155px] w-auto max-w-none object-contain object-bottom drop-shadow-xl translate-y-1 transition-transform group-hover:scale-105 active:scale-95 select-none"
+                />
               </div>
             </div>
           </div>
