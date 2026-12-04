@@ -223,8 +223,11 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
         )
     )
 
-    # Query C: Discover Decks
+    # Query C: Discover Decks (exclude decks already in My Decks, Archive, or with study progress)
     attempted_sub = select(DeckAttempt.deck_id).where(DeckAttempt.user_id == user_id_int)
+    mastered_sub = select(Flashcard.deck_id).join(
+        UserCardMastery, UserCardMastery.card_id == Flashcard.id
+    ).where(UserCardMastery.user_id == user_id_int).distinct()
     created_sub = select(FlashcardDeck.id).where(FlashcardDeck.creator_id == user_id_int)
     
     is_admin_user = bool(user.role == "admin" or getattr(user, "is_admin", False) or user_id_int == 1)
@@ -236,6 +239,7 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
         selectinload(FlashcardDeck.tags)
     ).where(
         FlashcardDeck.id.not_in(attempted_sub),
+        FlashcardDeck.id.not_in(mastered_sub),
         FlashcardDeck.id.not_in(created_sub),
         or_(FlashcardDeck.is_public == True, is_admin_user)
     ).order_by(
@@ -314,6 +318,9 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
     created_decks_data = []
     discover_decks_data = []
 
+    collab_ids_res = await db.execute(select(DeckCollaborator.deck_id).where(DeckCollaborator.user_id == user_id_int))
+    collab_deck_ids = {r[0] for r in collab_ids_res.all()}
+
     # Map Query A results
     for row in a_rows:
         q, count, is_archived, last_studied_at, last_mastery_review = row
@@ -322,7 +329,13 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
             if not actual_last_studied or last_mastery_review > actual_last_studied:
                 actual_last_studied = last_mastery_review
         deck_dict = format_deck_item(q, count, actual_last_studied)
-        if is_archived:
+        has_only_progress_not_enrolled = (
+            is_archived is None
+            and last_mastery_review is not None
+            and q.creator_id != user_id_int
+            and q.id not in collab_deck_ids
+        )
+        if is_archived or has_only_progress_not_enrolled:
             archived_decks_data.append(deck_dict)
         else:
             my_decks_data.append(deck_dict)

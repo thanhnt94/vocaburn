@@ -219,7 +219,23 @@ export default function DecksPage() {
 
   const archiveMutation = useMutation({
     mutationFn: (quizId: number) => axios.post(`/api/v1/deck/${quizId}/archive`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    onSuccess: (res, quizId) => {
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      if (selectedDeckId === quizId) {
+        setSelectedDeckId(null)
+      }
+      const movedTo = res?.data?.moved_to
+      if (movedTo === 'discover') {
+        toast.success('Removed from My Decks')
+      } else if (movedTo === 'archive') {
+        toast.success('Moved to Archive (progress kept)')
+      } else {
+        toast.success('Added to My Decks!')
+      }
+    },
+    onError: () => {
+      toast.error('Action failed')
+    }
   })
 
   const enrollMutation = useMutation({
@@ -1247,9 +1263,9 @@ export default function DecksPage() {
                               {quiz.title}
                             </h4>
 
-                            {/* Right Action: + Add (on Discover) + Clean Details Chevron */}
+                            {/* Right Action: + Add (on Discover & Archive) + Clean Details Chevron */}
                             <div className="flex items-center gap-1 shrink-0">
-                              {activeTab === 'discover' && (
+                              {(activeTab === 'discover' || activeTab === 'archived') && (
                                 <button
                                   type="button"
                                   disabled={enrollMutation.isPending}
@@ -1259,7 +1275,7 @@ export default function DecksPage() {
                                     enrollMutation.mutate(quiz.id)
                                   }}
                                   className="h-7 px-2.5 rounded-lg bg-orange-50 hover:bg-orange-500 text-orange-600 hover:text-white border border-orange-200/70 hover:border-orange-500 text-[11px] font-bold flex items-center gap-1 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
-                                  title="Add to My Decks without studying"
+                                  title="Add to My Decks"
                                 >
                                   <Plus className="w-3 h-3 stroke-[2.5]" />
                                   <span>Add</span>
@@ -1415,10 +1431,11 @@ export default function DecksPage() {
                       archiveMutation.mutate(selectedDeck.id)
                     }}
                     disabled={archiveMutation.isPending}
-                    className="w-7 h-7 rounded-lg bg-slate-100/80 hover:bg-slate-200/70 text-slate-500 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
-                    title="Archive deck"
+                    className="h-7 px-2 rounded-lg bg-slate-100/80 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                    title="Remove from My Decks (studied decks are kept in Archive)"
                   >
-                    <Archive className="w-3.5 h-3.5" />
+                    <Archive className="w-3 h-3" />
+                    <span className="hidden sm:inline">Remove</span>
                   </button>
                 )}
                 <button
@@ -1501,18 +1518,19 @@ export default function DecksPage() {
             {activeTab === 'archived' && (
               <div className="flex-1 min-w-0 flex items-center gap-2">
                 <button
-                  onClick={() => archiveMutation.mutate(selectedDeck.id)}
-                  className="flex-1 h-11 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow-md shadow-slate-900/20 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer border-b-[3px] border-slate-950 select-none"
+                  disabled={enrollMutation.isPending}
+                  onClick={() => enrollMutation.mutate(selectedDeck.id)}
+                  className="flex-1 h-9 px-4 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-xs shadow-orange-500/20 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 cursor-pointer select-none disabled:opacity-60"
                 >
-                  <RotateCcw className="w-4 h-4 stroke-[2.5]" />
-                  <span>Restore Deck</span>
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>Add to My Decks</span>
                 </button>
                 <button
                   onClick={() => navigate(`/decks/${selectedDeck.id}`)}
-                  className="h-11 px-4 rounded-2xl bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-800 font-black text-xs shadow-xs active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer border-b-[3px] border-slate-300 select-none"
+                  className="h-9 px-3.5 rounded-xl bg-slate-100/90 hover:bg-slate-200/70 border border-slate-200/70 text-slate-700 font-bold text-xs active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 cursor-pointer select-none"
                 >
-                  <Eye className="w-4 h-4 text-slate-500" />
-                  <span>View Details</span>
+                  <Eye className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Details</span>
                 </button>
               </div>
             )}

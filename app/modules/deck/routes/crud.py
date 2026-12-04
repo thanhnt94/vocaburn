@@ -469,21 +469,52 @@ async def enroll_deck(request: Request, deck_id: int, db: AsyncSession = Depends
 
 @router.post("/{deck_id}/archive")
 async def archive_deck(request: Request, deck_id: int, db: AsyncSession = Depends(get_db)):
-    from app.modules.deck.models import DeckAttempt
+    from app.modules.deck.models import DeckAttempt, Flashcard, FlashcardDeck, DeckCollaborator, UserCardMastery, UserAnswer
     user_id = AuthService.get_user_id(request)
     result = await db.execute(select(DeckAttempt).where(DeckAttempt.user_id == user_id, DeckAttempt.deck_id == deck_id))
     attempts = result.scalars().all()
+
+    # Check if user has any real study progress on this deck
+    card_id_subq = select(Flashcard.id).where(Flashcard.deck_id == deck_id)
+    has_mastery = (await db.execute(
+        select(UserCardMastery.id).where(
+            UserCardMastery.user_id == user_id,
+            UserCardMastery.card_id.in_(card_id_subq)
+        ).limit(1)
+    )).first() is not None
+    has_answers = False
+    if attempts and not has_mastery:
+        has_answers = (await db.execute(
+            select(UserAnswer.id).where(
+                UserAnswer.attempt_id.in_([a.id for a in attempts])
+            ).limit(1)
+        )).first() is not None
+
+    deck_row = (await db.execute(select(FlashcardDeck.creator_id).where(FlashcardDeck.id == deck_id))).first()
+    is_creator = bool(deck_row and deck_row[0] == user_id)
+    is_collab = (await db.execute(
+        select(DeckCollaborator.deck_id).where(DeckCollaborator.deck_id == deck_id, DeckCollaborator.user_id == user_id).limit(1)
+    )).first() is not None
+
+    has_progress = has_mastery or has_answers
+
     if attempts:
         new_status = not attempts[0].is_archived
+        if new_status and not has_progress and not is_creator and not is_collab:
+            # Unstudied Discover deck removed from My Decks -> clean up empty attempt so it returns to Discover
+            await db.execute(delete(DeckAttempt).where(DeckAttempt.user_id == user_id, DeckAttempt.deck_id == deck_id))
+            await db.commit()
+            return {"status": "ok", "archived": False, "moved_to": "discover"}
         for attempt in attempts:
             attempt.is_archived = new_status
         await db.commit()
+        return {"status": "ok", "archived": new_status, "moved_to": "archive" if new_status else "my"}
     else:
-        # Create an attempt record to mark it as archived
+        # No DeckAttempt yet (e.g., deck has mastery progress without an attempt -> archive it, or restore it)
         att = DeckAttempt(user_id=user_id, deck_id=deck_id, is_archived=True, mode="sequential")
         db.add(att)
         await db.commit()
-    return {"status": "ok"}
+        return {"status": "ok", "archived": True, "moved_to": "archive"}
 
 @router.delete("/{deck_id}")
 async def delete_deck(request: Request, deck_id: int, db: AsyncSession = Depends(get_db)):

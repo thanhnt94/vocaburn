@@ -26,7 +26,8 @@ import {
   Users,
   FileSpreadsheet,
   ShieldAlert,
-  Home
+  Home,
+  Archive
 } from 'lucide-react'
 import axios from 'axios'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -277,6 +278,23 @@ export function DeckDetailPage() {
       toast.success('Added to My Decks!')
     } catch {
       toast.error('Failed to add deck')
+    } finally {
+      setIsEnrolling(false)
+    }
+  }
+
+  const handleRemoveFromMyDecks = async () => {
+    if (!numericDeckId || isEnrolling) return
+    setIsEnrolling(true)
+    try {
+      const res = await axios.post(`/api/v1/deck/${numericDeckId}/archive`)
+      if (navigator.vibrate) navigator.vibrate(8)
+      queryClient.invalidateQueries({ queryKey: ['quiz', id] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      const movedTo = res?.data?.moved_to
+      toast.success(movedTo === 'discover' ? 'Removed from My Decks' : 'Moved to Archive (progress kept)')
+    } catch {
+      toast.error('Failed to remove deck')
     } finally {
       setIsEnrolling(false)
     }
@@ -575,20 +593,31 @@ export function DeckDetailPage() {
               })}
             </div>
 
-            {/* Right: Quick Add to My Decks (if Discover) + Pin to Home Dashboard */}
+            {/* Right: Quick Add / Remove My Decks + Pin to Home Dashboard */}
             <div className="flex items-center gap-1.5 shrink-0">
-              {deckMeta && !deckMeta.is_enrolled && (
+              {deckMeta && !deckMeta.is_enrolled ? (
                 <button
                   type="button"
                   onClick={handleEnrollToMyDecks}
                   disabled={isEnrolling}
                   className="h-8 px-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold flex items-center gap-1 transition-all active:scale-95 cursor-pointer disabled:opacity-60 shadow-2xs"
-                  title="Add to My Decks without studying"
+                  title="Add to My Decks"
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
                   <span>Add Deck</span>
                 </button>
-              )}
+              ) : deckMeta?.is_enrolled && !isOwner ? (
+                <button
+                  type="button"
+                  onClick={handleRemoveFromMyDecks}
+                  disabled={isEnrolling}
+                  className="h-8 px-2.5 rounded-xl bg-slate-100/80 hover:bg-rose-50 border border-slate-200/70 text-slate-600 hover:text-rose-600 text-[11px] font-bold flex items-center gap-1 transition-all active:scale-95 cursor-pointer disabled:opacity-60"
+                  title="Remove from My Decks (studied decks stay in Archive)"
+                >
+                  <Archive className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Remove</span>
+                </button>
+              ) : null}
 
               <button
                 type="button"
