@@ -33,6 +33,7 @@ import axios from 'axios'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAppStore } from '@/store/useAppStore'
 import { cn } from '@/lib/utils'
+import { PageLoadingScreen } from '@/components/common/PageLoadingScreen'
 import { resolveMediaUrl } from '@/components/common/MediaUrlInput'
 import { DeckPagination } from '@/components/deck/DeckPagination'
 import { AutoSaveIndicator } from '@/components/deck/settings'
@@ -420,6 +421,19 @@ export function DeckDetailPage() {
   ]
 
   const visibleTabs = allTabs
+
+  if (isLoading && !deckMeta) {
+    return (
+      <PageLoadingScreen
+        badge="DECK"
+        title="Opening deck..."
+        subtitle="Loading deck details & study modes"
+        icon={<BookOpen className="w-7 h-7 text-white animate-pulse" />}
+        variant="auto"
+        fullScreen
+      />
+    )
+  }
 
   return (
     <div className="fixed inset-0 top-0 bottom-0 md:relative md:inset-auto md:top-auto md:bottom-auto md:h-full md:min-h-0 md:w-full flex flex-col bg-[#F8FAFC] dark:bg-[#0b0f19] overflow-hidden text-left select-none">

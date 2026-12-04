@@ -1,6 +1,7 @@
 import React from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine } from 'recharts';
 import { TrendingUp, ArrowUpRight, ArrowDownRight, Minus, BookOpen, Layers, Zap, Clock } from 'lucide-react';
+import { InlineLoadingState } from '@/components/common/PageLoadingScreen';
 
 interface DailyComparisonDay {
   date: string;
@@ -29,10 +30,10 @@ export default function DailyComparisonChart({ data, allTimeAvg, isLoading, embe
   if (isLoading || !data) {
     return (
       <div className={embedded ? "flex flex-col items-center justify-center text-center h-[260px]" : "bg-white border border-slate-200/60 rounded-[2.5rem] p-6 shadow-sm flex flex-col items-center justify-center text-center h-[400px]"}>
-        <TrendingUp className="w-8 h-8 text-slate-350 animate-pulse mb-3" />
-        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-          Loading comparison chart...
-        </span>
+        <InlineLoadingState
+          label="Loading comparison chart..."
+          icon={<TrendingUp className="w-4 h-4 animate-pulse" />}
+        />
       </div>
     );
   }

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../store/useAppStore';
 import { VocaburnLogo } from '@/components/VocaburnLogo';
+import { PageLoadingScreen } from '@/components/common/PageLoadingScreen';
 
 export default function Login() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -83,12 +84,14 @@ export default function Login() {
   // If loading SSO configuration
   if (!authConfig) {
     return (
-      <div className="min-h-screen bg-[#0b0f19] text-white flex items-center justify-center font-sans">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-full border-4 border-indigo-500/30 border-t-indigo-500 animate-spin" />
-          <span className="text-gray-400 font-medium">Initializing Auth Engine...</span>
-        </div>
-      </div>
+      <PageLoadingScreen
+        badge="CENTRAL SSO"
+        title="Connecting to Central Auth..."
+        subtitle="Verifying single sign-on configuration"
+        variant="dark"
+        fullScreen
+        showTips={false}
+      />
     );
   }
 

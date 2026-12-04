@@ -167,7 +167,7 @@ export const SessionLoadingScreen: React.FC<SessionLoadingScreenProps> = ({
         </div>
 
         {/* Stacked 3D Mini Flashcard Hero Emblem */}
-        <div className="relative mb-5 flex items-center justify-center">
+        <div className="relative mb-5 flex items-center justify-center animate-float-gentle">
           {/* Back decorative tilted cards */}
           <div className="absolute w-16 h-16 rounded-2xl bg-indigo-100 border border-indigo-200/80 -rotate-12 -translate-x-2.5 translate-y-0.5 shadow-xs" />
           <div className="absolute w-16 h-16 rounded-2xl bg-amber-100 border border-amber-200/80 rotate-12 translate-x-2.5 translate-y-0.5 shadow-xs" />
@@ -211,7 +211,7 @@ export const SessionLoadingScreen: React.FC<SessionLoadingScreenProps> = ({
             className="h-full rounded-full bg-gradient-to-r from-orange-500 via-pink-500 to-indigo-500 transition-all duration-150 ease-out relative overflow-hidden"
             style={{ width: `${Math.min(100, Math.max(0, displayProgress))}%` }}
           >
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-pulse" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-shimmer-sweep" />
           </div>
         </div>
 

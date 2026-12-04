@@ -18,6 +18,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { resolveMediaUrl } from '@/components/common/MediaUrlInput'
+import { InlineLoadingState } from '@/components/common/PageLoadingScreen'
 import { usePreventPullToRefresh } from '@/hooks/usePreventPullToRefresh'
 
 interface DashboardDailyDrawerProps {
@@ -216,10 +217,12 @@ export function DashboardDailyDrawer({
             {/* ═══════════ SCROLLABLE CONTENT BODY ═══════════ */}
             <div className="flex-1 overflow-y-auto custom-scrollbar p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
               {isLoading ? (
-                <div className="py-16 flex flex-col items-center justify-center text-center">
-                  <div className="w-9 h-9 border-3 border-orange-500 border-t-transparent rounded-full animate-spin mb-3" />
-                  <p className="text-xs font-black text-slate-400 uppercase tracking-wider">Loading today's stats...</p>
-                </div>
+                <InlineLoadingState
+                  label="Loading today's stats..."
+                  sublabel="Syncing daily activity & study time"
+                  icon={<Activity className="w-4 h-4 animate-pulse" />}
+                  className="py-16"
+                />
               ) : (
                 <>
                   {/* ═══════════ 4 CORE METRIC HUD CARDS ═══════════ */}

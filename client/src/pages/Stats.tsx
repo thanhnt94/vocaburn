@@ -10,6 +10,7 @@ import PersonalStatsTab from '@/components/stats/PersonalStatsTab'
 import GlobalStatsTab from '@/components/stats/GlobalStatsTab'
 import type { ForecastResponse } from '@/components/stats/ReviewForecastWidget'
 import type { HeatmapDay } from '@/components/stats/HeatmapWidget'
+import { PageLoadingScreen } from '@/components/common/PageLoadingScreen'
 
 export type StatsMainTab = 'leaderboard' | 'personal' | 'global'
 
@@ -138,14 +139,13 @@ export default function Stats() {
 
   if (isDetailedLoading) {
     return (
-      <div className="min-h-[80vh] bg-[#F8FAFC] flex flex-col items-center justify-center p-8">
-        <div className="w-16 h-16 bg-white rounded-3xl border border-slate-100 flex items-center justify-center shadow-xl shadow-indigo-100 mb-4">
-          <Zap className="w-8 h-8 text-indigo-600 animate-pulse" />
-        </div>
-        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest animate-pulse">
-          Syncing stats data...
-        </p>
-      </div>
+      <PageLoadingScreen
+        badge="ANALYTICS"
+        title="Syncing your statistics..."
+        subtitle="Calculating retention curves & daily streaks"
+        icon={<Zap className="w-7 h-7 text-white animate-pulse" />}
+        variant="auto"
+      />
     )
   }
 

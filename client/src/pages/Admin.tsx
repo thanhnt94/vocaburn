@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { useAppStore } from '../store/useAppStore';
 import { setCentralAuthUrl } from '../components/common/MediaUrlInput';
+import { PageLoadingScreen } from '../components/common/PageLoadingScreen';
 import { 
   Sparkles, Zap, BookOpen, Plus, Edit2, Trash2, RotateCcw, X, Check, Save,
   Sliders, Volume2, Eye, EyeOff, CheckCircle2, Award, Star, Flame, Feather, Move, Layout 
@@ -950,12 +951,15 @@ export default function Admin() {
 
   if (isLoading || globalLoading) {
     return (
-      <div className="min-h-screen bg-[#0b0f19] text-white flex items-center justify-center font-sans">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-full border-4 border-indigo-500/30 border-t-indigo-500 animate-spin" />
-          <span className="text-gray-400 font-medium">Processing Admin Instruction...</span>
-        </div>
-      </div>
+      <PageLoadingScreen
+        badge="ADMIN PANEL"
+        title="Processing request..."
+        subtitle="Syncing system configuration & logs"
+        icon={<Sliders className="w-7 h-7 text-white animate-pulse" />}
+        variant="dark"
+        fullScreen
+        showTips={false}
+      />
     );
   }
 

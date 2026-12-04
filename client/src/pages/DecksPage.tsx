@@ -22,6 +22,7 @@ import {
   type FolderData
 } from '@/components/deck'
 import { resolveMediaUrl } from '@/components/common/MediaUrlInput'
+import { PageLoadingScreen } from '@/components/common/PageLoadingScreen'
 
 export interface Quiz {
   id: number
@@ -391,10 +392,13 @@ export default function DecksPage() {
   }
 
   if (isLoading || !data) return (
-    <div className="min-h-screen flex flex-col items-center justify-center font-black animate-pulse text-orange-600 tracking-widest uppercase italic bg-[#F8FAFC]">
-      <div className="w-10 h-10 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mb-4" />
-      <span>📚 LOADING DECKS...</span>
-    </div>
+    <PageLoadingScreen
+      badge="LIBRARY"
+      title="Loading your decks..."
+      subtitle="Fetching cards, progress & due counts"
+      icon={<Layers className="w-7 h-7 text-white animate-pulse" />}
+      variant="auto"
+    />
   )
 
   return (
