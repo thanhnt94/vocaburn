@@ -621,9 +621,9 @@ export default function DecksPage() {
             </div>
           </div>
 
-          {/* Row 2 on Mobile: Clean Material Underline Tabs */}
-          <div className="md:hidden border-b border-slate-100 dark:border-slate-800 -mx-3.5 px-3.5">
-            <div className="grid grid-cols-4">
+          {/* Row 2 on Mobile: Sleek Segmented Pill Tabs */}
+          <div className="md:hidden pb-2">
+            <div className="grid grid-cols-4 bg-slate-100/90 dark:bg-slate-800/80 p-0.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60">
               {tabsConfig.map((tab) => {
                 const isActive = activeTab === tab.id
                 const shortLabel = tab.id === 'my' ? 'Decks' : tab.id === 'folders' ? 'Folders' : tab.id === 'discover' ? 'Discover' : 'Archive'
@@ -632,53 +632,70 @@ export default function DecksPage() {
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
                     className={cn(
-                      "relative py-2 px-1 text-xs transition-colors select-none cursor-pointer flex items-center justify-center gap-1 min-w-0 outline-none focus:outline-none focus-visible:outline-none",
+                      "relative py-1.5 px-1 rounded-[10px] text-[11.5px] transition-all select-none cursor-pointer flex items-center justify-center gap-1 min-w-0 outline-none",
                       isActive
-                        ? "text-orange-600 dark:text-orange-400 font-black"
-                        : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 font-semibold"
+                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold shadow-2xs"
+                        : "text-slate-500 dark:text-slate-400 hover:text-slate-800 font-medium"
                     )}
                   >
-                    <span className="truncate text-[12px] tracking-tight leading-none">{shortLabel}</span>
+                    <span className="truncate tracking-tight leading-none">{shortLabel}</span>
                     <span className={cn(
-                      "text-[10px] font-black leading-none shrink-0",
-                      isActive
-                        ? "text-orange-500 dark:text-orange-400"
-                        : "text-slate-400 dark:text-slate-500"
+                      "text-[10px] font-bold leading-none shrink-0 tabular-nums",
+                      isActive ? "text-orange-500" : "text-slate-400"
                     )}>
                       {tab.count}
                     </span>
-                    {isActive && (
-                      <motion.div
-                        layoutId="mobileDecksUnderline"
-                        className="absolute bottom-0 left-2 right-2 h-[2.5px] bg-gradient-to-r from-orange-500 to-amber-500 rounded-full"
-                        transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                      />
-                    )}
                   </button>
                 )
               })}
             </div>
           </div>
 
-          {/* Row 3: Clean Modern Filter & Sort Pills (My Decks) or Clean Folder Header */}
+          {/* Row 3: Unified Minimal Filter & Sort Bar */}
           {activeTab === 'my' ? (
-            <div className="flex items-center justify-between gap-1.5 py-2 md:border-t md:border-slate-100 md:pt-1.5 md:pb-1.5">
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1 pr-1">
-                {/* Tag Toggle Button at Front */}
+            <div className="flex items-center justify-between gap-1.5 pb-2 md:border-t md:border-slate-100 md:pt-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1">
+                {/* Status Segmented Group */}
+                <div className="flex items-center bg-slate-100/80 p-0.5 rounded-lg border border-slate-200/50 shrink-0">
+                  {[
+                    { id: 'all' as StatusFilter, label: 'All' },
+                    { id: 'learning' as StatusFilter, label: 'Active' },
+                    { id: 'unlearned' as StatusFilter, label: 'New' },
+                    { id: 'mastered' as StatusFilter, label: 'Mastered' },
+                  ].map(st => {
+                    const isSelected = statusFilter === st.id
+                    return (
+                      <button
+                        key={st.id}
+                        onClick={() => setStatusFilter(st.id)}
+                        className={cn(
+                          "h-6 px-2.5 rounded-md text-[11px] transition-all shrink-0 cursor-pointer select-none",
+                          isSelected
+                            ? "bg-white text-slate-900 shadow-2xs font-bold"
+                            : "text-slate-500 hover:text-slate-800 font-medium"
+                        )}
+                      >
+                        {st.label}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {/* Subtle Tags Toggle */}
                 {allAvailableTags.length > 0 && (
                   <button
                     onClick={() => setIsTagRowOpen(prev => !prev)}
                     className={cn(
-                      "h-7 px-2.5 rounded-full text-[11px] font-bold transition-all shrink-0 border cursor-pointer select-none flex items-center gap-1",
+                      "h-7 px-2 rounded-lg text-[11px] font-semibold transition-all shrink-0 border cursor-pointer select-none flex items-center gap-1",
                       activeTag
-                        ? "bg-amber-500 border-amber-500 text-white shadow-xs font-black"
+                        ? "bg-slate-900 border-slate-900 text-white"
                         : isTagRowOpen
-                        ? "bg-amber-50 border-amber-300 text-amber-800 font-extrabold"
-                        : "bg-white border-slate-200/90 text-slate-600 hover:bg-slate-50"
+                        ? "bg-white border-slate-300 text-slate-900 shadow-2xs"
+                        : "bg-slate-100/80 border-slate-200/50 text-slate-600 hover:bg-slate-200/60"
                     )}
                     title={isTagRowOpen ? "Hide tags bar" : "Filter by tags"}
                   >
-                    <Bookmark className="w-3 h-3 text-amber-500 shrink-0" />
+                    <Bookmark className={cn("w-3 h-3 shrink-0", activeTag ? "text-orange-400" : "text-slate-400")} />
                     <span>{activeTag ? `#${activeTag}` : 'Tags'}</span>
                     {activeTag ? (
                       <span
@@ -692,44 +709,20 @@ export default function DecksPage() {
                         <X className="w-2.5 h-2.5" />
                       </span>
                     ) : (
-                      <ChevronDown className={cn("w-3 h-3 transition-transform duration-200 opacity-60", isTagRowOpen && "rotate-180")} />
+                      <ChevronDown className={cn("w-3 h-3 transition-transform duration-200 text-slate-400", isTagRowOpen && "rotate-180")} />
                     )}
                   </button>
                 )}
-
-                {/* Status Chips */}
-                {[
-                  { id: 'all' as StatusFilter, label: 'All' },
-                  { id: 'learning' as StatusFilter, label: 'Active' },
-                  { id: 'unlearned' as StatusFilter, label: 'New' },
-                  { id: 'mastered' as StatusFilter, label: 'Mastered' },
-                ].map(st => {
-                  const isSelected = statusFilter === st.id
-                  return (
-                    <button
-                      key={st.id}
-                      onClick={() => setStatusFilter(st.id)}
-                      className={cn(
-                        "h-7 px-2.5 rounded-full text-[11px] font-bold transition-all shrink-0 border cursor-pointer select-none",
-                        isSelected
-                          ? "bg-slate-900 border-slate-900 text-white shadow-xs font-extrabold"
-                          : "bg-white border-slate-200/90 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                      )}
-                    >
-                      {st.label}
-                    </button>
-                  )
-                })}
               </div>
 
-              {/* Pinned 1-Tap Sort Cycle Pill (Never cut off on right edge) */}
+              {/* Pinned Sort Cycle Pill */}
               <button
                 type="button"
                 onClick={() => setSortMode(prev => prev === 'recent' ? 'progress' : prev === 'progress' ? 'name' : 'recent')}
-                className="h-7 px-2.5 rounded-full text-[11px] font-bold transition-all shrink-0 border border-slate-200/90 bg-slate-50 text-slate-700 hover:bg-slate-100 cursor-pointer select-none flex items-center gap-1"
+                className="h-7 px-2 rounded-lg text-[11px] font-semibold transition-all shrink-0 border border-slate-200/50 bg-slate-100/80 text-slate-600 hover:bg-slate-200/60 cursor-pointer select-none flex items-center gap-1"
                 title="Cycle sort order"
               >
-                <ArrowUpDown className="w-3 h-3 text-orange-500" />
+                <ArrowUpDown className="w-3 h-3 text-slate-400" />
                 <span>{sortMode === 'recent' ? 'Recent' : sortMode === 'progress' ? 'Progress' : 'A–Z'}</span>
               </button>
             </div>
@@ -769,10 +762,7 @@ export default function DecksPage() {
                 exit={{ opacity: 0, height: 0 }}
                 className="overflow-hidden pb-2"
               >
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1.5 px-2 bg-gradient-to-r from-amber-50/80 via-white to-amber-50/50 rounded-2xl border border-amber-200/70 shadow-2xs">
-                  <span className="text-[10px] font-black text-amber-800 uppercase tracking-wider shrink-0 flex items-center gap-1 pl-1">
-                    <span>🏷️ All Tags:</span>
-                  </span>
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1.5 px-2 bg-slate-100/70 rounded-xl border border-slate-200/70">
                   {allAvailableTags.map(tag => {
                     const isSelected = activeTag === tag
                     return (
@@ -780,10 +770,10 @@ export default function DecksPage() {
                         key={tag}
                         onClick={() => setActiveTag(isSelected ? null : tag)}
                         className={cn(
-                          "px-2.5 py-0.5 rounded-xl text-[11px] font-bold transition-all shrink-0 border cursor-pointer select-none flex items-center gap-1",
+                          "px-2.5 py-0.5 rounded-lg text-[11px] font-semibold transition-all shrink-0 border cursor-pointer select-none flex items-center gap-1",
                           isSelected
-                            ? "bg-amber-500 border-amber-500 text-white shadow-xs font-black"
-                            : "bg-white hover:bg-amber-100/70 border-amber-200/80 text-slate-700 hover:text-amber-900"
+                            ? "bg-slate-900 border-slate-900 text-white font-bold"
+                            : "bg-white hover:bg-slate-50 border-slate-200/80 text-slate-600 hover:text-slate-900"
                         )}
                       >
                         <span>#{tag}</span>
@@ -794,7 +784,7 @@ export default function DecksPage() {
                   {activeTag && (
                     <button
                       onClick={() => setActiveTag(null)}
-                      className="px-2 py-0.5 rounded-xl text-[10.5px] font-black text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors shrink-0 cursor-pointer"
+                      className="px-2 py-0.5 rounded-lg text-[10.5px] font-bold text-slate-400 hover:text-slate-700 transition-colors shrink-0 cursor-pointer"
                     >
                       Clear
                     </button>
@@ -1249,40 +1239,24 @@ export default function DecksPage() {
                               {quiz.title}
                             </h4>
 
-                            {/* Right Actions: Quick Play + Details */}
-                            <div className="flex items-center gap-1 shrink-0">
-                              {activeTab === 'my' && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    if (navigator.vibrate) navigator.vibrate(6)
-                                    handleLaunchDefaultStudy(quiz)
-                                  }}
-                                  className={cn(
-                                    "w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer active:scale-90",
-                                    isSelected
-                                      ? "bg-gradient-to-br from-orange-500 to-rose-500 text-white shadow-xs shadow-orange-500/25"
-                                      : "bg-slate-100 text-slate-600 hover:bg-orange-500 hover:text-white"
-                                  )}
-                                  title="Quick Study"
-                                >
-                                  <Play className="w-3 h-3 fill-current ml-0.5" />
-                                </button>
+                            {/* Right Action: Clean Details Chevron */}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                if (navigator.vibrate) navigator.vibrate(6)
+                                navigate(`/decks/${quiz.id}`)
+                              }}
+                              className={cn(
+                                "w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0",
+                                isSelected
+                                  ? "text-orange-500 bg-orange-100/70"
+                                  : "text-slate-300 hover:text-slate-600 hover:bg-slate-100"
                               )}
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  if (navigator.vibrate) navigator.vibrate(6)
-                                  navigate(`/decks/${quiz.id}`)
-                                }}
-                                className="w-6 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-                                title="Open deck details"
-                              >
-                                <ChevronRight className="w-4 h-4 stroke-[2]" />
-                              </button>
-                            </div>
+                              title="Open deck details"
+                            >
+                              <ChevronRight className="w-4 h-4 stroke-[2.2]" />
+                            </button>
                           </div>
 
                           {/* Meta + Progress Row */}
