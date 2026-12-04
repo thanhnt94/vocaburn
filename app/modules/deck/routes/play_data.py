@@ -117,6 +117,7 @@ async def get_deck_data(request: Request, deck_id: int, db: AsyncSession = Depen
     from app.modules.deck.models import DeckAttempt, UserAnswer
     from sqlalchemy import case, or_
 
+    is_enrolled = bool(is_creator or is_collaborator)
     recent_attempts = []
     if user_id:
         attempts_q = await db.execute(
@@ -129,6 +130,8 @@ async def get_deck_data(request: Request, deck_id: int, db: AsyncSession = Depen
             .limit(15)
         )
         db_attempts = attempts_q.scalars().all()
+        if any(not att.is_archived for att in db_attempts):
+            is_enrolled = True
         if db_attempts:
             attempt_ids = [att.id for att in db_attempts]
             stats_q = await db.execute(
@@ -179,6 +182,7 @@ async def get_deck_data(request: Request, deck_id: int, db: AsyncSession = Depen
         "creator_name": creator_name,
         "is_creator": is_creator,
         "is_collaborator": is_collaborator,
+        "is_enrolled": is_enrolled,
         "can_edit": can_edit,
         "is_admin": is_admin,
         "is_public": deck.is_public,

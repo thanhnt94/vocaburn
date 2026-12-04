@@ -1,7 +1,7 @@
 import React, { useState, useRef, Suspense, lazy } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { 
   ChevronLeft, 
   Sparkles, 
@@ -25,13 +25,15 @@ import {
   Volume2,
   Users,
   FileSpreadsheet,
-  ShieldAlert
+  ShieldAlert,
+  Home
 } from 'lucide-react'
 import axios from 'axios'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAppStore } from '@/store/useAppStore'
 import { cn } from '@/lib/utils'
 import { PageLoadingScreen } from '@/components/common/PageLoadingScreen'
+import { toast } from '@/lib/toast'
 import { resolveMediaUrl } from '@/components/common/MediaUrlInput'
 import { DeckPagination } from '@/components/deck/DeckPagination'
 import { AutoSaveIndicator } from '@/components/deck/settings'
@@ -203,6 +205,9 @@ export function DeckDetailPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { user, userSettings, updateUserSettings } = useAppStore()
+  const queryClient = useQueryClient()
+  const [isTogglingHome, setIsTogglingHome] = useState(false)
+  const [isEnrolling, setIsEnrolling] = useState(false)
 
   // Active Tab from URL
   const tabParam = searchParams.get('tab') as DeckDetailTab
@@ -254,6 +259,56 @@ export function DeckDetailPage() {
 
   const dueCount = masteryData?.due_count ?? 0
   const currentMode = STUDY_MODES.find(m => m.id === selectedStudyMode) || STUDY_MODES[0]
+
+  const numericDeckId = Number(id)
+  const learningDeckOrder: number[] = Array.isArray(userSettings?.learning_deck_order)
+    ? userSettings.learning_deck_order.map((x: any) => Number(x)).filter((n: number) => !Number.isNaN(n))
+    : []
+  const isPinnedToHome = Boolean(numericDeckId && learningDeckOrder.includes(numericDeckId))
+
+  const handleEnrollToMyDecks = async () => {
+    if (!numericDeckId || isEnrolling) return
+    setIsEnrolling(true)
+    try {
+      await axios.post(`/api/v1/deck/${numericDeckId}/enroll`)
+      if (navigator.vibrate) navigator.vibrate(8)
+      queryClient.invalidateQueries({ queryKey: ['quiz', id] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      toast.success('Added to My Decks!')
+    } catch {
+      toast.error('Failed to add deck')
+    } finally {
+      setIsEnrolling(false)
+    }
+  }
+
+  const handleTogglePinHome = async () => {
+    if (!numericDeckId || isTogglingHome || !updateUserSettings) return
+    setIsTogglingHome(true)
+    try {
+      const nextOrder = isPinnedToHome
+        ? learningDeckOrder.filter((x) => x !== numericDeckId)
+        : [numericDeckId, ...learningDeckOrder.filter((x) => x !== numericDeckId)]
+
+      if (!isPinnedToHome && deckMeta && !deckMeta.is_enrolled) {
+        await axios.post(`/api/v1/deck/${numericDeckId}/enroll`).catch(() => {})
+      }
+
+      await updateUserSettings({
+        learning_deck_order: nextOrder,
+        roadmap_deck_order: nextOrder,
+      })
+
+      if (navigator.vibrate) navigator.vibrate(8)
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      queryClient.invalidateQueries({ queryKey: ['quiz', id] })
+      toast.success(isPinnedToHome ? 'Removed from Home Dashboard' : 'Pinned to Home Dashboard!')
+    } catch {
+      toast.error('Failed to update Home Dashboard')
+    } finally {
+      setIsTogglingHome(false)
+    }
+  }
 
   const handleLaunchStudy = (modeId?: string) => {
     const disabledModes: string[] = deckMeta?.practice_settings?.disabled_modes || []
@@ -518,6 +573,42 @@ export function DeckDetailPage() {
                   </button>
                 )
               })}
+            </div>
+
+            {/* Right: Quick Add to My Decks (if Discover) + Pin to Home Dashboard */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {deckMeta && !deckMeta.is_enrolled && (
+                <button
+                  type="button"
+                  onClick={handleEnrollToMyDecks}
+                  disabled={isEnrolling}
+                  className="h-8 px-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold flex items-center gap-1 transition-all active:scale-95 cursor-pointer disabled:opacity-60 shadow-2xs"
+                  title="Add to My Decks without studying"
+                >
+                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>Add Deck</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleTogglePinHome}
+                disabled={isTogglingHome}
+                className={cn(
+                  "h-8 px-2.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer border disabled:opacity-60",
+                  isPinnedToHome
+                    ? "bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100/70"
+                    : "bg-slate-100/80 border-slate-200/70 text-slate-600 hover:bg-slate-200/60 hover:text-slate-900"
+                )}
+                title={isPinnedToHome ? "Pinned on Home Dashboard (click to unpin)" : "Quick Add to Home Dashboard"}
+              >
+                {isPinnedToHome ? (
+                  <Check className="w-3.5 h-3.5 stroke-[2.5] text-orange-500" />
+                ) : (
+                  <Home className="w-3.5 h-3.5" />
+                )}
+                <span className="hidden sm:inline">{isPinnedToHome ? 'On Home' : 'Add to Home'}</span>
+              </button>
             </div>
           </div>
         </div>
