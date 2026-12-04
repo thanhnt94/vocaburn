@@ -303,13 +303,13 @@ export function DeckSubLessonsSection({
         </div>
       )}
 
-      {/* Compact Category Rows */}
+      {/* Compact 2-Row Mini-Card Grid */}
       {filteredGroups.length === 0 ? (
         <div className="py-5 text-center text-xs font-semibold text-slate-400">
           No matching categories found.
         </div>
       ) : (
-        <div className="rounded-xl border border-slate-200/70 divide-y divide-slate-100 overflow-hidden bg-slate-50/40">
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-2">
           {visibleGroups.map((group) => {
             const colKey = active_column || ''
             const dueCount = group.due_count || 0
@@ -319,77 +319,88 @@ export function DeckSubLessonsSection({
             return (
               <div
                 key={group.value}
-                className="flex items-center justify-between gap-2 px-3 py-2 bg-white hover:bg-orange-50/30 transition-colors"
+                onClick={() => handleStudySubLesson(colKey, group.value)}
+                className="relative bg-slate-50/70 hover:bg-white rounded-2xl border border-slate-200/80 hover:border-orange-300 p-2.5 transition-all flex flex-col justify-between gap-2 cursor-pointer group/card shadow-2xs active:scale-[0.98]"
               >
-                {/* Left: Title + Compact Progress + Stats */}
-                <button
-                  type="button"
-                  onClick={() => handleStudySubLesson(colKey, group.value)}
-                  className="flex-1 min-w-0 text-left cursor-pointer group/row"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-bold text-slate-800 group-hover/row:text-orange-600 truncate transition-colors" title={group.label}>
+                {/* Row 1: Title + Quick Play Button */}
+                <div className="flex items-start justify-between gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-[11.5px] font-black text-slate-800 group-hover/card:text-orange-600 truncate leading-tight transition-colors" title={group.label}>
                       {group.label}
-                    </span>
-                    <span className="text-[10px] font-semibold text-slate-400 tabular-nums shrink-0">
-                      ({group.total_cards})
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2 mt-1">
-                    <div className="w-16 sm:w-24 bg-slate-100 rounded-full h-1 overflow-hidden flex shrink-0">
-                      <div
-                        className="bg-emerald-500 h-full"
-                        style={{ width: `${group.mastered_pct}%` }}
-                      />
-                      <div
-                        className="bg-amber-400 h-full"
-                        style={{ width: `${learningPct}%` }}
-                      />
+                    </h3>
+                    <div className="flex items-center gap-1.5 mt-0.5 text-[10px] font-semibold text-slate-400 tabular-nums">
+                      <span>{group.total_cards.toLocaleString()}</span>
+                      {group.mastered_count > 0 && (
+                        <>
+                          <span>·</span>
+                          <span className="text-emerald-600 font-bold">{group.mastered_pct}%</span>
+                        </>
+                      )}
                     </div>
-                    <span className="text-[10px] font-medium text-slate-400 tabular-nums truncate">
-                      {group.mastered_count > 0 && <><strong className="text-emerald-600">{group.mastered_count}</strong>m · </>}
-                      {group.learning_count > 0 && <><strong className="text-amber-600">{group.learning_count}</strong>l · </>}
-                      {group.mastered_pct}%
-                    </span>
                   </div>
-                </button>
-
-                {/* Right: Due Pill + Compact Actions */}
-                <div className="flex items-center gap-1 shrink-0">
-                  {dueCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-amber-50 text-amber-700 border border-amber-200/70 tabular-nums">
-                      {dueCount} due
-                    </span>
-                  )}
 
                   <button
                     type="button"
-                    onClick={() => handleStudySubLesson(colKey, group.value)}
-                    className="inline-flex items-center gap-1 py-1 px-2.5 rounded-lg bg-orange-50 hover:bg-orange-500 text-orange-600 hover:text-white border border-orange-200/70 hover:border-orange-500 text-[10.5px] font-black transition-all cursor-pointer active:scale-95"
-                    title="Study Flashcards"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleStudySubLesson(colKey, group.value)
+                    }}
+                    className="w-7 h-7 rounded-full bg-gradient-to-br from-orange-500 to-rose-500 hover:from-orange-600 hover:to-rose-600 text-white flex items-center justify-center shadow-xs shadow-orange-500/20 shrink-0 transition-transform group-hover/card:scale-105 active:scale-95 cursor-pointer"
+                    title="Quick Study"
                   >
-                    <Play className="w-2.5 h-2.5 fill-current" />
-                    <span>Study</span>
+                    <Play className="w-3 h-3 fill-current ml-0.5" />
                   </button>
+                </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handlePracticeSubLesson(colKey, group.value)}
-                    className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-500 border border-slate-200/70 transition-colors cursor-pointer active:scale-95"
-                    title="Practice MCQ / Typing"
-                  >
-                    <Sliders className="w-3 h-3" />
-                  </button>
+                {/* Row 2: Mini Progress + Due Badge + Quick Icons */}
+                <div className="space-y-1.5">
+                  <div className="w-full bg-slate-200/70 rounded-full h-1 overflow-hidden flex">
+                    <div
+                      className="bg-emerald-500 h-full transition-all"
+                      style={{ width: `${group.mastered_pct}%` }}
+                    />
+                    <div
+                      className="bg-amber-400 h-full transition-all"
+                      style={{ width: `${learningPct}%` }}
+                    />
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleViewCards(colKey, group.value)}
-                    className="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-500 border border-slate-200/70 transition-colors cursor-pointer active:scale-95"
-                    title="View Cards"
-                  >
-                    <FileText className="w-3 h-3" />
-                  </button>
+                  <div className="flex items-center justify-between gap-1">
+                    {dueCount > 0 ? (
+                      <span className="px-1.5 py-0.5 rounded-md text-[9.5px] font-black bg-amber-50 text-amber-700 border border-amber-200/70 tabular-nums leading-none">
+                        {dueCount} due
+                      </span>
+                    ) : (
+                      <span className="text-[9.5px] font-semibold text-slate-400 tabular-nums leading-none">
+                        {group.learning_count > 0 ? `${group.learning_count} learning` : 'Ready'}
+                      </span>
+                    )}
+
+                    <div className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handlePracticeSubLesson(colKey, group.value)
+                        }}
+                        className="w-6 h-6 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors cursor-pointer"
+                        title="Practice MCQ / Typing"
+                      >
+                        <Sliders className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          handleViewCards(colKey, group.value)
+                        }}
+                        className="w-6 h-6 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                        title="View Cards"
+                      >
+                        <FileText className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
             )
