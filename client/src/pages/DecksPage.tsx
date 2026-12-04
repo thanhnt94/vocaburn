@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { 
   Search, Plus, ChevronRight, ChevronLeft, Archive, 
   RotateCcw, Trophy, X,
-  Play, Sparkles, Layers, Eye,
+  Play, Sparkles, Layers, Eye, Home, Check,
   Compass, ChevronDown, BookOpen, Folder as FolderIcon, FolderPlus,
   Edit3, Trash2,   Zap, Target, Flame, Globe, GraduationCap, Star, Award, Bookmark, ArrowUpDown
 } from 'lucide-react'
@@ -92,7 +92,7 @@ export function getDeckTheme(quiz: { id: number; title?: string }): DeckTheme {
 export default function DecksPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const tabParam = searchParams.get('tab') as DecksTab
-  const activeTab: DecksTab = ['my', 'folders', 'discover', 'archived'].includes(tabParam) ? tabParam : 'my'
+  const activeTab: DecksTab = ['my', 'discover', 'archived'].includes(tabParam) ? tabParam : 'my'
 
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchOpen, setIsSearchOpen] = useState(false)
@@ -128,7 +128,35 @@ export default function DecksPage() {
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 24
 
-  const { setUser, setGamify } = useAppStore()
+  const { setUser, setGamify, userSettings, updateUserSettings } = useAppStore()
+  const [isTogglingHome, setIsTogglingHome] = useState(false)
+
+  const learningDeckOrder: number[] = useMemo(() => {
+    const raw = userSettings?.learning_deck_order
+    return Array.isArray(raw) ? raw.map((x: any) => Number(x)).filter((n: number) => !Number.isNaN(n)) : []
+  }, [userSettings?.learning_deck_order])
+
+  const handleTogglePinHome = async (deckId: number) => {
+    if (!deckId || isTogglingHome || !updateUserSettings) return
+    setIsTogglingHome(true)
+    const isPinned = learningDeckOrder.includes(deckId)
+    try {
+      const nextOrder = isPinned
+        ? learningDeckOrder.filter((x) => x !== deckId)
+        : [deckId, ...learningDeckOrder.filter((x) => x !== deckId)]
+      await updateUserSettings({
+        learning_deck_order: nextOrder,
+        roadmap_deck_order: nextOrder,
+      })
+      if (navigator.vibrate) navigator.vibrate(8)
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      toast.success(isPinned ? 'Removed from Home' : 'Pinned to Home!')
+    } catch {
+      toast.error('Failed to update Home')
+    } finally {
+      setIsTogglingHome(false)
+    }
+  }
   const queryClient = useQueryClient()
   const navigate = useNavigate()
 
@@ -372,7 +400,6 @@ export default function DecksPage() {
 
   const tabsConfig: { id: DecksTab; label: string; count: number; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'my', label: 'My Decks', count: data?.my_quizzes?.length || 0, icon: Layers },
-    { id: 'folders', label: 'My Folders', count: folders.length, icon: FolderIcon },
     { id: 'discover', label: 'Discover', count: data?.discover_quizzes?.length || 0, icon: Compass },
     { id: 'archived', label: 'Archived', count: data?.archived_quizzes?.length || 0, icon: Archive },
   ]
@@ -576,31 +603,13 @@ export default function DecksPage() {
                 )}
               </div>
 
-              {/* Folder Button */}
-              <button
-                onClick={() => {
-                  setEditingFolder(null)
-                  setIsFolderModalOpen(true)
-                }}
-                className="h-8.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100/90 border border-amber-200 hover:border-amber-300 text-amber-800 flex items-center gap-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer shadow-2xs"
-                title="Manage & Create Folders"
-              >
-                <FolderIcon className="w-4 h-4 text-amber-600 fill-amber-500/20" />
-                <span className="font-extrabold text-amber-900">Folder</span>
-                {folders.length > 0 && (
-                  <span className="bg-amber-200/90 text-amber-900 px-1.5 py-0.2 rounded-full text-[10px] font-black leading-none">
-                    {folders.length}
-                  </span>
-                )}
-              </button>
-
               {/* New Deck */}
               <button
                 onClick={() => setIsCreateModalOpen(true)}
-                className="h-8.5 px-3.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white flex items-center gap-1.5 text-xs font-black shadow-xs shadow-orange-500/20 active:scale-95 transition-all cursor-pointer"
+                className="h-8.5 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white flex items-center gap-1.5 text-xs font-bold active:scale-95 transition-all cursor-pointer"
                 title="Create new deck"
               >
-                <Plus className="w-4 h-4 stroke-[3]" />
+                <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>New Deck</span>
               </button>
             </div>
@@ -621,18 +630,6 @@ export default function DecksPage() {
                 <Search className="w-3.5 h-3.5" />
               </button>
 
-              {/* Folder Quick Button */}
-              <button
-                onClick={() => {
-                  setEditingFolder(null)
-                  setIsFolderModalOpen(true)
-                }}
-                className="h-8 w-8 rounded-xl bg-slate-100/80 hover:bg-slate-200/60 border border-slate-200/60 text-slate-600 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
-                title="Create folder"
-              >
-                <FolderPlus className="w-3.5 h-3.5" />
-              </button>
-
               {/* New Deck Primary Action */}
               <button
                 onClick={() => setIsCreateModalOpen(true)}
@@ -647,7 +644,7 @@ export default function DecksPage() {
 
           {/* Row 2 on Mobile: Sleek Segmented Pill Tabs */}
           <div className="md:hidden pb-2">
-            <div className="grid grid-cols-4 bg-slate-100/90 dark:bg-slate-800/80 p-0.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60">
+            <div className="grid grid-cols-3 bg-slate-100/90 dark:bg-slate-800/80 p-0.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60">
               {tabsConfig.map((tab) => {
                 const isActive = activeTab === tab.id
                 const shortLabel = tab.id === 'my' ? 'Decks' : tab.id === 'folders' ? 'Folders' : tab.id === 'discover' ? 'Discover' : 'Archive'
@@ -1423,21 +1420,42 @@ export default function DecksPage() {
                 </div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
-                {activeTab === 'my' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (navigator.vibrate) navigator.vibrate(8)
-                      archiveMutation.mutate(selectedDeck.id)
-                    }}
-                    disabled={archiveMutation.isPending}
-                    className="h-7 px-2 rounded-lg bg-slate-100/80 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
-                    title="Remove from My Decks (studied decks are kept in Archive)"
-                  >
-                    <Archive className="w-3 h-3" />
-                    <span className="hidden sm:inline">Remove</span>
-                  </button>
-                )}
+                {activeTab === 'my' && (() => {
+                  const isPinnedToHome = learningDeckOrder.includes(selectedDeck.id)
+                  return (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePinHome(selectedDeck.id)}
+                        disabled={isTogglingHome}
+                        className={cn(
+                          "h-7 px-2 rounded-lg border text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50",
+                          isPinnedToHome
+                            ? "bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100/70"
+                            : "bg-slate-100/80 border-slate-200/60 text-slate-600 hover:bg-slate-200/70"
+                        )}
+                        title={isPinnedToHome ? "Pinned on Home (click to remove)" : "Pin to Home Dashboard"}
+                      >
+                        {isPinnedToHome ? <Check className="w-3 h-3 text-orange-500 stroke-[2.5]" /> : <Home className="w-3 h-3" />}
+                        <span className="hidden sm:inline">{isPinnedToHome ? 'On Home' : 'Home'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (navigator.vibrate) navigator.vibrate(8)
+                          archiveMutation.mutate(selectedDeck.id)
+                        }}
+                        disabled={archiveMutation.isPending}
+                        className="h-7 px-2 rounded-lg bg-slate-100/80 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                        title="Remove from My Decks (studied decks are kept in Archive)"
+                      >
+                        <Archive className="w-3 h-3" />
+                        <span className="hidden sm:inline">Remove</span>
+                      </button>
+                    </>
+                  )
+                })()}
                 <button
                   type="button"
                   onClick={() => navigate(`/decks/${selectedDeck.id}`)}
