@@ -1473,19 +1473,19 @@ export default function DecksPage() {
 
                 {/* Practice with Dropdown (only when practice is enabled) */}
                 {!isSelectedDeckPracticeDisabled && (
-                  <div className="flex-1 min-w-0 flex items-center rounded-xl bg-slate-100/90 hover:bg-slate-200/70 text-slate-800 border border-slate-200/70 transition-colors overflow-hidden">
+                  <div className="flex-1 min-w-0 flex items-center rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs shadow-emerald-600/20 transition-colors overflow-hidden">
                     <button
                       onClick={() => navigate(`/practice/${selectedDeck.id}/mcq`)}
                       className="flex-1 h-9 pl-3 pr-2 flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-all min-w-0 select-none"
                       title="Launch default Practice (MCQ)"
                     >
-                      <Trophy className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-                      <span className="text-xs font-black truncate">Practice</span>
+                      <Trophy className="w-3.5 h-3.5 text-white shrink-0" />
+                      <span className="text-xs font-bold truncate">Practice</span>
                     </button>
-                    <div className="w-[1px] h-5 bg-orange-200 shrink-0" />
+                    <div className="w-[1px] h-4 bg-white/25 shrink-0" />
                     <button
                       onClick={() => handleStudyTrigger(selectedDeck, 'practice')}
-                      className="h-11 px-2.5 hover:bg-orange-100/60 text-slate-600 hover:text-orange-600 flex items-center justify-center cursor-pointer active:scale-[0.98] transition-all shrink-0"
+                      className="h-9 px-2.5 hover:bg-white/15 text-white flex items-center justify-center cursor-pointer active:scale-[0.98] transition-all shrink-0"
                       title="Choose practice mode (MCQ, Typing, Listening)"
                     >
                       <ChevronDown className="w-3.5 h-3.5 stroke-[2.5]" />

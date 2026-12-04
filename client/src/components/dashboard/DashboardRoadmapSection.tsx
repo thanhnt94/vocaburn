@@ -427,7 +427,7 @@ export function DashboardRoadmapSection({
 
         {/* Practice Action Group */}
         {!data.isPracticeDisabled && (
-          <div className="flex items-center rounded-xl bg-slate-100/90 hover:bg-slate-200/70 border border-slate-200/70 transition-colors overflow-hidden">
+          <div className="flex items-center rounded-xl bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-xs shadow-emerald-600/20 overflow-hidden">
             <button
               type="button"
               onClick={() => {
@@ -435,28 +435,28 @@ export function DashboardRoadmapSection({
                 const id = targetDeck.deck_id ?? targetDeck.id
                 navigate(`/practice/${id}/${data.activePracticeMode}`)
               }}
-              className="flex-1 h-11 px-3 flex items-center justify-center gap-2 text-slate-800 active:scale-[0.98] transition-all cursor-pointer min-w-0"
+              className="flex-1 h-11 px-3 flex items-center justify-center gap-2 text-white active:scale-[0.98] transition-all cursor-pointer min-w-0"
               title={`Start practice with ${data.practiceModeLabel}`}
             >
-              <Trophy className="w-4 h-4 text-slate-600 shrink-0" />
+              <Trophy className="w-4 h-4 text-white shrink-0" />
               <div className="text-left min-w-0">
-                <span className="text-xs font-bold text-slate-800 block leading-tight truncate">
+                <span className="text-xs font-bold text-white block leading-tight truncate">
                   Practice
                 </span>
-                <span className="text-[9.5px] text-slate-500 font-medium block leading-tight truncate">
+                <span className="text-[9.5px] text-emerald-100 font-medium block leading-tight truncate">
                   {data.practiceModeLabel}
                 </span>
               </div>
             </button>
 
-            <div className="w-[1px] h-5 bg-slate-200 shrink-0" />
+            <div className="w-[1px] h-5 bg-white/25 shrink-0" />
             <button
               type="button"
               onClick={() => {
                 if (typeof window !== 'undefined' && window.navigator?.vibrate) window.navigator.vibrate(8)
                 onOpenStudyModal?.(targetDeck, 'practice')
               }}
-              className="w-9 h-11 hover:bg-slate-200/70 text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              className="w-9 h-11 hover:bg-white/15 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
               title="Quick Practice Mode Settings"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
