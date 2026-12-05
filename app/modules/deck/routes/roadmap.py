@@ -62,13 +62,19 @@ async def get_roadmap_decks(request: Request, db: AsyncSession = Depends(get_db)
         day_end = day_start + timedelta(days=1) - timedelta(microseconds=1)
         now_naive = now_utc.replace(tzinfo=None)
 
-        # Batch Query 1: Total cards per deck
-        total_cards_res = await db.execute(
-            select(Flashcard.deck_id, func.count(Flashcard.id))
-            .where(Flashcard.deck_id.in_(active_deck_ids))
-            .group_by(Flashcard.deck_id)
-        )
-        total_map = {row[0]: row[1] for row in total_cards_res.all()}
+        from app.modules.deck.services.deck_resolver import get_deck_card_ids, is_slave_deck
+        regular_active_ids = [d.id for d in decks if not is_slave_deck(d)]
+        slave_active_decks = [d for d in decks if is_slave_deck(d)]
+
+        # Batch Query 1: Total cards per deck (regular/master)
+        total_map = {}
+        if regular_active_ids:
+            total_cards_res = await db.execute(
+                select(Flashcard.deck_id, func.count(Flashcard.id))
+                .where(Flashcard.deck_id.in_(regular_active_ids))
+                .group_by(Flashcard.deck_id)
+            )
+            total_map = {row[0]: row[1] for row in total_cards_res.all()}
 
         # Batch Query 2: Reviewed cards in FSRS (last_review is not None & state > 0)
         reviewed_card_sub = (
@@ -80,35 +86,39 @@ async def get_roadmap_decks(request: Request, db: AsyncSession = Depends(get_db)
                 UserCardMastery.card_id.isnot(None)
             )
         )
-        reviewed_res = await db.execute(
-            select(Flashcard.deck_id, func.count(UserCardMastery.id))
-            .join(UserCardMastery, UserCardMastery.card_id == Flashcard.id)
-            .where(
-                Flashcard.deck_id.in_(active_deck_ids),
-                UserCardMastery.user_id == user_id,
-                UserCardMastery.state > 0,
-                UserCardMastery.last_review.isnot(None),
-                or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None))
+        reviewed_map = {}
+        if regular_active_ids:
+            reviewed_res = await db.execute(
+                select(Flashcard.deck_id, func.count(UserCardMastery.id))
+                .join(UserCardMastery, UserCardMastery.card_id == Flashcard.id)
+                .where(
+                    Flashcard.deck_id.in_(regular_active_ids),
+                    UserCardMastery.user_id == user_id,
+                    UserCardMastery.state > 0,
+                    UserCardMastery.last_review.isnot(None),
+                    or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None))
+                )
+                .group_by(Flashcard.deck_id)
             )
-            .group_by(Flashcard.deck_id)
-        )
-        reviewed_map = {row[0]: row[1] for row in reviewed_res.all()}
+            reviewed_map = {row[0]: row[1] for row in reviewed_res.all()}
 
         # Batch Query 3: Due Recall (thẻ hiện đang đến hạn cần ôn tập: due <= now_naive)
-        due_res = await db.execute(
-            select(Flashcard.deck_id, func.count(UserCardMastery.id))
-            .join(UserCardMastery, UserCardMastery.card_id == Flashcard.id)
-            .where(
-                Flashcard.deck_id.in_(active_deck_ids),
-                UserCardMastery.user_id == user_id,
-                UserCardMastery.state > 0,
-                UserCardMastery.last_review.isnot(None),
-                UserCardMastery.due <= now_naive,
-                or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None))
+        due_recall_map = {}
+        if regular_active_ids:
+            due_res = await db.execute(
+                select(Flashcard.deck_id, func.count(UserCardMastery.id))
+                .join(UserCardMastery, UserCardMastery.card_id == Flashcard.id)
+                .where(
+                    Flashcard.deck_id.in_(regular_active_ids),
+                    UserCardMastery.user_id == user_id,
+                    UserCardMastery.state > 0,
+                    UserCardMastery.last_review.isnot(None),
+                    UserCardMastery.due <= now_naive,
+                    or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None))
+                )
+                .group_by(Flashcard.deck_id)
             )
-            .group_by(Flashcard.deck_id)
-        )
-        due_recall_map = {row[0]: row[1] for row in due_res.all()}
+            due_recall_map = {row[0]: row[1] for row in due_res.all()}
 
         # Batch Query 4: Streak counts
         goals_res = await db.execute(
@@ -129,33 +139,37 @@ async def get_roadmap_decks(request: Request, db: AsyncSession = Depends(get_db)
                 UserPracticeStats.card_id.isnot(None)
             )
         )
-        reinforced_res = await db.execute(
-            select(Flashcard.deck_id, func.count(func.distinct(Flashcard.id)))
-            .join(UserPracticeStats, UserPracticeStats.card_id == Flashcard.id)
-            .where(
-                Flashcard.deck_id.in_(active_deck_ids),
-                UserPracticeStats.user_id == user_id,
-                UserPracticeStats.practice_mode == 'hybrid_drill',
-                Flashcard.id.not_in(reviewed_card_sub)
+        reinforced_map = {}
+        if regular_active_ids:
+            reinforced_res = await db.execute(
+                select(Flashcard.deck_id, func.count(func.distinct(Flashcard.id)))
+                .join(UserPracticeStats, UserPracticeStats.card_id == Flashcard.id)
+                .where(
+                    Flashcard.deck_id.in_(regular_active_ids),
+                    UserPracticeStats.user_id == user_id,
+                    UserPracticeStats.practice_mode == 'hybrid_drill',
+                    Flashcard.id.not_in(reviewed_card_sub)
+                )
+                .group_by(Flashcard.deck_id)
             )
-            .group_by(Flashcard.deck_id)
-        )
-        reinforced_map = {row[0]: row[1] for row in reinforced_res.all()}
+            reinforced_map = {row[0]: row[1] for row in reinforced_res.all()}
 
         # Batch Query 6: Practiced cards (Quiz: practice_mode != 'hybrid_drill', not reviewed, not hybrid)
-        practiced_res = await db.execute(
-            select(Flashcard.deck_id, func.count(func.distinct(Flashcard.id)))
-            .join(UserPracticeStats, UserPracticeStats.card_id == Flashcard.id)
-            .where(
-                Flashcard.deck_id.in_(active_deck_ids),
-                UserPracticeStats.user_id == user_id,
-                UserPracticeStats.practice_mode != 'hybrid_drill',
-                Flashcard.id.not_in(reviewed_card_sub),
-                Flashcard.id.not_in(hybrid_card_sub)
+        practiced_map = {}
+        if regular_active_ids:
+            practiced_res = await db.execute(
+                select(Flashcard.deck_id, func.count(func.distinct(Flashcard.id)))
+                .join(UserPracticeStats, UserPracticeStats.card_id == Flashcard.id)
+                .where(
+                    Flashcard.deck_id.in_(regular_active_ids),
+                    UserPracticeStats.user_id == user_id,
+                    UserPracticeStats.practice_mode != 'hybrid_drill',
+                    Flashcard.id.not_in(reviewed_card_sub),
+                    Flashcard.id.not_in(hybrid_card_sub)
+                )
+                .group_by(Flashcard.deck_id)
             )
-            .group_by(Flashcard.deck_id)
-        )
-        practiced_map = {row[0]: row[1] for row in practiced_res.all()}
+            practiced_map = {row[0]: row[1] for row in practiced_res.all()}
 
         # Batch Query 7: Previewed cards (Speed Skim: not reviewed, not hybrid, not practiced)
         any_practice_sub = (
@@ -174,21 +188,78 @@ async def get_roadmap_decks(request: Request, db: AsyncSession = Depends(get_db)
                 UserAnswer.card_id.isnot(None)
             )
         )
-        previewed_res = await db.execute(
-            select(Flashcard.deck_id, func.count(func.distinct(Flashcard.id)))
-            .outerjoin(UserCardMastery, and_(UserCardMastery.card_id == Flashcard.id, UserCardMastery.user_id == user_id))
-            .where(
-                Flashcard.deck_id.in_(active_deck_ids),
-                or_(
-                    UserCardMastery.last_answered.isnot(None),
-                    Flashcard.id.in_(skim_sub)
-                ),
-                Flashcard.id.not_in(reviewed_card_sub),
-                Flashcard.id.not_in(any_practice_sub)
+        previewed_map = {}
+        if regular_active_ids:
+            previewed_res = await db.execute(
+                select(Flashcard.deck_id, func.count(func.distinct(Flashcard.id)))
+                .outerjoin(UserCardMastery, and_(UserCardMastery.card_id == Flashcard.id, UserCardMastery.user_id == user_id))
+                .where(
+                    Flashcard.deck_id.in_(regular_active_ids),
+                    or_(
+                        UserCardMastery.last_answered.isnot(None),
+                        Flashcard.id.in_(skim_sub)
+                    ),
+                    Flashcard.id.not_in(reviewed_card_sub),
+                    Flashcard.id.not_in(any_practice_sub)
+                )
+                .group_by(Flashcard.deck_id)
             )
-            .group_by(Flashcard.deck_id)
-        )
-        previewed_map = {row[0]: row[1] for row in previewed_res.all()}
+            previewed_map = {row[0]: row[1] for row in previewed_res.all()}
+
+        for sd in slave_active_decks:
+            s_cids = await get_deck_card_ids(db, sd)
+            total_map[sd.id] = len(s_cids)
+            if not s_cids:
+                continue
+            reviewed_map[sd.id] = int((await db.scalar(
+                select(func.count(UserCardMastery.id)).where(
+                    UserCardMastery.card_id.in_(s_cids),
+                    UserCardMastery.user_id == user_id,
+                    UserCardMastery.state > 0,
+                    UserCardMastery.last_review.isnot(None),
+                    or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
+                )
+            )) or 0)
+            due_recall_map[sd.id] = int((await db.scalar(
+                select(func.count(UserCardMastery.id)).where(
+                    UserCardMastery.card_id.in_(s_cids),
+                    UserCardMastery.user_id == user_id,
+                    UserCardMastery.state > 0,
+                    UserCardMastery.last_review.isnot(None),
+                    UserCardMastery.due <= now_naive,
+                    or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
+                )
+            )) or 0)
+            reinforced_map[sd.id] = int((await db.scalar(
+                select(func.count(func.distinct(UserPracticeStats.card_id))).where(
+                    UserPracticeStats.card_id.in_(s_cids),
+                    UserPracticeStats.user_id == user_id,
+                    UserPracticeStats.practice_mode == 'hybrid_drill',
+                    UserPracticeStats.card_id.not_in(reviewed_card_sub),
+                )
+            )) or 0)
+            practiced_map[sd.id] = int((await db.scalar(
+                select(func.count(func.distinct(UserPracticeStats.card_id))).where(
+                    UserPracticeStats.card_id.in_(s_cids),
+                    UserPracticeStats.user_id == user_id,
+                    UserPracticeStats.practice_mode != 'hybrid_drill',
+                    UserPracticeStats.card_id.not_in(reviewed_card_sub),
+                    UserPracticeStats.card_id.not_in(hybrid_card_sub),
+                )
+            )) or 0)
+            previewed_map[sd.id] = int((await db.scalar(
+                select(func.count(func.distinct(Flashcard.id)))
+                .outerjoin(UserCardMastery, and_(UserCardMastery.card_id == Flashcard.id, UserCardMastery.user_id == user_id))
+                .where(
+                    Flashcard.id.in_(s_cids),
+                    or_(
+                        UserCardMastery.last_answered.isnot(None),
+                        Flashcard.id.in_(skim_sub),
+                    ),
+                    Flashcard.id.not_in(reviewed_card_sub),
+                    Flashcard.id.not_in(any_practice_sub),
+                )
+            )) or 0)
 
         for deck in decks:
             u_sett = user_setts_map.get(deck.id, {})

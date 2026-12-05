@@ -147,3 +147,24 @@ class UserSettingsUpdateRequest(BaseModel):
         extra = "allow"
 
 
+class CreateSlaveDeckRequest(BaseModel):
+    title: str
+    description: Optional[str] = None
+    mode: str = "static"  # "static" | "dynamic"
+    card_ids: Optional[List[int]] = None
+    filter_rules: Optional[Dict[str, Any]] = None
+    is_public: Optional[bool] = None
+
+
+class LinkCardsRequest(BaseModel):
+    card_ids: List[int]
+
+
+class MergeDecksToMasterRequest(BaseModel):
+    source_deck_ids: List[int]
+    target_title: str
+    description: Optional[str] = None
+    keep_sources_as_slaves: bool = True
+
+
+

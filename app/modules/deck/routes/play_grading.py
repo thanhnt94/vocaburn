@@ -399,11 +399,15 @@ async def record_answer(request: Request, data: dict, background_tasks: Backgrou
                     UserAnswer.card_id
                 ).subquery()
 
+                from app.modules.deck.models import FlashcardDeck
+                from app.modules.deck.services.deck_resolver import build_deck_cards_where
+                goal_deck_obj = await db.get(FlashcardDeck, goal.deck_id)
+                goal_card_where = build_deck_cards_where(goal_deck_obj) if goal_deck_obj else (Flashcard.deck_id == goal.deck_id)
                 count_today_res = await db.execute(
                     select(func.count(first_answers.c.card_id))
                     .join(Flashcard, Flashcard.id == first_answers.c.card_id)
                     .where(
-                        Flashcard.deck_id == goal.deck_id,
+                        goal_card_where,
                         first_answers.c.first_answered_at >= today_start_utc,
                         first_answers.c.card_id != card_id
                     )

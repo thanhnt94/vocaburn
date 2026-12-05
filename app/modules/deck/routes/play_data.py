@@ -43,7 +43,9 @@ def format_utc_iso(dt):
 async def compute_deck_content_version(db: AsyncSession, deck_id: int, deck) -> str:
     """Compute a fast fingerprint of deck cards + settings so client IndexedDB auto-invalidates on any edit."""
     from app.modules.deck.models import Flashcard
+    from app.modules.deck.services.deck_resolver import build_deck_cards_where
     import orjson
+    where_clause = build_deck_cards_where(deck) if deck is not None else (Flashcard.deck_id == deck_id)
     res = await db.execute(
         select(
             func.count(Flashcard.id),
@@ -56,7 +58,7 @@ async def compute_deck_content_version(db: AsyncSession, deck_id: int, deck) -> 
                 0
             ),
             func.coalesce(func.sum(func.coalesce(Flashcard.order_num, 0)), 0)
-        ).where(Flashcard.deck_id == deck_id)
+        ).where(where_clause)
     )
     cnt, total_len, order_sum = res.one()
     ps_bytes = len(orjson.dumps(deck.practice_settings or {})) if getattr(deck, "practice_settings", None) else 0
@@ -85,9 +87,16 @@ async def get_deck_data(request: Request, deck_id: int, db: AsyncSession = Depen
     if not deck.is_public and deck.creator_id != user_id and user_id != 1 and not is_collaborator and not is_admin:
         return JSONResponse(status_code=403, content={"error": "This is a private deck"})
     
-    from app.modules.deck.models import Flashcard, UserDeckSettings
-    c_count_res = await db.execute(select(func.count(Flashcard.id)).where(Flashcard.deck_id == deck_id))
-    c_count = c_count_res.scalar()
+    from app.modules.deck.models import Flashcard, FlashcardDeck, UserDeckSettings
+    from app.modules.deck.services.deck_resolver import get_deck_card_count, is_slave_deck
+    c_count = await get_deck_card_count(db, deck)
+
+    master_title = None
+    if getattr(deck, "master_deck_id", None):
+        master_title = (await db.execute(select(FlashcardDeck.title).where(FlashcardDeck.id == deck.master_deck_id))).scalar_one_or_none()
+    slave_count = int((await db.execute(
+        select(func.count(FlashcardDeck.id)).where(FlashcardDeck.master_deck_id == deck_id, FlashcardDeck.deck_type == "slave")
+    )).scalar() or 0)
 
     user_settings_res = await db.execute(
         select(UserDeckSettings.settings).where(
@@ -195,7 +204,13 @@ async def get_deck_data(request: Request, deck_id: int, db: AsyncSession = Depen
         "practice_settings": deck.practice_settings or {},
         "study_defaults": (deck.practice_settings or {}).get("study_defaults", {}),
         "default_mode": (deck.practice_settings or {}).get("study_defaults", {}).get("learning_mode", "fsrs"),
-        "recent_attempts": recent_attempts
+        "recent_attempts": recent_attempts,
+        "deck_type": getattr(deck, "deck_type", "standard") or "standard",
+        "master_deck_id": getattr(deck, "master_deck_id", None),
+        "master_title": master_title,
+        "slave_count": slave_count,
+        "slave_mode": ("dynamic" if getattr(deck, "slave_filter_json", None) else "static") if is_slave_deck(deck) else None,
+        "slave_filter_json": getattr(deck, "slave_filter_json", None),
     }
 
 def migrate_practice_settings(settings: Optional[dict]) -> dict:
@@ -253,11 +268,25 @@ async def get_quick_play_data(request: Request, db: AsyncSession = Depends(get_d
             "user_all_time_time": 0
         }
         
-    # 2. Fetch all cards of these decks
-    from app.modules.deck.models import Flashcard
-    card_stmt = select(Flashcard).where(Flashcard.deck_id.in_(deck_ids))
-    card_res = await db.execute(card_stmt)
-    cards = card_res.scalars().all()
+    # 2. Fetch all cards of these decks (resolving both standard/master and slave decks)
+    from app.modules.deck.models import Flashcard, FlashcardDeck
+    from app.modules.deck.services.deck_resolver import get_deck_cards, is_slave_deck
+    deck_objs = (await db.execute(select(FlashcardDeck).where(FlashcardDeck.id.in_(deck_ids)))).scalars().all()
+    reg_ids = [d.id for d in deck_objs if not is_slave_deck(d)]
+    cards = []
+    if reg_ids:
+        card_res = await db.execute(select(Flashcard).where(Flashcard.deck_id.in_(reg_ids)))
+        cards.extend(card_res.scalars().all())
+    for sd in [d for d in deck_objs if is_slave_deck(d)]:
+        cards.extend(await get_deck_cards(db, sd))
+    # Deduplicate by card.id in case both master and slave are active
+    seen_cids = set()
+    unique_cards = []
+    for c in cards:
+        if c.id not in seen_cids:
+            seen_cids.add(c.id)
+            unique_cards.append(c)
+    cards = unique_cards
     
     if not cards:
         return {
@@ -462,7 +491,9 @@ async def get_deck_play_data(
         return JSONResponse(status_code=404, content={"error": "Deck not found"})
 
     # Fetch cards directly via lightweight column projection (10x faster and 80% less memory than ORM hydration)
-    card_stmt = select(
+    from app.modules.deck.models import DeckCardLink
+    from app.modules.deck.services.deck_resolver import build_deck_cards_where, is_static_slave
+    card_cols = (
         Flashcard.id,
         Flashcard.content,
         Flashcard.back,
@@ -474,7 +505,20 @@ async def get_deck_play_data(
         Flashcard.back_img,
         Flashcard.others,
         Flashcard.formulas,
-    ).where(Flashcard.deck_id == deck_id).order_by(func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc())
+    )
+    if is_static_slave(deck):
+        card_stmt = (
+            select(*card_cols)
+            .join(DeckCardLink, DeckCardLink.card_id == Flashcard.id)
+            .where(DeckCardLink.deck_id == deck_id)
+            .order_by(func.coalesce(DeckCardLink.order_num, 2147483647).asc(), DeckCardLink.id.asc())
+        )
+    else:
+        card_stmt = (
+            select(*card_cols)
+            .where(build_deck_cards_where(deck))
+            .order_by(func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc())
+        )
     card_res = await db.execute(card_stmt)
     deck_cards = list(card_res.all())
     card_original_index_map = {c.id: idx + 1 for idx, c in enumerate(deck_cards)}
@@ -594,14 +638,12 @@ async def get_deck_play_data(
     if user_id and source_cards:
         scope_cards_base = list(source_cards)
         card_ids_set = {c.id for c in source_cards}
-        mastery_stmt = select(UserCardMastery).join(
-            Flashcard, UserCardMastery.card_id == Flashcard.id
-        ).where(
+        mastery_stmt = select(UserCardMastery).where(
             UserCardMastery.user_id == user_id,
-            Flashcard.deck_id == deck_id
+            UserCardMastery.card_id.in_(card_ids_set)
         )
         mastery_res = await db.execute(mastery_stmt)
-        mastery_records = {m.card_id: m for m in mastery_res.scalars().all() if m.card_id in card_ids_set}
+        mastery_records = {m.card_id: m for m in mastery_res.scalars().all()}
 
         # Query cards already drilled in hybrid mode (drill_correct >= 1)
         drilled_card_ids = set()
@@ -1220,10 +1262,12 @@ async def get_deck_play_state(
             select(UserGamification.xp).where(UserGamification.user_id == user_id)
         )).scalar() or 0
 
+        from app.modules.deck.services.deck_resolver import build_deck_cards_where
+        deck_card_where = build_deck_cards_where(deck)
         m_rows = (await db.execute(
             select(UserCardMastery).join(Flashcard, UserCardMastery.card_id == Flashcard.id).where(
                 UserCardMastery.user_id == user_id,
-                Flashcard.deck_id == deck_id
+                deck_card_where
             )
         )).scalars().all()
         mastery_records = {m.card_id: m for m in m_rows}
@@ -1231,7 +1275,7 @@ async def get_deck_play_state(
         p_rows = (await db.execute(
             select(UserPracticeStats).join(Flashcard, UserPracticeStats.card_id == Flashcard.id).where(
                 UserPracticeStats.user_id == user_id,
-                Flashcard.deck_id == deck_id
+                deck_card_where
             )
         )).scalars().all()
         practice_records = {}

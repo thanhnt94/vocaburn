@@ -26,12 +26,17 @@ class FlashcardDeck(Base):
     is_active = Column(Boolean, default=True)
     is_public = Column(Boolean, default=True, nullable=False, server_default='1')
     practice_settings = Column(JSON, nullable=True) # Default creator configurations for practice modes
+    deck_type = Column(String(20), default="standard", nullable=False, server_default='standard', index=True) # standard | master | slave
+    master_deck_id = Column(Integer, ForeignKey("flashcard_decks.id", ondelete="SET NULL"), nullable=True, index=True)
+    slave_filter_json = Column(JSON, nullable=True) # Dynamic filter definition when slave_mode == 'dynamic'
     created_at = Column(DateTime, default=datetime.utcnow)
     
     category = relationship("Category", back_populates="decks")
     cards = relationship("Flashcard", back_populates="deck", cascade="all, delete-orphan", order_by="func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc()")
     tags = relationship("Tag", secondary="deck_tags", back_populates="decks")
     collaborators = relationship("DeckCollaborator", back_populates="deck", cascade="all, delete-orphan")
+    master_deck = relationship("FlashcardDeck", remote_side=[id], backref=backref("slave_decks", lazy="selectin"))
+    card_links = relationship("DeckCardLink", back_populates="deck", cascade="all, delete-orphan", order_by="func.coalesce(DeckCardLink.order_num, 2147483647).asc(), DeckCardLink.id.asc()")
 
 class Flashcard(Base):
     __tablename__ = "flashcards"
@@ -318,3 +323,19 @@ class FolderDeck(Base):
 
     folder = relationship("Folder", back_populates="folder_decks")
     deck = relationship("FlashcardDeck")
+
+
+class DeckCardLink(Base):
+    __tablename__ = "deck_card_links"
+    __table_args__ = (
+        UniqueConstraint("deck_id", "card_id", name="uq_deck_card_link"),
+        Index("ix_deck_card_links_deck_order", "deck_id", "order_num"),
+    )
+    id = Column(Integer, primary_key=True, index=True)
+    deck_id = Column(Integer, ForeignKey("flashcard_decks.id", ondelete="CASCADE"), nullable=False, index=True)
+    card_id = Column(Integer, ForeignKey("flashcards.id", ondelete="CASCADE"), nullable=False, index=True)
+    order_num = Column(Integer, nullable=True)
+    added_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    deck = relationship("FlashcardDeck", back_populates="card_links")
+    card = relationship("Flashcard")

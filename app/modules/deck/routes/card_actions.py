@@ -103,10 +103,13 @@ async def toggle_card_star(request: Request, card_id: int, data: dict, db: Async
 
 @router.get("/{deck_id}/notes")
 async def get_deck_notes(request: Request, deck_id: int, db: AsyncSession = Depends(get_db)):
-    from app.modules.deck.models import UserCardNote, Flashcard
+    from app.modules.deck.models import UserCardNote, Flashcard, FlashcardDeck
+    from app.modules.deck.services.deck_resolver import build_deck_cards_where
     user_id = AuthService.get_user_id(request)
+    deck_obj = await db.get(FlashcardDeck, deck_id)
+    deck_where = build_deck_cards_where(deck_obj) if deck_obj else (Flashcard.deck_id == deck_id)
     result = await db.execute(
-        select(UserCardNote).join(Flashcard).where(UserCardNote.user_id == user_id, Flashcard.deck_id == deck_id)
+        select(UserCardNote).join(Flashcard).where(UserCardNote.user_id == user_id, deck_where)
     )
     notes = result.scalars().all()
     return {n.card_id: n.content for n in notes}

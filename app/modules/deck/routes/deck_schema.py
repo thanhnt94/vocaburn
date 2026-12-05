@@ -36,7 +36,8 @@ async def get_deck_columns_overview(deck_id: int, db: AsyncSession = Depends(get
         return JSONResponse(status_code=404, content={"error": "Deck not found"})
         
     from app.modules.deck.models import Flashcard
-    res = await db.execute(select(Flashcard).where(Flashcard.deck_id == deck_id))
+    from app.modules.deck.services.deck_resolver import build_deck_cards_where
+    res = await db.execute(select(Flashcard).where(build_deck_cards_where(deck)))
     cards = res.scalars().all()
     total_cards = len(cards)
     
@@ -109,12 +110,11 @@ async def get_deck_sub_lessons(
         return JSONResponse(status_code=404, content={"error": "Deck not found"})
         
     from app.modules.deck.models import Flashcard, UserCardMastery
+    from app.modules.deck.services.deck_resolver import build_deck_cards_where, get_deck_card_count
+    deck_where = build_deck_cards_where(deck)
 
     # 1. Fast card count first (avoids loading all JSON blobs when cached or computing groups in SQL)
-    cnt_res = await db.execute(
-        select(func.count(Flashcard.id)).where(Flashcard.deck_id == deck_id)
-    )
-    total_cards = cnt_res.scalar() or 0
+    total_cards = await get_deck_card_count(db, deck)
 
     # 2. Extract practice_settings configuration
     practice_settings = deck.practice_settings or {}
@@ -185,7 +185,7 @@ async def get_deck_sub_lessons(
             ]
             if extract_exprs:
                 t_res = await db.execute(
-                    select(Flashcard.question_type, *extract_exprs).where(Flashcard.deck_id == deck_id)
+                    select(Flashcard.question_type, *extract_exprs).where(deck_where)
                 )
                 for row in t_res.all():
                     if row[0]:
@@ -198,7 +198,7 @@ async def get_deck_sub_lessons(
                                 col_distinct_map.setdefault(col_k, set()).add(val_str)
             else:
                 t_res = await db.execute(
-                    select(Flashcard.question_type).where(Flashcard.deck_id == deck_id).distinct()
+                    select(Flashcard.question_type).where(deck_where).distinct()
                 )
                 for (qt,) in t_res.all():
                     if qt:
@@ -206,7 +206,7 @@ async def get_deck_sub_lessons(
         else:
             res = await db.execute(
                 select(Flashcard.others, Flashcard.question_type)
-                .where(Flashcard.deck_id == deck_id)
+                .where(deck_where)
             )
             for c_others, c_qtype in res.all():
                 if c_qtype:
@@ -324,7 +324,7 @@ async def get_deck_sub_lessons(
                         UserCardMastery.user_id == user_id
                     )
                 )
-                .where(Flashcard.deck_id == deck_id)
+                .where(deck_where)
                 .group_by(group_expr)
             )
         else:
@@ -337,7 +337,7 @@ async def get_deck_sub_lessons(
                     func.literal(0).label("due_cnt"),
                 )
                 .select_from(Flashcard)
-                .where(Flashcard.deck_id == deck_id)
+                .where(deck_where)
                 .group_by(group_expr)
             )
 
@@ -439,10 +439,13 @@ async def get_sub_lesson_card_values(
     if not col:
         return {"column": column, "values": {}}
 
-    from app.modules.deck.models import Flashcard
+    from app.modules.deck.models import Flashcard, FlashcardDeck
+    from app.modules.deck.services.deck_resolver import build_deck_cards_where
+    deck_obj = await db.get(FlashcardDeck, deck_id)
+    deck_where = build_deck_cards_where(deck_obj) if deck_obj else (Flashcard.deck_id == deck_id)
     rows = (await db.execute(
         select(Flashcard.id, Flashcard.content, Flashcard.back, Flashcard.others)
-        .where(Flashcard.deck_id == deck_id)
+        .where(deck_where)
     )).all()
 
     values = {}
@@ -554,7 +557,8 @@ async def rename_deck_column(request: Request, deck_id: int, payload: dict, db: 
         flag_modified(deck, "practice_settings")
         
     from app.modules.deck.models import Flashcard
-    res = await db.execute(select(Flashcard).where(Flashcard.deck_id == deck_id))
+    from app.modules.deck.services.deck_resolver import build_deck_cards_where
+    res = await db.execute(select(Flashcard).where(build_deck_cards_where(deck)))
     cards = res.scalars().all()
     for c in cards:
         if c.others and isinstance(c.others, dict) and old_name in c.others:
@@ -604,7 +608,8 @@ async def delete_deck_column(request: Request, deck_id: int, payload: dict, db: 
         flag_modified(deck, "practice_settings")
         
     from app.modules.deck.models import Flashcard
-    res = await db.execute(select(Flashcard).where(Flashcard.deck_id == deck_id))
+    from app.modules.deck.services.deck_resolver import build_deck_cards_where
+    res = await db.execute(select(Flashcard).where(build_deck_cards_where(deck)))
     cards = res.scalars().all()
     for c in cards:
         if c.others and isinstance(c.others, dict) and col_name in c.others:

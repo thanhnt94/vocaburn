@@ -30,7 +30,11 @@ async def get_practice_stats(request: Request, deck_id: Optional[int] = None, db
     ).where(UserPracticeStats.user_id == user_id)
     
     if deck_id:
-        query = query.join(Flashcard, UserPracticeStats.card_id == Flashcard.id).where(Flashcard.deck_id == deck_id)
+        from app.modules.deck.models import FlashcardDeck
+        from app.modules.deck.services.deck_resolver import build_deck_cards_where
+        deck_obj = await db.get(FlashcardDeck, deck_id)
+        deck_where = build_deck_cards_where(deck_obj) if deck_obj else (Flashcard.deck_id == deck_id)
+        query = query.join(Flashcard, UserPracticeStats.card_id == Flashcard.id).where(deck_where)
         
     query = query.group_by(UserPracticeStats.practice_mode)
     res = await db.execute(query)
@@ -512,16 +516,19 @@ async def get_deck_mastery(deck_id: int, request: Request, db: AsyncSession = De
         raise HTTPException(status_code=401, detail="Unauthorized")
     user_id = user.id
     
-    # Count total cards in the deck
-    c_count_res = await db.execute(select(func.count(Flashcard.id)).where(Flashcard.deck_id == deck_id))
-    total_cards_raw = c_count_res.scalar() or 0
+    # Count total cards in the deck (supports Standard, Master, and Slave decks)
+    from app.modules.deck.models import FlashcardDeck
+    from app.modules.deck.services.deck_resolver import build_deck_cards_where, get_deck_card_count
+    deck_obj = await db.get(FlashcardDeck, deck_id)
+    deck_where = build_deck_cards_where(deck_obj) if deck_obj else (Flashcard.deck_id == deck_id)
+    total_cards_raw = await get_deck_card_count(db, deck_obj) if deck_obj else 0
     
     # Count ignored cards in the deck
     ignored_res = await db.execute(
         select(func.count(UserCardMastery.id))
         .join(Flashcard, UserCardMastery.card_id == Flashcard.id)
         .where(
-            Flashcard.deck_id == deck_id,
+            deck_where,
             UserCardMastery.user_id == user_id,
             UserCardMastery.is_ignored == True
         )
@@ -541,7 +548,7 @@ async def get_deck_mastery(deck_id: int, request: Request, db: AsyncSession = De
         UserCardMastery.last_review
     ).join(Flashcard, UserCardMastery.card_id == Flashcard.id)\
      .where(
-         Flashcard.deck_id == deck_id,
+         deck_where,
          UserCardMastery.user_id == user_id,
          or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None))
      )

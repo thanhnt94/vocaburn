@@ -88,6 +88,51 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
     from app.modules.gamification.interface import GamificationInterface
     from app.modules.notification.interface import NotificationInterface
     from app.modules.deck.utils import check_has_practice_setup
+    from app.modules.deck.services.deck_resolver import get_deck_card_counts_map, get_deck_card_ids, is_slave_deck
+
+    async def enrich_slave_and_hierarchy(decks_list, counts_map, mastery_map):
+        slave_decks = [d for d in decks_list if is_slave_deck(d)]
+        for sd in slave_decks:
+            s_card_ids = await get_deck_card_ids(db, sd)
+            counts_map[sd.id] = len(s_card_ids)
+            if s_card_ids:
+                m_res = await db.execute(
+                    select(
+                        func.count(UserCardMastery.id),
+                        func.sum(case((UserCardMastery.box_level >= 4, 1), else_=0)),
+                    ).where(
+                        UserCardMastery.user_id == user_id_int,
+                        UserCardMastery.card_id.in_(s_card_ids),
+                        or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
+                    )
+                )
+                m_row = m_res.first()
+                mastery_map[sd.id] = {
+                    "learned": int((m_row[0] if m_row else 0) or 0),
+                    "mastered": int((m_row[1] if m_row else 0) or 0),
+                }
+            else:
+                mastery_map[sd.id] = {"learned": 0, "mastered": 0}
+
+        all_ids = {d.id for d in decks_list}
+        master_ids = {d.master_deck_id for d in slave_decks if d.master_deck_id}
+        master_titles_map = {d.id: d.title for d in decks_list if d.id in master_ids}
+        missing_masters = master_ids - set(master_titles_map.keys())
+        if missing_masters:
+            mt_res = await db.execute(select(FlashcardDeck.id, FlashcardDeck.title).where(FlashcardDeck.id.in_(missing_masters)))
+            for mid, mtitle in mt_res.all():
+                master_titles_map[mid] = mtitle
+
+        slave_counts_map = {}
+        if all_ids:
+            sc_res = await db.execute(
+                select(FlashcardDeck.master_deck_id, func.count(FlashcardDeck.id))
+                .where(FlashcardDeck.master_deck_id.in_(all_ids), FlashcardDeck.deck_type == "slave")
+                .group_by(FlashcardDeck.master_deck_id)
+            )
+            for mid, cnt in sc_res.all():
+                slave_counts_map[mid] = int(cnt or 0)
+        return master_titles_map, slave_counts_map
 
     # Query B: Created Decks (creator_id == user_id_int)
     query_b = select(
@@ -129,12 +174,15 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
             creator_map = {row[0]: row[1] for row in res_users.all()}
         mastery_map = {row[0]: {"learned": row[1] or 0, "mastered": row[2] or 0} for row in res_mastery.all()}
         user_settings_map = {row[0]: row[1] for row in res_user_settings.all() if row[1]}
+        b_decks = [row[0] for row in b_rows]
+        counts_map = {row[0].id: (row[1] or 0) for row in b_rows}
+        master_titles_map, slave_counts_map = await enrich_slave_and_hierarchy(b_decks, counts_map, mastery_map)
         
         created_decks_data = []
         for row in b_rows:
-            q, count = row
+            q, _ = row
             prog = mastery_map.get(q.id, {"learned": 0, "mastered": 0})
-            total_cnt = count or 0
+            total_cnt = counts_map.get(q.id, 0)
             learned_cnt = prog.get("learned", 0)
             mastered_cnt = prog.get("mastered", 0)
             pct = round((learned_cnt / total_cnt) * 100) if total_cnt > 0 else 0
@@ -167,7 +215,13 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
                 "learned_count": learned_cnt,
                 "mastered_count": mastered_cnt,
                 "progress_percent": pct,
-                "last_studied_at": None
+                "last_studied_at": None,
+                "deck_type": getattr(q, "deck_type", "standard") or "standard",
+                "master_deck_id": getattr(q, "master_deck_id", None),
+                "master_title": master_titles_map.get(q.master_deck_id) if getattr(q, "master_deck_id", None) else None,
+                "slave_count": slave_counts_map.get(q.id, 0),
+                "slave_mode": ("dynamic" if getattr(q, "slave_filter_json", None) else "static") if getattr(q, "deck_type", "") == "slave" else None,
+                "slave_filter_json": getattr(q, "slave_filter_json", None),
             }
             created_decks_data.append(deck_dict)
         return {
@@ -273,10 +327,13 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
 
     mastery_map = {row[0]: {"learned": row[1] or 0, "mastered": row[2] or 0} for row in res_mastery.all()}
     user_settings_map = {row[0]: row[1] for row in res_user_settings.all() if row[1]}
+    all_deck_objs = [row[0] for row in (a_rows + b_rows + c_rows) if row[0] is not None]
+    counts_map = {row[0].id: (row[1] or 0) for row in (a_rows + b_rows + c_rows) if row[0] is not None}
+    master_titles_map, slave_counts_map = await enrich_slave_and_hierarchy(all_deck_objs, counts_map, mastery_map)
 
     def format_deck_item(q, count, last_studied=None):
         prog = mastery_map.get(q.id, {"learned": 0, "mastered": 0})
-        total_cnt = count or 0
+        total_cnt = counts_map.get(q.id, count or 0)
         learned_cnt = prog.get("learned", 0)
         mastered_cnt = prog.get("mastered", 0)
         pct = round((learned_cnt / total_cnt) * 100) if total_cnt > 0 else 0
@@ -310,7 +367,13 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
             "mastered_count": mastered_cnt,
             "progress_percent": pct,
             "created_at": q.created_at.isoformat() if q.created_at else None,
-            "last_studied_at": last_studied.isoformat() if last_studied else None
+            "last_studied_at": last_studied.isoformat() if last_studied else None,
+            "deck_type": getattr(q, "deck_type", "standard") or "standard",
+            "master_deck_id": getattr(q, "master_deck_id", None),
+            "master_title": master_titles_map.get(q.master_deck_id) if getattr(q, "master_deck_id", None) else None,
+            "slave_count": slave_counts_map.get(q.id, 0),
+            "slave_mode": ("dynamic" if getattr(q, "slave_filter_json", None) else "static") if getattr(q, "deck_type", "") == "slave" else None,
+            "slave_filter_json": getattr(q, "slave_filter_json", None),
         }
 
     my_decks_data = []

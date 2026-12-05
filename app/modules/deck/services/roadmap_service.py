@@ -13,6 +13,7 @@ from app.modules.deck.models import (
     UserDeckSettings, RoadmapPipelineHistory, UserPracticeStats
 )
 from app.modules.deck.utils import fix_static_urls, migrate_practice_settings
+from app.modules.deck.services.deck_resolver import build_deck_cards_where
 
 logger = logging.getLogger(__name__)
 
@@ -21,13 +22,15 @@ class RoadmapService:
 
     @staticmethod
     async def get_deck_streak_for_user(db: AsyncSession, user_id: int, deck_id: int) -> int:
+        deck_obj = await db.get(FlashcardDeck, deck_id)
+        deck_where = build_deck_cards_where(deck_obj) if deck_obj else (Flashcard.deck_id == deck_id)
         active_dates_res = await db.execute(
             select(func.date(UserAnswer.created_at))
             .join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id)
             .join(Flashcard, UserAnswer.card_id == Flashcard.id)
             .where(
                 DeckAttempt.user_id == user_id,
-                Flashcard.deck_id == deck_id
+                deck_where
             )
             .group_by(func.date(UserAnswer.created_at))
             .order_by(func.date(UserAnswer.created_at).desc())
@@ -77,6 +80,7 @@ class RoadmapService:
         target_date_str: Optional[str] = None
     ) -> dict:
         deck_obj = await db.get(FlashcardDeck, deck_id)
+        deck_where = build_deck_cards_where(deck_obj) if deck_obj else (Flashcard.deck_id == deck_id)
         deck_practice_settings = (deck_obj.practice_settings if (deck_obj and isinstance(deck_obj.practice_settings, dict)) else {}) or (settings.get("practice_settings") if isinstance(settings.get("practice_settings"), dict) else {})
         disabled_modes = deck_practice_settings.get("disabled_modes") or []
         if not isinstance(disabled_modes, list):
@@ -106,14 +110,14 @@ class RoadmapService:
         roadmap_active = settings.get("roadmap_active", False) and isinstance(raw_pipeline, list) and len(raw_pipeline) > 0
 
         total_cards = await db.scalar(
-            select(func.count(Flashcard.id)).where(Flashcard.deck_id == deck_id)
+            select(func.count(Flashcard.id)).where(deck_where)
         ) or 0
 
         learned_cards = await db.scalar(
             select(func.count(UserCardMastery.id))
             .join(Flashcard, UserCardMastery.card_id == Flashcard.id)
             .where(
-                Flashcard.deck_id == deck_id,
+                deck_where,
                 UserCardMastery.user_id == user_id,
                 UserCardMastery.state > 0
             )
@@ -148,7 +152,7 @@ class RoadmapService:
             select(func.count(min_answer_sub.c.card_id))
             .join(Flashcard, min_answer_sub.c.card_id == Flashcard.id)
             .where(
-                Flashcard.deck_id == deck_id,
+                deck_where,
                 min_answer_sub.c.min_created >= day_start,
                 min_answer_sub.c.min_created < day_end
             )
@@ -169,7 +173,7 @@ class RoadmapService:
             select(func.count(min_skim_sub.c.card_id))
             .join(Flashcard, min_skim_sub.c.card_id == Flashcard.id)
             .where(
-                Flashcard.deck_id == deck_id,
+                deck_where,
                 min_skim_sub.c.min_created >= day_start,
                 min_skim_sub.c.min_created < day_end
             )
@@ -224,7 +228,7 @@ class RoadmapService:
             .join(Flashcard, UserCardMastery.card_id == Flashcard.id)
             .outerjoin(min_answer_sub, UserCardMastery.card_id == min_answer_sub.c.card_id)
             .where(
-                Flashcard.deck_id == deck_id,
+                deck_where,
                 UserCardMastery.user_id == user_id,
                 UserCardMastery.state > 0
             )
@@ -242,7 +246,7 @@ class RoadmapService:
             .join(Flashcard, UserAnswer.card_id == Flashcard.id)
             .join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id)
             .where(
-                Flashcard.deck_id == deck_id,
+                deck_where,
                 DeckAttempt.user_id == user_id,
                 UserAnswer.created_at >= day_start,
                 UserAnswer.created_at < day_end
@@ -421,7 +425,7 @@ class RoadmapService:
                     .join(Flashcard, UserAnswer.card_id == Flashcard.id)
                     .join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id)
                     .where(
-                        Flashcard.deck_id == deck_id,
+                        deck_where,
                         DeckAttempt.user_id == user_id,
                         DeckAttempt.mode.in_(["roadmap_mcq", "roadmap_test", "mcq", "practice", "listening"]),
                         UserAnswer.created_at >= day_start,
@@ -465,7 +469,7 @@ class RoadmapService:
                     .join(Flashcard, UserAnswer.card_id == Flashcard.id)
                     .join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id)
                     .where(
-                        Flashcard.deck_id == deck_id,
+                        deck_where,
                         DeckAttempt.user_id == user_id,
                         DeckAttempt.mode.in_(["roadmap_typing", "typing", "practice"]),
                         UserAnswer.created_at >= day_start,

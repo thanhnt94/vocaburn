@@ -38,7 +38,10 @@ router = APIRouter(tags=["Deck Play"])
 @router.get("/{deck_id}/mistakes")
 async def get_deck_mistakes(request: Request, deck_id: int, db: AsyncSession = Depends(get_db)):
     user_id = AuthService.get_user_id(request)
-    from app.modules.deck.models import UserAnswer, Flashcard, DeckAttempt
+    from app.modules.deck.models import UserAnswer, Flashcard, DeckAttempt, FlashcardDeck
+    from app.modules.deck.services.deck_resolver import build_deck_cards_where
+    deck_obj = await db.get(FlashcardDeck, deck_id)
+    deck_card_where = build_deck_cards_where(deck_obj) if deck_obj else (Flashcard.deck_id == deck_id)
     result = await db.execute(
         select(Flashcard)
         .join(UserAnswer, UserAnswer.card_id == Flashcard.id)
@@ -46,7 +49,7 @@ async def get_deck_mistakes(request: Request, deck_id: int, db: AsyncSession = D
         .filter(
             DeckAttempt.user_id == user_id,
             UserAnswer.is_correct == False,
-            Flashcard.deck_id == deck_id
+            deck_card_where
         )
         .distinct()
     )
@@ -80,7 +83,9 @@ async def get_next_card(request: Request, deck_id: int, data: dict, db: AsyncSes
     random_enabled = data.get("random_enabled", False)
     scope = data.get("scope", "all")
 
-    from app.modules.deck.models import Flashcard, UserCardMastery
+    from app.modules.deck.models import Flashcard, UserCardMastery, FlashcardDeck, DeckCardLink
+    from app.modules.deck.services.deck_resolver import build_deck_cards_where, is_static_slave
+    deck_obj = await db.get(FlashcardDeck, deck_id)
     stmt = (
         select(
             Flashcard.id,
@@ -97,9 +102,19 @@ async def get_next_card(request: Request, deck_id: int, data: dict, db: AsyncSes
                 UserCardMastery.user_id == user_id
             )
         )
-        .where(Flashcard.deck_id == deck_id)
-        .order_by(func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc())
     )
+    if deck_obj and is_static_slave(deck_obj):
+        stmt = (
+            stmt.join(DeckCardLink, DeckCardLink.card_id == Flashcard.id)
+            .where(DeckCardLink.deck_id == deck_id)
+            .order_by(func.coalesce(DeckCardLink.order_num, 2147483647).asc(), DeckCardLink.id.asc())
+        )
+    else:
+        deck_card_where = build_deck_cards_where(deck_obj) if deck_obj else (Flashcard.deck_id == deck_id)
+        stmt = (
+            stmt.where(deck_card_where)
+            .order_by(func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc())
+        )
     rows = (await db.execute(stmt)).all()
     if not rows:
         return {"next_index": 0}

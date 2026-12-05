@@ -11,9 +11,16 @@ from app.core.db import get_db
 from app.modules.auth.services.auth_service import AuthService
 from app.modules.deck.services.excel_service import ExcelDeckService
 from app.modules.deck.services.deck_service import DeckService
+from app.modules.deck.services.deck_resolver import build_deck_cards_where, is_slave_deck, is_static_slave
 from app.modules.deck.services.ai_service import ai_service
-from app.modules.deck.schemas import DeckSchema, CardSchema
-from app.modules.deck.models import UserDeckSettings
+from app.modules.deck.schemas import (
+    DeckSchema,
+    CardSchema,
+    CreateSlaveDeckRequest,
+    LinkCardsRequest,
+    MergeDecksToMasterRequest,
+)
+from app.modules.deck.models import UserDeckSettings, FlashcardDeck, DeckCardLink
 from app.modules.deck.services.mcq_engine import MCQEngine
 from app.modules.deck.services.typing_engine import TypingEngine
 import json
@@ -313,7 +320,12 @@ async def get_deck_cards(deck_id: int, request: Request, page: int = 1, size: in
     
     search_col = request.query_params.get("search_col", "all")
     
-    query = select(Flashcard).where(Flashcard.deck_id == deck_id)
+    deck_obj = await db.get(FlashcardDeck, deck_id)
+    if not deck_obj:
+        return JSONResponse(status_code=404, content={"error": "Deck not found"})
+
+    base_where = build_deck_cards_where(deck_obj)
+    query = select(Flashcard).where(base_where)
     if search:
         if search_col == "front":
             query = query.filter(Flashcard.content.ilike(f"%{search}%"))
@@ -334,7 +346,7 @@ async def get_deck_cards(deck_id: int, request: Request, page: int = 1, size: in
                 query = query.filter(cast(Flashcard.others[search_col], String).ilike(f"%{search}%"))
         
     if filter_type == "duplicate":
-        dup_sub = select(Flashcard.content).where(Flashcard.deck_id == deck_id).group_by(Flashcard.content).having(func.count(Flashcard.id) > 1).subquery()
+        dup_sub = select(Flashcard.content).where(base_where).group_by(Flashcard.content).having(func.count(Flashcard.id) > 1).subquery()
         query = query.join(dup_sub, Flashcard.content == dup_sub.c.content)
     elif filter_type == "missing_column" and filter_col:
         if filter_col == "front":
@@ -475,7 +487,12 @@ async def archive_deck(request: Request, deck_id: int, db: AsyncSession = Depend
     attempts = result.scalars().all()
 
     # Check if user has any real study progress on this deck
-    card_id_subq = select(Flashcard.id).where(Flashcard.deck_id == deck_id)
+    deck_for_archive = await db.get(FlashcardDeck, deck_id)
+    card_id_subq = (
+        select(Flashcard.id).where(build_deck_cards_where(deck_for_archive))
+        if deck_for_archive
+        else select(Flashcard.id).where(Flashcard.deck_id == deck_id)
+    )
     has_mastery = (await db.execute(
         select(UserCardMastery.id).where(
             UserCardMastery.user_id == user_id,
@@ -532,26 +549,43 @@ async def delete_deck(request: Request, deck_id: int, db: AsyncSession = Depends
         FolderDeck, DeckTag, RoadmapPipelineHistory, DeckSession
     )
     
-    # 1. Get all card IDs belonging to this deck
-    card_ids_res = await db.execute(select(Flashcard.id).where(Flashcard.deck_id == deck_id))
-    card_ids = [r[0] for r in card_ids_res.all()]
-    
-    if card_ids:
-        # Delete contributions and likes referencing flashcards
-        contrib_ids_res = await db.execute(select(CardContribution.id).where(CardContribution.card_id.in_(card_ids)))
-        contrib_ids = [r[0] for r in contrib_ids_res.all()]
-        if contrib_ids:
-            await db.execute(delete(ContributionLike).where(ContributionLike.contribution_id.in_(contrib_ids)))
-            await db.execute(delete(CardContribution).where(CardContribution.card_id.in_(card_ids)))
+    target_deck = await db.get(FlashcardDeck, deck_id)
+    if not target_deck:
+        return JSONResponse(status_code=404, content={"error": "Deck not found"})
 
-        # Delete child records referencing flashcards
-        await db.execute(delete(UserCardMastery).where(UserCardMastery.card_id.in_(card_ids)))
-        await db.execute(delete(UserPracticeStats).where(UserPracticeStats.card_id.in_(card_ids)))
-        await db.execute(delete(UserCardNote).where(UserCardNote.card_id.in_(card_ids)))
-        await db.execute(delete(UserAnswer).where(UserAnswer.card_id.in_(card_ids)))
+    # If deleting a Slave deck, only delete its link rows & deck-level metadata (preserve Master cards & FSRS)
+    if is_slave_deck(target_deck):
+        await db.execute(delete(DeckCardLink).where(DeckCardLink.deck_id == deck_id))
+    else:
+        # 1. Get all card IDs belonging to this deck
+        card_ids_res = await db.execute(select(Flashcard.id).where(Flashcard.deck_id == deck_id))
+        card_ids = [r[0] for r in card_ids_res.all()]
         
-        # Delete flashcards
-        await db.execute(delete(Flashcard).where(Flashcard.id.in_(card_ids)))
+        if card_ids:
+            # Remove any DeckCardLink references pointing to these cards
+            await db.execute(delete(DeckCardLink).where(DeckCardLink.card_id.in_(card_ids)))
+
+            # Delete contributions and likes referencing flashcards
+            contrib_ids_res = await db.execute(select(CardContribution.id).where(CardContribution.card_id.in_(card_ids)))
+            contrib_ids = [r[0] for r in contrib_ids_res.all()]
+            if contrib_ids:
+                await db.execute(delete(ContributionLike).where(ContributionLike.contribution_id.in_(contrib_ids)))
+                await db.execute(delete(CardContribution).where(CardContribution.card_id.in_(card_ids)))
+
+            # Delete child records referencing flashcards
+            await db.execute(delete(UserCardMastery).where(UserCardMastery.card_id.in_(card_ids)))
+            await db.execute(delete(UserPracticeStats).where(UserPracticeStats.card_id.in_(card_ids)))
+            await db.execute(delete(UserCardNote).where(UserCardNote.card_id.in_(card_ids)))
+            await db.execute(delete(UserAnswer).where(UserAnswer.card_id.in_(card_ids)))
+            
+            # Delete flashcards
+            await db.execute(delete(Flashcard).where(Flashcard.id.in_(card_ids)))
+
+        # Detach any slave decks pointing to this master
+        child_slaves_res = await db.execute(select(FlashcardDeck).where(FlashcardDeck.master_deck_id == deck_id))
+        for child_slave in child_slaves_res.scalars().all():
+            child_slave.master_deck_id = None
+            child_slave.deck_type = "standard"
         
     # 2. Delete goal progress before deleting goals
     goal_ids_res = await db.execute(select(UserDeckGoal.id).where(UserDeckGoal.deck_id == deck_id))
@@ -948,3 +982,116 @@ async def delete_duplicates(request: Request, deck_id: int, db: AsyncSession = D
     await db.commit()
     
     return {"status": "ok", "deleted_count": len(duplicates)}
+
+
+# ==========================================
+# Master / Slave Deck Management Endpoints
+# ==========================================
+
+@router.post("/{master_id}/slaves")
+async def create_slave_deck_endpoint(
+    request: Request,
+    master_id: int,
+    payload: CreateSlaveDeckRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    user_id = AuthService.get_user_id(request)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    if not payload.title or not payload.title.strip():
+        return JSONResponse(status_code=400, content={"error": "Title cannot be empty"})
+
+    try:
+        slave = await DeckService.create_slave_deck(
+            db=db,
+            master_id=master_id,
+            title=payload.title,
+            creator_id=user_id,
+            description=payload.description,
+            mode=payload.mode,
+            card_ids=payload.card_ids,
+            filter_rules=payload.filter_rules,
+            is_public=payload.is_public,
+        )
+        return {
+            "status": "ok",
+            "id": slave.id,
+            "title": slave.title,
+            "deck_type": slave.deck_type,
+            "master_deck_id": slave.master_deck_id,
+        }
+    except ValueError as ve:
+        return JSONResponse(status_code=400, content={"error": str(ve)})
+    except Exception as e:
+        logger.exception("Error creating slave deck")
+        return JSONResponse(status_code=500, content={"error": str(e)})
+
+
+@router.post("/{slave_id}/cards/link")
+async def link_cards_to_slave_endpoint(
+    request: Request,
+    slave_id: int,
+    payload: LinkCardsRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    user_id = AuthService.get_user_id(request)
+    from app.modules.deck.interface import DeckInterface
+    if not await DeckInterface.check_user_deck_permission(db, slave_id, user_id):
+        return JSONResponse(status_code=403, content={"error": "No permission to edit this slave deck"})
+    try:
+        added = await DeckService.link_cards_to_slave(db, slave_id, payload.card_ids)
+        return {"status": "ok", "added": added}
+    except ValueError as ve:
+        return JSONResponse(status_code=400, content={"error": str(ve)})
+
+
+@router.delete("/{slave_id}/cards/{card_id}/unlink")
+async def unlink_card_from_slave_endpoint(
+    request: Request,
+    slave_id: int,
+    card_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    user_id = AuthService.get_user_id(request)
+    from app.modules.deck.interface import DeckInterface
+    if not await DeckInterface.check_user_deck_permission(db, slave_id, user_id):
+        return JSONResponse(status_code=403, content={"error": "No permission to edit this slave deck"})
+    try:
+        removed = await DeckService.unlink_card_from_slave(db, slave_id, card_id)
+        return {"status": "ok", "removed": removed}
+    except ValueError as ve:
+        return JSONResponse(status_code=400, content={"error": str(ve)})
+
+
+@router.post("/merge-to-master")
+async def merge_decks_to_master_endpoint(
+    request: Request,
+    payload: MergeDecksToMasterRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    user_id = AuthService.get_user_id(request)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    if not payload.target_title or not payload.target_title.strip():
+        return JSONResponse(status_code=400, content={"error": "Target title cannot be empty"})
+
+    from app.modules.deck.interface import DeckInterface
+    for did in payload.source_deck_ids:
+        if not await DeckInterface.check_user_deck_permission(db, did, user_id, allow_collaborator=False):
+            return JSONResponse(status_code=403, content={"error": f"No permission to merge deck {did}"})
+
+    try:
+        result = await DeckService.merge_decks_to_master(
+            db=db,
+            source_deck_ids=payload.source_deck_ids,
+            target_title=payload.target_title,
+            creator_id=user_id,
+            description=payload.description,
+            keep_sources_as_slaves=payload.keep_sources_as_slaves,
+        )
+        return {"status": "ok", **result}
+    except ValueError as ve:
+        return JSONResponse(status_code=400, content={"error": str(ve)})
+    except Exception as e:
+        logger.exception("Error merging decks to master")
+        return JSONResponse(status_code=500, content={"error": str(e)})

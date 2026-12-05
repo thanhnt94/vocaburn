@@ -1,8 +1,15 @@
-from sqlalchemy import func, Integer, select, case, or_
+from sqlalchemy import func, Integer, select, case, or_, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
-from app.modules.deck.models import FlashcardDeck, Flashcard, Category
+from app.modules.deck.models import FlashcardDeck, Flashcard, Category, DeckCardLink
 from app.modules.deck.schemas import DeckSchema, CardSchema
+from app.modules.deck.services.deck_resolver import (
+    get_deck_cards,
+    get_deck_card_ids,
+    get_deck_card_counts_map,
+    is_slave_deck,
+    is_static_slave,
+)
 
 class DeckService:
     @staticmethod
@@ -68,17 +75,16 @@ class DeckService:
 
     @staticmethod
     async def get_decks(db: AsyncSession, skip: int = 0, limit: int = 100):
-        from sqlalchemy import func
-        from app.modules.deck.models import Flashcard, Tag
-        
-        # Select FlashcardDeck and its card count in a single efficient query
-        stmt = select(
-            FlashcardDeck,
-            select(func.count(Flashcard.id)).where(Flashcard.deck_id == FlashcardDeck.id).scalar_subquery().label("c_count")
-        ).options(selectinload(FlashcardDeck.tags)).offset(skip).limit(limit)
-        
-        result = await db.execute(stmt)
-        return result.all()
+        stmt = (
+            select(FlashcardDeck)
+            .options(selectinload(FlashcardDeck.tags), selectinload(FlashcardDeck.master_deck))
+            .offset(skip)
+            .limit(limit)
+        )
+        res = await db.execute(stmt)
+        decks = list(res.scalars().all())
+        counts_map = await get_deck_card_counts_map(db, decks)
+        return [(d, counts_map.get(d.id, 0)) for d in decks]
 
     @staticmethod
     async def set_deck_tags(db: AsyncSession, deck_id: int, tag_names: list[str]):
@@ -126,25 +132,45 @@ class DeckService:
     async def get_deck_by_id_with_cards(db: AsyncSession, deck_id: int):
         result = await db.execute(
             select(FlashcardDeck).where(FlashcardDeck.id == deck_id).options(
-                selectinload(FlashcardDeck.cards),
                 selectinload(FlashcardDeck.tags),
-                selectinload(FlashcardDeck.category)
+                selectinload(FlashcardDeck.category),
+                selectinload(FlashcardDeck.master_deck),
             )
-        )
-        return result.scalar_one_or_none()
-
-    @staticmethod
-    async def get_deck_with_stats(db: AsyncSession, deck_id: int, user_id: int = None):
-        from app.modules.deck.models import UserAnswer, Flashcard, DeckAttempt
-        
-        result = await db.execute(
-            select(FlashcardDeck).where(FlashcardDeck.id == deck_id).options(selectinload(FlashcardDeck.cards), selectinload(FlashcardDeck.tags))
         )
         deck = result.scalar_one_or_none()
         if not deck:
             return None
-            
-        # Get all stats for this deck's cards in one go
+        if is_slave_deck(deck):
+            resolved_cards = await get_deck_cards(db, deck)
+            deck.set_committed_cards = resolved_cards  # attach helper attribute
+            from sqlalchemy.orm import attributes
+            attributes.set_committed_value(deck, "cards", resolved_cards)
+        else:
+            await db.refresh(deck, attribute_names=["cards"])
+        return deck
+
+    @staticmethod
+    async def get_deck_with_stats(db: AsyncSession, deck_id: int, user_id: int = None):
+        from app.modules.deck.models import UserAnswer, Flashcard, DeckAttempt
+        from sqlalchemy.orm import attributes
+
+        result = await db.execute(
+            select(FlashcardDeck).where(FlashcardDeck.id == deck_id).options(
+                selectinload(FlashcardDeck.tags),
+                selectinload(FlashcardDeck.master_deck),
+            )
+        )
+        deck = result.scalar_one_or_none()
+        if not deck:
+            return None
+
+        resolved_cards = await get_deck_cards(db, deck)
+        attributes.set_committed_value(deck, "cards", resolved_cards)
+        card_ids = [c.id for c in resolved_cards]
+        if not card_ids:
+            return deck
+
+        # Get all stats for this deck's effective cards in one go
         stats_query = select(
             UserAnswer.card_id,
             func.count(UserAnswer.id).label("total"),
@@ -154,7 +180,7 @@ class DeckService:
             func.sum(case((UserAnswer.rating == 2, 1), else_=0)).label("hard_count"),
             func.sum(case((UserAnswer.rating == 3, 1), else_=0)).label("good_count"),
             func.sum(case((UserAnswer.rating == 4, 1), else_=0)).label("easy_count")
-        ).join(Flashcard).where(Flashcard.deck_id == deck_id)
+        ).where(UserAnswer.card_id.in_(card_ids))
         
         if user_id:
             stats_query = stats_query.join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id).where(DeckAttempt.user_id == user_id)
@@ -262,44 +288,78 @@ class DeckService:
             progress_map = {p.goal_id: p for p in prog_res.scalars().all()}
             
         # --- BULK OPTIMIZATION QUERIES ---
-        # 1. Fetch titles and covers for all active decks
-        deck_titles_stmt = select(FlashcardDeck.id, FlashcardDeck.title, FlashcardDeck.cover_image).where(
-            FlashcardDeck.id.in_(active_deck_ids)
+        # 1. Fetch titles, covers, and deck_type metadata for all active decks
+        deck_meta_res = await db.execute(
+            select(FlashcardDeck).where(FlashcardDeck.id.in_(active_deck_ids))
         )
-        deck_titles_res = await db.execute(deck_titles_stmt)
-        deck_rows = deck_titles_res.all()
-        deck_titles_map = {row[0]: row[1] for row in deck_rows}
-        deck_covers_map = {row[0]: row[2] for row in deck_rows}
-        
-        # 2. Count total cards in decks in bulk
-        total_cards_stmt = select(Flashcard.deck_id, func.count(Flashcard.id)).where(
-            Flashcard.deck_id.in_(active_deck_ids)
-        ).group_by(Flashcard.deck_id)
-        total_cards_res = await db.execute(total_cards_stmt)
-        total_cards_map = {row[0]: row[1] for row in total_cards_res.all()}
-        
-        # 3. Count FSRS due reviews in bulk
-        due_reviews_stmt = select(Flashcard.deck_id, func.count(UserCardMastery.id)).join(
-            UserCardMastery, UserCardMastery.card_id == Flashcard.id
-        ).where(
-            Flashcard.deck_id.in_(active_deck_ids),
-            UserCardMastery.user_id == user_id,
-            or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
-            UserCardMastery.due <= now_utc
-        ).group_by(Flashcard.deck_id)
-        due_reviews_res = await db.execute(due_reviews_stmt)
-        due_reviews_map = {row[0]: row[1] for row in due_reviews_res.all()}
-        
-        # 4. Count total attempted/learned cards in bulk
-        learned_stmt = select(Flashcard.deck_id, func.count(UserCardMastery.id)).join(
-            UserCardMastery, UserCardMastery.card_id == Flashcard.id
-        ).where(
-            Flashcard.deck_id.in_(active_deck_ids),
-            UserCardMastery.user_id == user_id,
-            or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None))
-        ).group_by(Flashcard.deck_id)
-        learned_res = await db.execute(learned_stmt)
-        learned_map = {row[0]: row[1] for row in learned_res.all()}
+        active_decks = list(deck_meta_res.scalars().all())
+        deck_titles_map = {d.id: d.title for d in active_decks}
+        deck_covers_map = {d.id: d.cover_image for d in active_decks}
+        regular_deck_ids = [d.id for d in active_decks if not is_slave_deck(d)]
+        slave_decks_list = [d for d in active_decks if is_slave_deck(d)]
+
+        total_cards_map = {}
+        due_reviews_map = {}
+        learned_map = {}
+
+        if regular_deck_ids:
+            # 2. Count total cards in regular/master decks in bulk
+            total_cards_stmt = select(Flashcard.deck_id, func.count(Flashcard.id)).where(
+                Flashcard.deck_id.in_(regular_deck_ids)
+            ).group_by(Flashcard.deck_id)
+            total_cards_res = await db.execute(total_cards_stmt)
+            for did, cnt in total_cards_res.all():
+                total_cards_map[did] = cnt
+
+            # 3. Count FSRS due reviews in bulk
+            due_reviews_stmt = select(Flashcard.deck_id, func.count(UserCardMastery.id)).join(
+                UserCardMastery, UserCardMastery.card_id == Flashcard.id
+            ).where(
+                Flashcard.deck_id.in_(regular_deck_ids),
+                UserCardMastery.user_id == user_id,
+                or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
+                UserCardMastery.due <= now_utc
+            ).group_by(Flashcard.deck_id)
+            due_reviews_res = await db.execute(due_reviews_stmt)
+            for did, cnt in due_reviews_res.all():
+                due_reviews_map[did] = cnt
+
+            # 4. Count total attempted/learned cards in bulk
+            learned_stmt = select(Flashcard.deck_id, func.count(UserCardMastery.id)).join(
+                UserCardMastery, UserCardMastery.card_id == Flashcard.id
+            ).where(
+                Flashcard.deck_id.in_(regular_deck_ids),
+                UserCardMastery.user_id == user_id,
+                or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None))
+            ).group_by(Flashcard.deck_id)
+            learned_res = await db.execute(learned_stmt)
+            for did, cnt in learned_res.all():
+                learned_map[did] = cnt
+
+        for s_deck in slave_decks_list:
+            s_card_ids = await get_deck_card_ids(db, s_deck)
+            total_cards_map[s_deck.id] = len(s_card_ids)
+            if not s_card_ids:
+                due_reviews_map[s_deck.id] = 0
+                learned_map[s_deck.id] = 0
+                continue
+            due_cnt_res = await db.execute(
+                select(func.count(UserCardMastery.id)).where(
+                    UserCardMastery.card_id.in_(s_card_ids),
+                    UserCardMastery.user_id == user_id,
+                    or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
+                    UserCardMastery.due <= now_utc,
+                )
+            )
+            due_reviews_map[s_deck.id] = int(due_cnt_res.scalar() or 0)
+            learned_cnt_res = await db.execute(
+                select(func.count(UserCardMastery.id)).where(
+                    UserCardMastery.card_id.in_(s_card_ids),
+                    UserCardMastery.user_id == user_id,
+                    or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
+                )
+            )
+            learned_map[s_deck.id] = int(learned_cnt_res.scalar() or 0)
         
         decks_summary = []
         total_due_review = 0
@@ -362,4 +422,217 @@ class DeckService:
             "decks_summary": decks_summary,
             "streak_at_risk": streak_at_risk,
             "estimated_minutes": estimated_minutes
+        }
+
+    @staticmethod
+    async def create_slave_deck(
+        db: AsyncSession,
+        master_id: int,
+        title: str,
+        creator_id: int,
+        description: str | None = None,
+        mode: str = "static",
+        card_ids: list[int] | None = None,
+        filter_rules: dict | None = None,
+        is_public: bool | None = None,
+    ) -> FlashcardDeck:
+        master = await db.get(FlashcardDeck, master_id)
+        if not master:
+            raise ValueError("Master deck not found")
+        # If creating from a slave deck, resolve up to its root master
+        if is_slave_deck(master) and master.master_deck_id:
+            master = await db.get(FlashcardDeck, master.master_deck_id)
+            if not master:
+                raise ValueError("Root master deck not found")
+
+        if master.deck_type == "standard":
+            master.deck_type = "master"
+
+        slave = FlashcardDeck(
+            title=title.strip(),
+            description=description if description is not None else f"Linked from {master.title}",
+            category_id=master.category_id,
+            creator_id=creator_id,
+            cover_image=master.cover_image,
+            time_limit=master.time_limit,
+            is_active=True,
+            is_public=master.is_public if is_public is None else is_public,
+            practice_settings=master.practice_settings,
+            deck_type="slave",
+            master_deck_id=master.id,
+            slave_filter_json=filter_rules if mode == "dynamic" else None,
+        )
+        db.add(slave)
+        await db.flush()
+
+        if mode == "static":
+            clean_ids = list(dict.fromkeys(int(cid) for cid in (card_ids or [])))
+            if clean_ids:
+                # Verify cards belong to the master deck
+                valid_res = await db.execute(
+                    select(Flashcard.id).where(
+                        Flashcard.deck_id == master.id,
+                        Flashcard.id.in_(clean_ids),
+                    )
+                )
+                valid_set = set(valid_res.scalars().all())
+                links = [
+                    DeckCardLink(deck_id=slave.id, card_id=cid, order_num=idx + 1)
+                    for idx, cid in enumerate(clean_ids)
+                    if cid in valid_set
+                ]
+                if links:
+                    db.add_all(links)
+
+        await db.commit()
+        await db.refresh(slave)
+        return slave
+
+    @staticmethod
+    async def link_cards_to_slave(db: AsyncSession, slave_id: int, card_ids: list[int]) -> int:
+        slave = await db.get(FlashcardDeck, slave_id)
+        if not slave or not is_static_slave(slave):
+            raise ValueError("Target deck must be a static slave deck")
+
+        clean_ids = list(dict.fromkeys(int(cid) for cid in card_ids))
+        if not clean_ids:
+            return 0
+
+        valid_res = await db.execute(
+            select(Flashcard.id).where(
+                Flashcard.deck_id == slave.master_deck_id,
+                Flashcard.id.in_(clean_ids),
+            )
+        )
+        valid_set = set(valid_res.scalars().all())
+
+        existing_res = await db.execute(
+            select(DeckCardLink.card_id).where(DeckCardLink.deck_id == slave_id)
+        )
+        existing_set = set(existing_res.scalars().all())
+
+        max_ord_res = await db.execute(
+            select(func.coalesce(func.max(DeckCardLink.order_num), 0)).where(DeckCardLink.deck_id == slave_id)
+        )
+        next_order = int(max_ord_res.scalar() or 0) + 1
+
+        new_links = []
+        for cid in clean_ids:
+            if cid in valid_set and cid not in existing_set:
+                new_links.append(DeckCardLink(deck_id=slave_id, card_id=cid, order_num=next_order))
+                next_order += 1
+
+        if new_links:
+            db.add_all(new_links)
+            await db.commit()
+        return len(new_links)
+
+    @staticmethod
+    async def unlink_card_from_slave(db: AsyncSession, slave_id: int, card_id: int) -> bool:
+        slave = await db.get(FlashcardDeck, slave_id)
+        if not slave or not is_static_slave(slave):
+            raise ValueError("Target deck must be a static slave deck")
+        res = await db.execute(
+            delete(DeckCardLink).where(
+                DeckCardLink.deck_id == slave_id,
+                DeckCardLink.card_id == card_id,
+            )
+        )
+        await db.commit()
+        return (res.rowcount or 0) > 0
+
+    @staticmethod
+    async def merge_decks_to_master(
+        db: AsyncSession,
+        source_deck_ids: list[int],
+        target_title: str,
+        creator_id: int,
+        description: str | None = None,
+        keep_sources_as_slaves: bool = True,
+    ) -> dict:
+        clean_ids = list(dict.fromkeys(int(did) for did in source_deck_ids))
+        if len(clean_ids) < 2:
+            raise ValueError("Select at least 2 decks to merge into a Master deck")
+
+        decks_res = await db.execute(
+            select(FlashcardDeck).where(FlashcardDeck.id.in_(clean_ids))
+        )
+        decks_map = {d.id: d for d in decks_res.scalars().all()}
+        if len(decks_map) != len(clean_ids):
+            raise ValueError("One or more source decks were not found")
+
+        ordered_sources = [decks_map[did] for did in clean_ids]
+        for d in ordered_sources:
+            if is_slave_deck(d):
+                raise ValueError(f"Deck '{d.title}' is already a Slave deck and cannot be merged directly")
+
+        # Validate schema compatibility via sample cards' `others` keys
+        schema_sets: list[set[str]] = []
+        for d in ordered_sources:
+            sample_res = await db.execute(
+                select(Flashcard.others).where(Flashcard.deck_id == d.id).limit(5)
+            )
+            keys: set[str] = set()
+            for (oth,) in sample_res.all():
+                if isinstance(oth, dict):
+                    keys.update(oth.keys())
+            schema_sets.append(keys)
+
+        non_empty = [s for s in schema_sets if s]
+        if len(non_empty) >= 2:
+            base_keys = non_empty[0]
+            for idx, s in enumerate(non_empty[1:], start=1):
+                overlap = len(base_keys & s)
+                union = len(base_keys | s)
+                if union > 0 and (overlap / union) < 0.5:
+                    raise ValueError(
+                        f"Deck schemas do not match well enough to merge cleanly (overlap {overlap}/{union})"
+                    )
+
+        first_deck = ordered_sources[0]
+        master = FlashcardDeck(
+            title=target_title.strip(),
+            description=description or f"Master deck merged from {', '.join(d.title for d in ordered_sources)}",
+            category_id=first_deck.category_id,
+            creator_id=creator_id,
+            cover_image=first_deck.cover_image,
+            time_limit=first_deck.time_limit,
+            is_active=True,
+            is_public=first_deck.is_public,
+            practice_settings=first_deck.practice_settings,
+            deck_type="master",
+        )
+        db.add(master)
+        await db.flush()
+
+        # Re-point flashcards.deck_id to master while preserving flashcards.id (keeps all FSRS & Notes intact)
+        running_order = 1
+        moved_total = 0
+        for src in ordered_sources:
+            cards_res = await db.execute(
+                select(Flashcard)
+                .where(Flashcard.deck_id == src.id)
+                .order_by(func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc())
+            )
+            src_cards = list(cards_res.scalars().all())
+            for idx, card in enumerate(src_cards):
+                card.deck_id = master.id
+                card.order_num = running_order
+                running_order += 1
+                moved_total += 1
+                if keep_sources_as_slaves:
+                    db.add(DeckCardLink(deck_id=src.id, card_id=card.id, order_num=idx + 1))
+
+            if keep_sources_as_slaves:
+                src.deck_type = "slave"
+                src.master_deck_id = master.id
+                src.slave_filter_json = None
+
+        await db.commit()
+        await db.refresh(master)
+        return {
+            "master_deck_id": master.id,
+            "master_title": master.title,
+            "moved_cards": moved_total,
+            "slave_deck_ids": [d.id for d in ordered_sources] if keep_sources_as_slaves else [],
         }
