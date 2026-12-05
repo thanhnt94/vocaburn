@@ -303,9 +303,9 @@ export function DashboardQuickDecksWidget({
         )}
       </div>
 
-      {/* ═══════════ BOTTOM ACTION PANEL: "BẮT ĐẦU HỌC NGAY!" ═══════════ */}
+      {/* ═══════════ BOTTOM ACTION PANEL: "BẮT ĐẦU HỌC NGAY!" (Mobile Grid View only; Desktop uses center Roadmap dock) ═══════════ */}
       {currentSelectedDeck && (
-        <div className="relative z-20 pt-3 pb-2.5 bg-gradient-to-b from-white/95 via-white to-white backdrop-blur-md rounded-t-[28px] border-t border-orange-100 shadow-[0_-10px_30px_rgba(255,145,50,0.08)] flex flex-col gap-2 -mx-1 px-3 sm:px-4 flex-shrink-0">
+        <div className="md:hidden relative z-20 pt-3 pb-2.5 bg-gradient-to-b from-white/95 via-white to-white backdrop-blur-md rounded-t-[28px] border-t border-orange-100 shadow-[0_-10px_30px_rgba(255,145,50,0.08)] flex flex-col gap-2 -mx-1 px-3 sm:px-4 flex-shrink-0">
           {/* Peeking Mascot & Decorative Sparkles */}
           <div className="absolute -top-8 left-4 z-30 flex items-end select-none pointer-events-none">
             <div className="relative">
