@@ -115,22 +115,22 @@ function MiniHeatmap({ data }: { data: HeatmapDay[] }) {
   }, [data])
 
   return (
-    <div className="bg-white border border-slate-200/60 rounded-[2rem] p-5 shadow-sm flex flex-col gap-3 text-left flex-shrink-0">
+    <div className="bg-white border border-slate-200/75 rounded-2xl p-3.5 shadow-2xs flex flex-col gap-2.5 text-left flex-shrink-0">
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Study History</span>
-        <span className="text-[9px] font-black text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-100">
-          {totalThisMonth} cards this month
+        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Study History</span>
+        <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-100/80 tabular-nums">
+          {totalThisMonth} this month
         </span>
       </div>
-      <div className="flex justify-center gap-[3px] py-2 overflow-x-auto scrollbar-none">
+      <div className="grid gap-1 w-full py-0.5" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
         {cells.map((week, wi) => (
-          <div key={wi} className="flex flex-col gap-[3px]">
+          <div key={wi} className="flex flex-col gap-1">
             {week.map((cell, di) => (
               <div
                 key={di}
                 title={`${cell.date}: ${cell.count} cards`}
                 className={cn(
-                  'w-3 h-3 rounded-[3px] transition-all hover:scale-125 cursor-default',
+                  'w-full aspect-square rounded-[3px] transition-transform hover:scale-125 cursor-default',
                   getColor(cell.count)
                 )}
               />
@@ -138,12 +138,12 @@ function MiniHeatmap({ data }: { data: HeatmapDay[] }) {
           </div>
         ))}
       </div>
-      <div className="flex items-center justify-center gap-1.5 mt-0.5 border-t border-slate-50 pt-2.5">
-        <span className="text-[8px] font-bold text-slate-400">Less</span>
+      <div className="flex items-center justify-end gap-1 border-t border-slate-100 pt-2">
+        <span className="text-[9px] font-semibold text-slate-400 mr-0.5">Less</span>
         {['bg-slate-100', 'bg-indigo-200', 'bg-indigo-400', 'bg-indigo-600', 'bg-indigo-800'].map((c, i) => (
           <div key={i} className={cn('w-2.5 h-2.5 rounded-[2px]', c)} />
         ))}
-        <span className="text-[8px] font-bold text-slate-400">More</span>
+        <span className="text-[9px] font-semibold text-slate-400 ml-0.5">More</span>
       </div>
     </div>
   )
@@ -204,21 +204,52 @@ function LeaderboardWidget({
   const userValue = categoryData.user_value
 
   return (
-    <div className="bg-white/90 backdrop-blur-md border border-slate-200/80 rounded-3xl p-3.5 shadow-xs flex flex-col gap-2.5 text-left flex-shrink-0">
-      
-      {/* Header & Controls */}
-      <div className="flex flex-col gap-2.5 pb-2.5 border-b border-slate-100">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-500 shadow-2xs">
-            <Trophy className="w-3.5 h-3.5" />
+    <div className="bg-white border border-slate-200/75 rounded-2xl p-3.5 shadow-2xs flex flex-col gap-2.5 text-left flex-shrink-0">
+      {/* Header Row: Title + Compact Your Rank + Time Filter */}
+      <div className="flex flex-col gap-2 pb-2 border-b border-slate-100">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-6 h-6 rounded-lg bg-amber-50 border border-amber-200/70 flex items-center justify-center text-amber-500 shrink-0">
+              <Trophy className="w-3.5 h-3.5" />
+            </div>
+            <h3 className="text-xs font-bold text-slate-800 tracking-tight truncate">
+              Leaderboard
+            </h3>
+            {userRank && userRank > 0 && (
+              <span className="text-[10px] font-bold text-orange-600 bg-orange-50 border border-orange-200/70 px-1.5 py-0.5 rounded-md tabular-nums shrink-0" title={userValue ? `${userValue}` : undefined}>
+                #{userRank}
+              </span>
+            )}
           </div>
-          <h3 className="text-xs font-black text-slate-800 tracking-tight">
-            Leaderboard
-          </h3>
+
+          <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/50 gap-0.5 shrink-0">
+            {[
+              { id: 'today', label: '1D' },
+              { id: 'week', label: '7D' },
+              { id: 'month', label: '1M' },
+              { id: 'all_time', label: 'All' }
+            ].map(filter => (
+              <button
+                key={filter.id}
+                onClick={() => {
+                  if (navigator.vibrate) navigator.vibrate(6)
+                  onFilterChange(filter.id as LeaderboardTimeFilter)
+                }}
+                className={cn(
+                  "px-1.5 py-0.5 rounded-md text-[9.5px] font-bold transition-all cursor-pointer",
+                  activeFilter === filter.id
+                    ? "bg-white text-slate-900 shadow-2xs"
+                    : "text-slate-500 hover:text-slate-800"
+                )}
+              >
+                {filter.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Row 1: Metric Switcher Segmented Control (XP, Streak, Cards, Time) - Full Width */}
-        <div className="grid grid-cols-4 bg-slate-100/90 p-1 rounded-xl border border-slate-200/50 gap-1 w-full">
+        {/* Metric Switcher Segmented Control (XP, Streak, Cards, Time) */}
+        <div className="grid grid-cols-4 bg-slate-100/90 p-0.5 rounded-xl border border-slate-200/50 gap-0.5 w-full">
           {(['xp', 'streak', 'questions', 'time'] as const).map(cat => {
             const meta = categoryMeta[cat]
             const Icon = meta.icon
@@ -231,7 +262,7 @@ function LeaderboardWidget({
                   setActiveCategory(cat)
                 }}
                 className={cn(
-                  "flex items-center justify-center gap-1 py-1 rounded-lg text-[9.5px] font-black transition-all cursor-pointer",
+                  "flex items-center justify-center gap-1 py-1 rounded-lg text-[9.5px] font-bold transition-all cursor-pointer",
                   isActive
                     ? "bg-white text-orange-600 shadow-2xs"
                     : "text-slate-500 hover:text-slate-800"
@@ -244,48 +275,7 @@ function LeaderboardWidget({
             )
           })}
         </div>
-
-        {/* Row 2: Time Filters Pills (Today, Week, Month, All Time) - Full Width */}
-        <div className="grid grid-cols-4 bg-slate-50/90 p-1 rounded-xl border border-slate-100 gap-1 w-full">
-          {[
-            { id: 'today', label: 'Today' },
-            { id: 'week', label: 'Week' },
-            { id: 'month', label: 'Month' },
-            { id: 'all_time', label: 'All Time' }
-          ].map(filter => (
-            <button
-              key={filter.id}
-              onClick={() => {
-                if (navigator.vibrate) navigator.vibrate(6)
-                onFilterChange(filter.id as LeaderboardTimeFilter)
-              }}
-              className={cn(
-                "text-center py-1 rounded-lg text-[9.5px] font-bold transition-all cursor-pointer",
-                activeFilter === filter.id
-                  ? "bg-slate-900 text-white shadow-2xs"
-                  : "text-slate-500 hover:bg-white hover:text-slate-800"
-              )}
-            >
-              {filter.label}
-            </button>
-          ))}
-        </div>
       </div>
-
-      {/* 🌟 Your Rank Banner */}
-      {userRank && userRank > 0 && (
-        <div className="bg-slate-900 rounded-2xl px-3 py-1.5 text-white border border-slate-800 shadow-xs flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Your Rank:</span>
-            <span className="text-xs font-black text-amber-400 leading-none">#{userRank}</span>
-          </div>
-          {userValue !== undefined && userValue > 0 && (
-            <span className="text-[10px] font-black text-amber-300">
-              {activeCategory === 'time' ? formatStudyTime(userValue) : `${userValue.toLocaleString()} ${categoryMeta[activeCategory].unit}`}
-            </span>
-          )}
-        </div>
-      )}
 
       {/* User Rank List (Natural Unconstrained Height with Presence Indicators) */}
       <div className="flex flex-col gap-1.5">
@@ -864,52 +854,44 @@ export default function Dashboard() {
       <div className="hidden md:grid md:grid-cols-12 w-full h-full overflow-hidden px-4 xl:px-5 2xl:px-6 py-3 2xl:py-4 short:py-2 gap-4 2xl:gap-6">
 
         {/* COLUMN 1: Profile, Level/Streak/XP, Heatmap, Rich Leaderboard (Col 3 of 12) */}
-        <aside className="col-span-3 h-full overflow-y-auto custom-scrollbar flex flex-col gap-3 2xl:gap-4 pr-1 pb-4">
-          {/* User profile card */}
-          <div className="bg-white/80 backdrop-blur-md border border-slate-200/70 rounded-3xl p-4 2xl:p-5 short:p-3.5 shadow-xs flex flex-col gap-3 short:gap-2.5 text-left relative overflow-hidden flex-shrink-0">
-            <div className="absolute -right-8 -top-8 w-24 h-24 rounded-full bg-orange-100/40 blur-xl pointer-events-none" />
-
-            <div className="flex items-center gap-3 z-10">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-orange-500 via-amber-500 to-rose-500 flex items-center justify-center text-white shadow-md text-xl shadow-orange-200">
-                👋
+        <aside className="col-span-3 h-full overflow-y-auto custom-scrollbar flex flex-col gap-2.5 pr-1 pb-4">
+          {/* Sleek Compact Profile & XP Card */}
+          <div className="bg-white border border-slate-200/75 rounded-2xl p-3.5 shadow-2xs flex flex-col gap-2.5 text-left flex-shrink-0">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center text-white font-black text-sm shadow-xs shrink-0">
+                  {(data.user?.username || 'U').slice(0, 1).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[9.5px] font-semibold text-slate-400 block leading-none">Welcome back</span>
+                  <h2 className="text-[13.5px] font-bold text-slate-900 leading-tight mt-0.5 truncate">
+                    {data.user?.username}
+                  </h2>
+                </div>
               </div>
-              <div className="min-w-0 flex-1">
-                <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none">Welcome back</span>
-                <h2 className="text-sm font-black text-slate-800 leading-tight mt-0.5 truncate">
-                  {data.user?.username}
-                </h2>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-orange-600 bg-orange-50 px-2 py-1 rounded-lg border border-orange-200/70 tabular-nums">
+                  <Flame className="w-3 h-3 fill-orange-500 text-orange-500" />
+                  {data.gamify?.streak || 0}d
+                </span>
+                <span className="inline-flex items-center gap-0.5 text-[10.5px] font-bold text-indigo-600 bg-indigo-50 px-2 py-1 rounded-lg border border-indigo-200/70 tabular-nums">
+                  Lv {data.gamify?.level || 1}
+                </span>
               </div>
             </div>
 
-            <div className="flex flex-col gap-2 mt-0.5">
-              <div className="flex items-center justify-between p-2.5 bg-slate-50/80 border border-slate-100/80 rounded-2xl">
-                <div className="flex items-center gap-2">
-                  <Flame className="w-4 h-4 text-orange-500 animate-pulse" />
-                  <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider">Streak</span>
-                </div>
-                <span className="text-xs font-black text-orange-600 bg-white px-2.5 py-0.5 rounded-xl shadow-2xs border border-orange-100">{data.gamify?.streak} days 🔥</span>
+            {/* Compact XP progress bar */}
+            <div>
+              <div className="flex justify-between text-[9.5px] font-semibold text-slate-400 mb-1 tabular-nums">
+                <span>{(data.gamify?.xp || 0).toLocaleString()} XP</span>
+                <span>Next lv: {((data.gamify?.level || 1) * 1000).toLocaleString()} XP</span>
               </div>
-
-              <div className="flex items-center justify-between p-2.5 bg-slate-50/80 border border-slate-100/80 rounded-2xl">
-                <div className="flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-indigo-500" />
-                  <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider">Level</span>
-                </div>
-                <span className="text-xs font-black text-indigo-600 bg-white px-2.5 py-0.5 rounded-xl shadow-2xs border border-indigo-100">Lvl {data.gamify?.level} ⭐</span>
-              </div>
-
-              {/* XP progress to next level */}
-              <div className="px-1 mt-1">
-                <div className="flex justify-between text-[8px] font-black text-slate-400 mb-1">
-                  <span>{data.gamify?.xp?.toLocaleString()} XP</span>
-                  <span>{((data.gamify?.level || 1) * 1000).toLocaleString()} XP next lv</span>
-                </div>
-                <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-orange-500 via-amber-500 to-indigo-500 rounded-full transition-all duration-500"
-                    style={{ width: `${Math.min(100, ((data.gamify?.xp || 0) % 1000) / 10)}%` }}
-                  />
-                </div>
+              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-orange-500 via-amber-500 to-indigo-500 rounded-full transition-all duration-500"
+                  style={{ width: `${Math.min(100, ((data.gamify?.xp || 0) % 1000) / 10)}%` }}
+                />
               </div>
             </div>
           </div>
@@ -918,21 +900,21 @@ export default function Dashboard() {
           <button
             type="button"
             onClick={() => navigate('/flashcard/global-focus/play?mode=fsrs&order=random')}
-            className="w-full flex items-center justify-between p-3 bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 hover:from-amber-600 hover:to-orange-600 text-white rounded-2xl transition-all cursor-pointer group shadow-sm border border-orange-400/80"
+            className="w-full flex items-center justify-between px-3.5 py-2.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-2xl transition-all cursor-pointer group shadow-xs active:scale-[0.99] shrink-0"
             title="Global focus review: all due FSRS cards combined across decks"
           >
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-white/20 backdrop-blur-xs text-white flex items-center justify-center font-black text-sm shadow-2xs shrink-0 group-hover:scale-105 transition-transform">
-                ⚡
+              <div className="w-7 h-7 rounded-xl bg-white/20 text-white flex items-center justify-center shrink-0">
+                <Zap className="w-3.5 h-3.5 fill-current" />
               </div>
               <div className="text-left min-w-0">
-                <span className="text-xs font-black block leading-tight truncate">Global Focus Review</span>
-                <span className="text-[9.5px] font-bold text-amber-100">
-                  {globalFocus ? (globalFocus.total_due > 0 ? `${globalFocus.total_due} FSRS cards due` : 'All completed today 🎉') : 'Daily Focus Queue'}
+                <span className="text-xs font-bold block leading-tight truncate">Global Focus Review</span>
+                <span className="text-[10px] font-medium text-orange-50">
+                  {globalFocus ? (globalFocus.total_due > 0 ? `${globalFocus.total_due} FSRS cards due` : 'All completed today') : 'Daily Focus Queue'}
                 </span>
               </div>
             </div>
-            <ChevronRight className="w-4 h-4 text-white group-hover:translate-x-0.5 transition-transform shrink-0" />
+            <ChevronRight className="w-4 h-4 text-white/90 group-hover:translate-x-0.5 transition-transform shrink-0" />
           </button>
 
           {/* Rich Leaderboard */}
