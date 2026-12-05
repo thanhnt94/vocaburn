@@ -861,74 +861,7 @@ export function DeckDetailPage() {
         </div>
       )}
 
-      {/* ═══════════ DOCKED BOTTOM SETTINGS ACTION BAR (SUBTABS ON LEFT IN NATURAL THUMB REACH) ═══════════ */}
-      {activeTab === 'settings' && (
-        <div className="shrink-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl border-t border-slate-200/80 dark:border-slate-800 px-2.5 sm:px-5 py-2 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] md:pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-          <div className="w-full max-w-[1700px] 2xl:max-w-[1900px] mx-auto flex items-center justify-between gap-2.5">
-            {(() => {
-              if (settingsScope === 'personal') {
-                return (
-                  <div className="flex-1 min-w-0 py-1">
-                    <span className="text-xs font-black text-orange-600 block truncate">
-                      Personal Study Preferences
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-medium truncate block">
-                      Custom study overrides for this deck • All changes automatically saved
-                    </span>
-                  </div>
-                )
-              }
-
-              const rawSubTab = searchParams.get('subtab')
-              const activeSubTab = (
-                (rawSubTab === 'columns' || rawSubTab === 'study' || rawSubTab === 'sublessons') ? 'flashcard' :
-                (rawSubTab === 'excel' || rawSubTab === 'collab' || rawSubTab === 'danger') ? 'general' :
-                rawSubTab
-              ) || 'general'
-
-              const innerSections = SUBTAB_INNER_SECTIONS[activeSubTab] || []
-              const sectionParam = searchParams.get('section')
-              const activeSection = sectionParam || (
-                rawSubTab === 'excel' ? 'excel' :
-                rawSubTab === 'collab' ? 'collab' :
-                rawSubTab === 'danger' ? 'danger' :
-                rawSubTab === 'sublessons' ? 'sublessons' :
-                rawSubTab === 'study' ? 'display' :
-                rawSubTab === 'columns' ? 'cols' :
-                innerSections[0]?.id || ''
-              )
-
-              return (
-                /* INNER SUB-SECTION SWITCHER (Smooth scrollable pill track in natural thumb reach) */
-                <div className="flex-1 flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 min-w-0">
-                  {innerSections.map((sec) => {
-                    const Icon = sec.icon
-                    const isActive = activeSection === sec.id
-                    return (
-                      <button
-                        key={sec.id}
-                        type="button"
-                        onClick={() => handleSelectSection(sec.id)}
-                        className={cn(
-                          "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition-all cursor-pointer whitespace-nowrap select-none",
-                          isActive
-                            ? "bg-slate-900 text-white shadow-2xs font-black dark:bg-slate-100 dark:text-slate-900"
-                            : "bg-slate-100/90 hover:bg-slate-200/90 text-slate-600 hover:text-slate-900 dark:bg-slate-800 dark:text-slate-300"
-                        )}
-                      >
-                        <Icon className={cn("w-3.5 h-3.5 shrink-0", isActive ? "text-orange-400" : "text-slate-400")} />
-                        <span>{sec.label}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-              )
-            })()}
-          </div>
-        </div>
-      )}
-
-      {/* ═══════════ MOBILE DOCKED TAB SWITCHER (4 Tabs in Natural Thumb Reach) ═══════════ */}
+      {/* ═══════════ MOBILE DOCKED TAB SWITCHER (3 Tabs in Natural Thumb Reach) ═══════════ */}
       <div className="md:hidden shrink-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/70 dark:border-slate-800 px-2 py-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] shadow-2xs">
         <div className="max-w-md mx-auto flex items-center w-full bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 shadow-2xs gap-0.5">
           {visibleTabs.map((tab) => {
