@@ -714,22 +714,22 @@ export function DashboardRoadmapSection({
               </div>
             </div>
 
-            {/* 2. MIDDLE MASCOT STAGE: MASCOT-ANCHORED BUBBLE ON MOBILE, 50/50 SPLIT ON DESKTOP */}
+            {/* 2. MIDDLE MASCOT STAGE: HUGGING BUBBLE (NEVER CLIPS LEFT) + FULL-HEIGHT MASCOT */}
             <div
               onClick={handleMascotTap}
               title="Tap Vocaburn mascot for extra motivation!"
-              className="relative flex-1 min-h-0 overflow-hidden w-full flex items-stretch justify-end py-1 md:grid md:grid-cols-12 md:grid-rows-[minmax(0,1fr)] md:gap-4 md:items-center md:px-2 cursor-pointer group select-none"
+              className="relative flex-1 min-h-0 overflow-hidden w-full flex items-stretch justify-between py-1 md:grid md:grid-cols-12 md:grid-rows-[minmax(0,1fr)] md:gap-4 md:items-center md:px-2 cursor-pointer group select-none"
             >
-              {/* Left Info Column: Desktop 50% column + Mobile bottom-left Session Glance */}
-              <div className="contents md:col-span-6 md:flex md:flex-col md:justify-center md:gap-3 md:min-w-0">
-                {/* Desktop Speech Popup */}
-                <div className="hidden md:block md:relative md:w-full bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl px-4 py-3 text-left shadow-sm">
-                  <p className="text-sm font-bold text-slate-700 leading-snug line-clamp-3">
+              {/* Left Info Column: -mr-16 on mobile lets bubble overlap Mascot's top-left corner while never clipping past x=0 */}
+              <div className="flex-1 min-w-0 -mr-16 sm:-mr-12 md:mr-0 z-10 flex flex-col justify-between py-1 md:col-span-6 md:justify-center md:gap-3">
+                {/* Speech Popup */}
+                <div className="relative self-end md:self-auto max-w-full md:w-full bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl px-2.5 py-1.5 sm:px-3 sm:py-2 md:px-4 md:py-3 text-left shadow-sm">
+                  <p className="text-[10.5px] sm:text-xs md:text-sm font-bold text-slate-700 leading-snug line-clamp-3">
                     {mascotCheer || mascotHeadline}
                   </p>
                   <span
                     aria-hidden="true"
-                    className="absolute -right-1.5 top-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-white border-t border-r border-slate-200/90 rotate-45 rounded-[1px]"
+                    className="absolute -right-1.5 top-3.5 md:top-1/2 md:-translate-y-1/2 w-2.5 h-2.5 bg-white border-t border-r border-slate-200/90 rotate-45 rounded-[1px]"
                   />
                 </div>
 
@@ -740,8 +740,8 @@ export function DashboardRoadmapSection({
                   </p>
                 )}
 
-                {/* Session Glance (Bottom-Left z-10 on Mobile, side-by-side on short/square screens, 2-col grid on Desktop) */}
-                <div className="absolute left-0 bottom-1.5 z-10 flex flex-col short:flex-row gap-1.5 short:gap-1 md:static md:max-w-none md:grid md:grid-cols-2 md:gap-2 pointer-events-none">
+                {/* Session Glance */}
+                <div className="self-start md:self-auto flex flex-col short:flex-row gap-1.5 short:gap-1 md:grid md:grid-cols-2 md:gap-2 pointer-events-none">
                   <div className="inline-flex items-center gap-1.5 md:gap-2 bg-slate-50/95 backdrop-blur-xs border border-slate-200/75 rounded-xl px-2.5 py-1.5 short:px-2 short:py-1 md:px-3 md:py-2 shadow-2xs">
                     <Clock className="w-3.5 h-3.5 md:w-4 md:h-4 text-amber-500 shrink-0" />
                     <div className="min-w-0 leading-tight">
@@ -763,29 +763,17 @@ export function DashboardRoadmapSection({
                 </div>
               </div>
 
-              {/* Mascot Stage: 100% full height & width; on Mobile the speech bubble anchors directly to Mascot's bounding box */}
-              <div className="self-stretch min-h-0 max-h-full w-full flex items-center justify-end md:col-span-6 md:justify-center">
-                <div className="relative inline-flex h-full max-h-full items-center justify-end">
-                  {/* Mobile Speech Popup anchored right beside Mascot's head */}
-                  <div className="md:hidden absolute right-[86%] top-2 z-10 w-max max-w-[155px] sm:max-w-[220px] bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl px-3 py-1.5 text-left shadow-sm">
-                    <p className="text-[11px] sm:text-xs font-bold text-slate-700 leading-snug line-clamp-3">
-                      {mascotCheer || mascotHeadline}
-                    </p>
-                    <span
-                      aria-hidden="true"
-                      className="absolute -right-1.5 top-3.5 w-2.5 h-2.5 bg-white border-t border-r border-slate-200/90 rotate-45 rounded-[1px]"
-                    />
-                  </div>
-                  <motion.img
-                    key={mascotImg}
-                    initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
-                    animate={{ scale: 1, opacity: 1, rotate: 0 }}
-                    transition={{ type: 'spring', stiffness: 350, damping: 22 }}
-                    src={mascotImg.startsWith('/mascot/') ? `${mascotImg}?v=3` : mascotImg}
-                    alt={mascotAlt}
-                    className="h-full max-h-full w-auto max-w-full object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
-                  />
-                </div>
+              {/* Mascot Stage: 100% full height & width */}
+              <div className="shrink-0 self-stretch min-h-0 max-h-full overflow-hidden flex items-center justify-end md:col-span-6 md:w-full md:justify-center">
+                <motion.img
+                  key={mascotImg}
+                  initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
+                  animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                  transition={{ type: 'spring', stiffness: 350, damping: 22 }}
+                  src={mascotImg.startsWith('/mascot/') ? `${mascotImg}?v=3` : mascotImg}
+                  alt={mascotAlt}
+                  className="h-full max-h-full w-auto max-w-full object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
+                />
               </div>
             </div>
 
