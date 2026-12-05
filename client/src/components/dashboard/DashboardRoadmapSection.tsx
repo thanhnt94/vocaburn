@@ -720,11 +720,11 @@ export function DashboardRoadmapSection({
               title="Tap Vocaburn mascot for extra motivation!"
               className="relative flex-1 min-h-0 overflow-hidden w-full flex items-stretch justify-between py-1 md:grid md:grid-cols-12 md:grid-rows-[minmax(0,1fr)] md:gap-4 md:items-center md:px-2 cursor-pointer group select-none"
             >
-              {/* Left Info Column: -mr-16 on mobile lets bubble overlap Mascot's top-left corner while never clipping past x=0 */}
+              {/* Left Info Column: bubble is anchored left (self-start) and expands rightward naturally instead of squishing */}
               <div className="flex-1 min-w-0 -mr-16 sm:-mr-12 md:mr-0 z-10 flex flex-col justify-between py-1 md:col-span-6 md:justify-center md:gap-3">
                 {/* Speech Popup */}
-                <div className="relative self-end md:self-auto max-w-full md:w-full bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl px-2.5 py-1.5 sm:px-3 sm:py-2 md:px-4 md:py-3 text-left shadow-sm">
-                  <p className="text-[10.5px] sm:text-xs md:text-sm font-bold text-slate-700 leading-snug line-clamp-3">
+                <div className="relative self-start md:self-auto w-max max-w-[210px] sm:max-w-[250px] md:w-full md:max-w-full bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl px-3 py-1.5 sm:px-3.5 sm:py-2 md:px-4 md:py-3 text-left shadow-sm">
+                  <p className="text-[11px] sm:text-xs md:text-sm font-bold text-slate-700 leading-snug line-clamp-3">
                     {mascotCheer || mascotHeadline}
                   </p>
                   <span
