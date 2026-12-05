@@ -741,7 +741,7 @@ export function DashboardRoadmapSection({
                 )}
 
                 {/* Session Glance (Bottom-Left overlay on Mobile, 2-col grid on Desktop) */}
-                <div className="short:hidden absolute left-0 sm:left-1 bottom-2 sm:bottom-3 z-10 flex flex-col gap-1.5 max-w-[42%] md:static md:max-w-none md:grid md:grid-cols-2 md:gap-2 pointer-events-none">
+                <div className="absolute left-0 sm:left-1 bottom-1.5 sm:bottom-3 z-10 flex flex-col gap-1.5 max-w-[42%] md:static md:max-w-none md:grid md:grid-cols-2 md:gap-2 pointer-events-none">
                   <div className="inline-flex items-center gap-1.5 md:gap-2 bg-slate-50/90 border border-slate-200/75 rounded-xl px-2.5 py-1.5 md:px-3 md:py-2 shadow-2xs">
                     <Clock className="w-3.5 h-3.5 md:w-4 md:h-4 text-amber-500 shrink-0" />
                     <div className="min-w-0 leading-tight">
@@ -772,7 +772,7 @@ export function DashboardRoadmapSection({
                   transition={{ type: 'spring', stiffness: 350, damping: 22 }}
                   src={mascotImg.startsWith('/mascot/') ? `${mascotImg}?v=3` : mascotImg}
                   alt={mascotAlt}
-                  className="h-full max-h-full short:max-h-[125px] w-auto max-w-full object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
+                  className="h-full max-h-full w-auto max-w-full object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
                 />
               </div>
             </div>
