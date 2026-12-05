@@ -571,3 +571,40 @@ async def reset_admin_global_card_tags(request: Request, db: AsyncSession = Depe
     tags = await AdminInterface.reset_global_card_tags(db, user.id)
     return {"status": "success", "tags": tags}
 
+
+@router.get("/mascots/public")
+async def get_public_mascots(db: AsyncSession = Depends(get_db)):
+    mascots = await AdminInterface.get_mascots(db)
+    return {"mascots": mascots}
+
+
+@router.get("/mascots")
+async def get_admin_mascots(request: Request, db: AsyncSession = Depends(get_db)):
+    user = await AuthService.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    mascots = await AdminInterface.get_mascots(db)
+    return {"mascots": mascots}
+
+
+@router.put("/mascots")
+async def update_admin_mascots(request: Request, db: AsyncSession = Depends(get_db)):
+    user = await AuthService.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    data = await request.json()
+    mascots = data.get("mascots") if isinstance(data, dict) else None
+    if not isinstance(mascots, dict):
+        return JSONResponse(status_code=400, content={"error": "Invalid mascots payload"})
+    saved = await AdminInterface.update_mascots(db, mascots, user.id)
+    return {"status": "success", "mascots": saved}
+
+
+@router.post("/mascots/reset")
+async def reset_admin_mascots(request: Request, db: AsyncSession = Depends(get_db)):
+    user = await AuthService.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    mascots = await AdminInterface.reset_mascots(db, user.id)
+    return {"status": "success", "mascots": mascots}
+

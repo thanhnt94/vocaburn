@@ -127,7 +127,7 @@ export default function Admin() {
   const { tab } = useParams();
   const { user, isLoggedIn, isLoading, setGlobalCardTags: setStoreGlobalCardTags } = useAppStore();
 
-  const [activeTab, setActiveTab] = useState<'sso' | 'ai' | 'telegram' | 'users' | 'maintenance' | 'tts' | 'ai-batch' | 'image-batch' | 'furigana-batch' | 'templates'>('sso');
+  const [activeTab, setActiveTab] = useState<'sso' | 'ai' | 'telegram' | 'users' | 'maintenance' | 'tts' | 'ai-batch' | 'image-batch' | 'furigana-batch' | 'templates' | 'mascots'>('sso');
   const [globalLoading, setGlobalLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -168,6 +168,22 @@ export default function Admin() {
     }
   });
 
+  // Tab: Mascot Gallery state
+  type MascotCategory = 'active' | 'celebrating' | 'mastered' | 'sleepy';
+  type MascotEntry = { img: string; headline: string; alt: string };
+  const [mascotsConfig, setMascotsConfig] = useState<Record<MascotCategory, MascotEntry[]>>({
+    active: [],
+    celebrating: [],
+    mastered: [],
+    sleepy: [],
+  });
+  const [mascotCategoryTab, setMascotCategoryTab] = useState<MascotCategory>('active');
+  const [isLoadingMascots, setIsLoadingMascots] = useState(false);
+  const [isSavingMascots, setIsSavingMascots] = useState(false);
+  const [newMascotImg, setNewMascotImg] = useState('');
+  const [newMascotHeadline, setNewMascotHeadline] = useState('');
+  const [newMascotAlt, setNewMascotAlt] = useState('');
+
   // Tab: Telegram Config state
   const [tgBotToken, setTgBotToken] = useState('');
   const [tgBotUsername, setTgBotUsername] = useState('');
@@ -185,7 +201,7 @@ export default function Admin() {
 
   // Sync activeTab with URL sub-route and handle SSO-dependent tabs visibility
   useEffect(() => {
-    if (tab && ['sso', 'ai', 'telegram', 'users', 'maintenance', 'tts', 'ai-batch', 'image-batch', 'furigana-batch', 'templates'].includes(tab)) {
+    if (tab && ['sso', 'ai', 'telegram', 'users', 'maintenance', 'tts', 'ai-batch', 'image-batch', 'furigana-batch', 'templates', 'mascots'].includes(tab)) {
       if (ssoEnabled && (tab === 'ai' || tab === 'telegram')) {
         navigate('/admin/sso', { replace: true });
       } else if (!ssoEnabled && ['tts', 'ai-batch', 'image-batch', 'furigana-batch'].includes(tab)) {
@@ -526,8 +542,100 @@ export default function Admin() {
     if (activeTab === 'templates') {
       loadStudyTemplates();
       loadGlobalCardTags();
+    } else if (activeTab === 'mascots') {
+      loadMascotsConfig();
     }
   }, [activeTab]);
+
+  const loadMascotsConfig = async () => {
+    setIsLoadingMascots(true);
+    try {
+      const res = await axios.get('/api/v1/admin/mascots');
+      if (res.data?.mascots && typeof res.data.mascots === 'object') {
+        setMascotsConfig({
+          active: Array.isArray(res.data.mascots.active) ? res.data.mascots.active : [],
+          celebrating: Array.isArray(res.data.mascots.celebrating) ? res.data.mascots.celebrating : [],
+          mastered: Array.isArray(res.data.mascots.mastered) ? res.data.mascots.mastered : [],
+          sleepy: Array.isArray(res.data.mascots.sleepy) ? res.data.mascots.sleepy : [],
+        });
+      }
+    } catch (e) {
+      console.error('Failed to load mascot config', e);
+      setErrorMsg('Failed to load mascot gallery configuration.');
+    } finally {
+      setIsLoadingMascots(false);
+    }
+  };
+
+  const handleAddMascot = () => {
+    const img = newMascotImg.trim();
+    if (!img) {
+      setErrorMsg('Please enter an image URL or /mascot/... path.');
+      return;
+    }
+    const entry: MascotEntry = {
+      img,
+      headline: newMascotHeadline.trim() || 'Keep your memory burning! 🔥',
+      alt: newMascotAlt.trim() || 'Vocaburn Mascot',
+    };
+    setMascotsConfig((prev) => ({
+      ...prev,
+      [mascotCategoryTab]: [...(prev[mascotCategoryTab] || []), entry],
+    }));
+    setNewMascotImg('');
+    setNewMascotHeadline('');
+    setNewMascotAlt('');
+    setErrorMsg('');
+  };
+
+  const handleUpdateMascotField = (cat: MascotCategory, idx: number, field: keyof MascotEntry, value: string) => {
+    setMascotsConfig((prev) => ({
+      ...prev,
+      [cat]: prev[cat].map((item, i) => (i === idx ? { ...item, [field]: value } : item)),
+    }));
+  };
+
+  const handleDeleteMascot = (cat: MascotCategory, idx: number) => {
+    setMascotsConfig((prev) => ({
+      ...prev,
+      [cat]: prev[cat].filter((_, i) => i !== idx),
+    }));
+  };
+
+  const handleSaveMascots = async () => {
+    setIsSavingMascots(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      const res = await axios.put('/api/v1/admin/mascots', { mascots: mascotsConfig });
+      if (res.data?.mascots) {
+        setMascotsConfig(res.data.mascots);
+      }
+      setSuccessMsg('Mascot gallery saved! Dashboard will reflect changes on next load.');
+    } catch (e: any) {
+      setErrorMsg(e.response?.data?.error || 'Failed to save mascot gallery.');
+    } finally {
+      setIsSavingMascots(false);
+    }
+  };
+
+  const handleResetMascots = async () => {
+    if (!window.confirm('Reset all mascot categories back to system defaults?')) return;
+    setIsSavingMascots(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      const res = await axios.post('/api/v1/admin/mascots/reset');
+      if (res.data?.mascots) {
+        setMascotsConfig(res.data.mascots);
+      }
+      setSuccessMsg('Mascot gallery reset to system defaults.');
+    } catch (e: any) {
+      setErrorMsg(e.response?.data?.error || 'Failed to reset mascot gallery.');
+    } finally {
+      setIsSavingMascots(false);
+    }
+  };
 
   const loadGlobalCardTags = async () => {
     setIsLoadingCardTags(true);
@@ -1053,6 +1161,12 @@ export default function Admin() {
               className={`p-4 rounded-xl font-bold flex items-center gap-3 transition-all text-left ${activeTab === 'templates' ? 'bg-[#6366f1] text-white shadow-lg shadow-indigo-500/20' : 'bg-white/[0.02] hover:bg-white/[0.05] border border-white/5 text-gray-400'}`}
             >
               📑 Study Templates
+            </button>
+            <button
+              onClick={() => navigate('/admin/mascots')}
+              className={`p-4 rounded-xl font-bold flex items-center gap-3 transition-all text-left ${activeTab === 'mascots' ? 'bg-[#6366f1] text-white shadow-lg shadow-indigo-500/20' : 'bg-white/[0.02] hover:bg-white/[0.05] border border-white/5 text-gray-400'}`}
+            >
+              🔥 Mascot Gallery
             </button>
             {ssoEnabled && (
               <>
@@ -2647,6 +2761,168 @@ export default function Admin() {
                         </div>
                       </form>
                     </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Tab: Mascot Gallery */}
+            {activeTab === 'mascots' && (
+              <div className="flex flex-col gap-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-2xl font-bold mb-1">Dashboard Mascot Gallery</h3>
+                    <p className="text-gray-400 text-sm">
+                      Add, edit, or remove mascot images (local <code className="text-indigo-300">/mascot/...</code> paths or external <code className="text-indigo-300">https://...</code> links) and slogans per study state.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleResetMascots}
+                      disabled={isSavingMascots}
+                      className="px-4 py-2 rounded-xl font-bold text-xs bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10 transition-all disabled:opacity-50"
+                    >
+                      Reset Defaults
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveMascots}
+                      disabled={isSavingMascots}
+                      className="px-5 py-2 rounded-xl font-bold text-xs bg-[#6366f1] hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 transition-all active:scale-95 disabled:opacity-50"
+                    >
+                      {isSavingMascots ? 'Saving...' : 'Save Changes'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Mood Category Tabs */}
+                <div className="flex flex-wrap gap-2">
+                  {([
+                    { id: 'active', label: '🔥 Active Study' },
+                    { id: 'celebrating', label: '🎉 Caught Up' },
+                    { id: 'mastered', label: '👑 Mastered' },
+                    { id: 'sleepy', label: '💤 Resting / Ready' },
+                  ] as { id: MascotCategory; label: string }[]).map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setMascotCategoryTab(cat.id)}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border ${
+                        mascotCategoryTab === cat.id
+                          ? 'bg-indigo-600 text-white border-indigo-400 shadow-md shadow-indigo-500/20'
+                          : 'bg-white/[0.03] text-gray-400 border-white/10 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      {cat.label} ({mascotsConfig[cat.id]?.length || 0})
+                    </button>
+                  ))}
+                </div>
+
+                {/* Quick Add Mascot Form */}
+                <div className="bg-[#0d1321] border border-white/10 rounded-2xl p-4 flex flex-col gap-3">
+                  <div className="text-xs font-bold uppercase tracking-wider text-indigo-300">
+                    Add New Mascot to &ldquo;{mascotCategoryTab}&rdquo;
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+                    <div className="md:col-span-5">
+                      <input
+                        type="text"
+                        value={newMascotImg}
+                        onChange={(e) => setNewMascotImg(e.target.value)}
+                        placeholder="Image URL (https://... or /mascot/astronaut.png)"
+                        className="w-full px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                    <div className="md:col-span-4">
+                      <input
+                        type="text"
+                        value={newMascotHeadline}
+                        onChange={(e) => setNewMascotHeadline(e.target.value)}
+                        placeholder="Slogan / Speech bubble text"
+                        className="w-full px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <input
+                        type="text"
+                        value={newMascotAlt}
+                        onChange={(e) => setNewMascotAlt(e.target.value)}
+                        placeholder="Label (e.g. Astronaut)"
+                        className="w-full px-3 py-2.5 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-indigo-500"
+                      />
+                    </div>
+                    <div className="md:col-span-1 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={handleAddMascot}
+                        className="w-full px-3 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white transition-all active:scale-95"
+                      >
+                        + Add
+                      </button>
+                    </div>
+                  </div>
+                  {newMascotImg.trim() && (
+                    <div className="flex items-center gap-3 pt-1">
+                      <div className="w-14 h-14 rounded-xl bg-white flex items-center justify-center p-1 overflow-hidden border border-white/20 shrink-0">
+                        <img src={newMascotImg.trim()} alt="Preview" className="w-full h-full object-contain" />
+                      </div>
+                      <span className="text-xs text-gray-400">Live preview of the image URL above (remember to click Save Changes after adding).</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Mascot Items List */}
+                {isLoadingMascots ? (
+                  <div className="text-sm text-gray-400 py-8 text-center">Loading mascot gallery...</div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {(mascotsConfig[mascotCategoryTab] || []).map((item, idx) => (
+                      <div
+                        key={`${mascotCategoryTab}-${idx}`}
+                        className="bg-white/[0.03] border border-white/10 rounded-2xl p-4 flex gap-4 items-start"
+                      >
+                        <div className="w-24 h-24 rounded-xl bg-white flex items-center justify-center p-1.5 shrink-0 overflow-hidden shadow-inner">
+                          <img
+                            src={item.img.startsWith('/mascot/') ? `${item.img}?v=3` : item.img}
+                            alt={item.alt || 'Mascot'}
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0 flex flex-col gap-2">
+                          <input
+                            type="text"
+                            value={item.img}
+                            onChange={(e) => handleUpdateMascotField(mascotCategoryTab, idx, 'img', e.target.value)}
+                            placeholder="Image URL or /mascot/... path"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-[#0d1321] border border-white/10 text-xs text-indigo-200 focus:outline-none focus:border-indigo-500"
+                          />
+                          <input
+                            type="text"
+                            value={item.headline}
+                            onChange={(e) => handleUpdateMascotField(mascotCategoryTab, idx, 'headline', e.target.value)}
+                            placeholder="Slogan / Speech bubble"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-[#0d1321] border border-white/10 text-xs text-white focus:outline-none focus:border-indigo-500"
+                          />
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={item.alt}
+                              onChange={(e) => handleUpdateMascotField(mascotCategoryTab, idx, 'alt', e.target.value)}
+                              placeholder="Label"
+                              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-[#0d1321] border border-white/10 text-xs text-gray-300 focus:outline-none focus:border-indigo-500"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteMascot(mascotCategoryTab, idx)}
+                              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/20 transition-all shrink-0"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

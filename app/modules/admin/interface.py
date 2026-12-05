@@ -192,3 +192,79 @@ class AdminInterface:
     @staticmethod
     async def reset_global_card_tags(db: AsyncSession, admin_id: int) -> dict[str, str]:
         return await AdminInterface.update_global_card_tags(db, dict(AdminInterface.DEFAULT_GLOBAL_CARD_TAGS), admin_id)
+
+    DEFAULT_MASCOTS: dict[str, list[dict[str, str]]] = {
+        "active": [
+            {"img": "/mascot/excited.png", "headline": "Keep your memory burning! 🔥", "alt": "Hero Flame"},
+            {"img": "/mascot/ninja.png", "headline": "Fast as lightning, sharp as steel! ⚡", "alt": "Ninja Flame"},
+            {"img": "/mascot/detective.png", "headline": "Investigate and discover new words! 🔍", "alt": "Detective Flame"},
+            {"img": "/mascot/dj.png", "headline": "Groove to the rhythm of learning! 🎧", "alt": "DJ Flame"},
+            {"img": "/mascot/reading.png", "headline": "Deep focus, unstoppable growth! 📖", "alt": "Scholar Flame"},
+            {"img": "/mascot/astronaut.png", "headline": "Explore new horizons of knowledge! 🚀", "alt": "Astronaut Flame"},
+            {"img": "/mascot/wizard.png", "headline": "Unlock the magic of words! ✨", "alt": "Wizard Flame"},
+        ],
+        "celebrating": [
+            {"img": "/mascot/celebrating.png", "headline": "All caught up! Magnificent! 🎉", "alt": "Victory Flame"},
+            {"img": "/mascot/dj.png", "headline": "Vibe time! Today review complete! 🎶", "alt": "Party DJ Flame"},
+            {"img": "/mascot/excited.png", "headline": "High score achievement unlocked! 🌟", "alt": "Super Flame"},
+        ],
+        "mastered": [
+            {"img": "/mascot/celebrating.png", "headline": "All Mastered! Legendary! 👑", "alt": "Crown Flame"},
+            {"img": "/mascot/ninja.png", "headline": "Complete Deck Mastery achieved! ⚡", "alt": "Ninja Master Flame"},
+        ],
+        "sleepy": [
+            {"img": "/mascot/sleepy.png", "headline": "Ready to study whenever you are! 💤", "alt": "Resting Flame"},
+        ],
+    }
+
+    @staticmethod
+    def _sanitize_mascots_payload(payload: dict) -> dict[str, list[dict[str, str]]]:
+        cleaned: dict[str, list[dict[str, str]]] = {}
+        for category in ("active", "celebrating", "mastered", "sleepy"):
+            raw_list = payload.get(category)
+            items: list[dict[str, str]] = []
+            if isinstance(raw_list, list):
+                for item in raw_list:
+                    if not isinstance(item, dict):
+                        continue
+                    img = str(item.get("img") or "").strip()
+                    if not img:
+                        continue
+                    headline = str(item.get("headline") or "").strip() or "Keep your memory burning! 🔥"
+                    alt = str(item.get("alt") or "").strip() or "Vocaburn Mascot"
+                    items.append({"img": img, "headline": headline, "alt": alt})
+            cleaned[category] = items if items else [dict(x) for x in AdminInterface.DEFAULT_MASCOTS[category]]
+        return cleaned
+
+    @staticmethod
+    async def get_mascots(db: AsyncSession) -> dict[str, list[dict[str, str]]]:
+        result = await db.execute(select(SystemConfig).where(SystemConfig.id == "mascot_config"))
+        config = result.scalar_one_or_none()
+        if not config or not isinstance(config.value, dict):
+            default_copy = AdminInterface._sanitize_mascots_payload(AdminInterface.DEFAULT_MASCOTS)
+            if not config:
+                config = SystemConfig(id="mascot_config", value=default_copy)
+                db.add(config)
+                await db.commit()
+            return default_copy
+        return AdminInterface._sanitize_mascots_payload(config.value)
+
+    @staticmethod
+    async def update_mascots(db: AsyncSession, payload: dict, admin_id: int) -> dict[str, list[dict[str, str]]]:
+        cleaned = AdminInterface._sanitize_mascots_payload(payload)
+        result = await db.execute(select(SystemConfig).where(SystemConfig.id == "mascot_config"))
+        config = result.scalar_one_or_none()
+        if not config:
+            config = SystemConfig(id="mascot_config")
+            db.add(config)
+        config.value = cleaned
+        from sqlalchemy.orm.attributes import flag_modified
+        flag_modified(config, "value")
+        total = sum(len(v) for v in cleaned.values())
+        db.add(AdminLog(admin_id=admin_id, action="UPDATE_MASCOTS", details=f"Updated mascot gallery ({total} items)"))
+        await db.commit()
+        return cleaned
+
+    @staticmethod
+    async def reset_mascots(db: AsyncSession, admin_id: int) -> dict[str, list[dict[str, str]]]:
+        return await AdminInterface.update_mascots(db, AdminInterface.DEFAULT_MASCOTS, admin_id)

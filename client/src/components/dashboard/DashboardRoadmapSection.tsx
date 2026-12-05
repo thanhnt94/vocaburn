@@ -66,6 +66,15 @@ export const SLEEPY_MASCOTS: MascotProfile[] = [
   { img: '/mascot/sleepy.png', headline: 'Ready to study whenever you are! 💤', alt: 'Resting Flame' },
 ]
 
+export interface MascotConfigMap {
+  active: MascotProfile[]
+  celebrating: MascotProfile[]
+  mastered: MascotProfile[]
+  sleepy: MascotProfile[]
+}
+
+let cachedMascotConfig: MascotConfigMap | null = null
+
 export function computeDeckData(deck: any, userSettings: any, user: any) {
   const st = deck?.status || {}
   const totalCards = Number(st.total_cards || deck?.total_cards || deck?.questions_count || 0)
@@ -253,6 +262,33 @@ export function DashboardRoadmapSection({
   const touchStartY = useRef<number | null>(null)
   const touchEndY = useRef<number | null>(null)
 
+  const [mascotConfig, setMascotConfig] = useState<MascotConfigMap>(() => cachedMascotConfig || {
+    active: ACTIVE_MASCOTS,
+    celebrating: CELEBRATING_MASCOTS,
+    mastered: MASTERED_MASCOTS,
+    sleepy: SLEEPY_MASCOTS,
+  })
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/v1/admin/mascots/public')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.mascots) return
+        const m = data.mascots
+        const next: MascotConfigMap = {
+          active: Array.isArray(m.active) && m.active.length > 0 ? m.active : ACTIVE_MASCOTS,
+          celebrating: Array.isArray(m.celebrating) && m.celebrating.length > 0 ? m.celebrating : CELEBRATING_MASCOTS,
+          mastered: Array.isArray(m.mastered) && m.mastered.length > 0 ? m.mastered : MASTERED_MASCOTS,
+          sleepy: Array.isArray(m.sleepy) && m.sleepy.length > 0 ? m.sleepy : SLEEPY_MASCOTS,
+        }
+        cachedMascotConfig = next
+        setMascotConfig(next)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
   const safeDecks = roadmapDecks || []
   const totalDecks = safeDecks.length
   const currentIdx = selectedRoadmapIdx !== undefined ? selectedRoadmapIdx : internalIdx
@@ -340,7 +376,7 @@ export function DashboardRoadmapSection({
     setMascotCheer(randomQuote)
 
     // Randomize to a different lively mascot pose on tap for joyful interactivity
-    const availableMascots = ACTIVE_MASCOTS.concat(CELEBRATING_MASCOTS)
+    const availableMascots = mascotConfig.active.concat(mascotConfig.celebrating)
     const nextRandomMascot = availableMascots[Math.floor(Math.random() * availableMascots.length)]
     setMascotOverride(nextRandomMascot)
 
@@ -496,13 +532,13 @@ export function DashboardRoadmapSection({
   // Mascot expression & speech - Deterministically seeded per deck with tap override
   const deckSeed = Math.abs(Number(deck.deck_id ?? deck.id ?? safeIdx))
 
-  let baseMascot: MascotProfile = SLEEPY_MASCOTS[0]
+  let baseMascot: MascotProfile = mascotConfig.sleepy[0] || SLEEPY_MASCOTS[0]
   if (isMastered) {
-    baseMascot = MASTERED_MASCOTS[deckSeed % MASTERED_MASCOTS.length]
+    baseMascot = mascotConfig.mastered[deckSeed % mascotConfig.mastered.length]
   } else if (dueRemaining === 0 && learnedCards > 0) {
-    baseMascot = CELEBRATING_MASCOTS[deckSeed % CELEBRATING_MASCOTS.length]
+    baseMascot = mascotConfig.celebrating[deckSeed % mascotConfig.celebrating.length]
   } else if (dueRemaining > 0) {
-    baseMascot = ACTIVE_MASCOTS[deckSeed % ACTIVE_MASCOTS.length]
+    baseMascot = mascotConfig.active[deckSeed % mascotConfig.active.length]
   }
 
   const currentMascot = mascotOverride || baseMascot
@@ -694,7 +730,7 @@ export function DashboardRoadmapSection({
                 initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
                 animate={{ scale: 1, opacity: 1, rotate: 0 }}
                 transition={{ type: 'spring', stiffness: 350, damping: 22 }}
-                src={`${mascotImg}?v=3`}
+                src={mascotImg.startsWith('/mascot/') ? `${mascotImg}?v=3` : mascotImg}
                 alt={mascotAlt}
                 className="h-full max-h-[250px] sm:max-h-[290px] short:max-h-[125px] w-auto object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
               />
