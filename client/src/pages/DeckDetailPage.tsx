@@ -861,7 +861,9 @@ export function DeckDetailPage() {
         </div>
       )}
 
-      {/* ═══════════ MOBILE DOCKED TAB SWITCHER (3 Tabs in Natural Thumb Reach) ═══════════ */}
+      {/* Settings navigation is now unified cleanly inside DeckSettingsTab */}
+
+      {/* ═══════════ MOBILE DOCKED TAB SWITCHER (4 Tabs in Natural Thumb Reach) ═══════════ */}
       <div className="md:hidden shrink-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/70 dark:border-slate-800 px-2 py-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] shadow-2xs">
         <div className="max-w-md mx-auto flex items-center w-full bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 shadow-2xs gap-0.5">
           {visibleTabs.map((tab) => {

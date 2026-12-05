@@ -25,11 +25,13 @@ import {
   BookmarkCheck,
   User,
   Code2,
+  Info,
   Users,
   FileSpreadsheet,
   ShieldAlert,
-  Columns3,
   Layers,
+  Columns,
+  Eye,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -43,83 +45,65 @@ export type SettingsSubTab = 'general' | 'flashcard' | 'templates' | 'practice' 
 
 const VALID_SUB_TABS: SettingsSubTab[] = ['general', 'flashcard', 'templates', 'practice', 'ai', 'audio']
 
-interface SectionItem {
+interface SettingsNavItem {
   id: string
-  subTab: SettingsSubTab
+  subtab: SettingsSubTab
   section?: string
   label: string
   icon: any
+  color: string
   danger?: boolean
 }
 
-interface SidebarGroup {
-  title: string
-  items: SectionItem[]
-}
-
-const SIDEBAR_GROUPS: SidebarGroup[] = [
+const SETTINGS_GROUPS: { title: string; items: SettingsNavItem[] }[] = [
   {
     title: 'Deck & Data',
     items: [
-      { id: 'general:info', subTab: 'general', section: 'info', label: 'Basic Info', icon: Settings },
-      { id: 'general:collab', subTab: 'general', section: 'collab', label: 'Collaborators', icon: Users },
-      { id: 'general:excel', subTab: 'general', section: 'excel', label: 'Excel Data', icon: FileSpreadsheet },
-      { id: 'general:danger', subTab: 'general', section: 'danger', label: 'Danger Zone', icon: ShieldAlert, danger: true },
+      { id: 'general_info', subtab: 'general', section: 'info', label: 'General Info', icon: Info, color: 'text-indigo-600' },
+      { id: 'general_collab', subtab: 'general', section: 'collab', label: 'Collaborators', icon: Users, color: 'text-sky-600' },
+      { id: 'general_excel', subtab: 'general', section: 'excel', label: 'Excel Data', icon: FileSpreadsheet, color: 'text-emerald-600' },
+      { id: 'general_danger', subtab: 'general', section: 'danger', label: 'Danger Zone', icon: ShieldAlert, color: 'text-rose-600', danger: true },
     ],
   },
   {
-    title: 'Flashcard Setup',
+    title: 'Cards & Study',
     items: [
-      { id: 'flashcard:cols', subTab: 'flashcard', section: 'cols', label: 'Data Columns', icon: Columns3 },
-      { id: 'flashcard:sublessons', subTab: 'flashcard', section: 'sublessons', label: 'Sub-Lessons', icon: Layers },
-      { id: 'flashcard:display', subTab: 'flashcard', section: 'display', label: 'Card Display', icon: BookmarkCheck },
+      { id: 'fc_cols', subtab: 'flashcard', section: 'cols', label: 'Columns & Mapping', icon: Columns, color: 'text-blue-600' },
+      { id: 'fc_sublessons', subtab: 'flashcard', section: 'sublessons', label: 'Sub-Lessons', icon: Layers, color: 'text-indigo-600' },
+      { id: 'fc_display', subtab: 'flashcard', section: 'display', label: 'Study Defaults', icon: Eye, color: 'text-amber-600' },
+      { id: 'templates', subtab: 'templates', label: 'Formulas & Tags', icon: Code2, color: 'text-violet-600' },
     ],
   },
   {
-    title: 'Modes & Formatting',
+    title: 'Modes & Media',
     items: [
-      { id: 'templates:default', subTab: 'templates', label: 'Formulas & Tags', icon: Code2 },
-      { id: 'practice:modes', subTab: 'practice', section: 'modes', label: 'Flashcard Modes', icon: Sparkles },
-      { id: 'practice:drills', subTab: 'practice', section: 'drills', label: 'Practice Drills', icon: Sliders },
-    ],
-  },
-  {
-    title: 'AI & Audio',
-    items: [
-      { id: 'ai:prompts', subTab: 'ai', section: 'prompts', label: 'AI Prompts', icon: Sparkles },
-      { id: 'ai:ruby', subTab: 'ai', section: 'ruby', label: 'Furigana Ruby', icon: Sparkles },
-      { id: 'audio:channels', subTab: 'audio', section: 'channels', label: 'Audio Channels', icon: Volume2 },
-      { id: 'audio:voices', subTab: 'audio', section: 'voices', label: 'Voice Matrix', icon: Volume2 },
-      { id: 'audio:studio', subTab: 'audio', section: 'studio', label: 'TTS Studio', icon: Sparkles },
+      { id: 'practice', subtab: 'practice', label: 'Practice Modes', icon: Sliders, color: 'text-orange-600' },
+      { id: 'ai', subtab: 'ai', label: 'AI & Ruby', icon: Sparkles, color: 'text-purple-600' },
+      { id: 'audio', subtab: 'audio', label: 'Audio & TTS', icon: Volume2, color: 'text-sky-600' },
     ],
   },
 ]
 
-const MOBILE_INNER_SECTIONS: Record<SettingsSubTab, Array<{ id: string; label: string; icon: any; danger?: boolean }>> = {
+const MOBILE_SUBTABS = [
+  { id: 'general' as const, label: 'General', icon: Settings, color: 'text-indigo-600' },
+  { id: 'flashcard' as const, label: 'Flashcard', icon: BookmarkCheck, color: 'text-blue-600' },
+  { id: 'templates' as const, label: 'Formulas', icon: Code2, color: 'text-violet-600' },
+  { id: 'practice' as const, label: 'Modes', icon: Sliders, color: 'text-amber-600' },
+  { id: 'ai' as const, label: 'AI & Ruby', icon: Sparkles, color: 'text-purple-600' },
+  { id: 'audio' as const, label: 'Audio', icon: Volume2, color: 'text-sky-600' },
+]
+
+const INNER_SECTIONS_BY_SUBTAB: Record<string, { id: string; label: string; icon: any }[]> = {
   general: [
-    { id: 'info', label: 'Basic Info', icon: Settings },
+    { id: 'info', label: 'General Info', icon: Info },
     { id: 'collab', label: 'Collaborators', icon: Users },
     { id: 'excel', label: 'Excel Data', icon: FileSpreadsheet },
-    { id: 'danger', label: 'Danger Zone', icon: ShieldAlert, danger: true },
+    { id: 'danger', label: 'Danger Zone', icon: ShieldAlert },
   ],
   flashcard: [
-    { id: 'cols', label: 'Data Columns', icon: Columns3 },
+    { id: 'cols', label: 'Columns', icon: Columns },
     { id: 'sublessons', label: 'Sub-Lessons', icon: Layers },
-    { id: 'display', label: 'Card Display', icon: BookmarkCheck },
-  ],
-  templates: [],
-  practice: [
-    { id: 'modes', label: 'Flashcard Modes', icon: Sparkles },
-    { id: 'drills', label: 'Practice Drills', icon: Sliders },
-  ],
-  ai: [
-    { id: 'prompts', label: 'AI Prompts', icon: Sparkles },
-    { id: 'ruby', label: 'Furigana Ruby', icon: Sparkles },
-  ],
-  audio: [
-    { id: 'channels', label: 'Channels', icon: Volume2 },
-    { id: 'voices', label: 'Voice Matrix', icon: Volume2 },
-    { id: 'studio', label: 'TTS Studio', icon: Sparkles },
+    { id: 'display', label: 'Study Defaults', icon: Eye },
   ],
 }
 
@@ -149,7 +133,6 @@ export function DeckSettingsTab({ deckId }: DeckSettingsTabProps) {
     user?.role === 'admin'
   )
 
-  // Scope: 'deck' (owner only) | 'personal' (available to all)
   const scopeParam = searchParams.get('scope')
   const settingsScope: SettingsScope = (!isOwner || scopeParam === 'personal') ? 'personal' : 'deck'
 
@@ -166,7 +149,6 @@ export function DeckSettingsTab({ deckId }: DeckSettingsTabProps) {
     }, { replace: true })
   }
 
-  // URL query parameter synchronization for Sub-Tabs & Sections
   const rawSubTab = searchParams.get('subtab')
   const normalizedSubTab = (
     (rawSubTab === 'columns' || rawSubTab === 'study' || rawSubTab === 'sublessons') ? 'flashcard' :
@@ -176,29 +158,35 @@ export function DeckSettingsTab({ deckId }: DeckSettingsTabProps) {
   const activeSubTab: SettingsSubTab = VALID_SUB_TABS.includes(normalizedSubTab) ? normalizedSubTab : 'general'
 
   const sectionParam = searchParams.get('section')
-  const defaultSectionForTab = MOBILE_INNER_SECTIONS[activeSubTab]?.[0]?.id || ''
-  const activeSection = sectionParam || (
+  const currentGeneralSection = sectionParam || (
     rawSubTab === 'excel' ? 'excel' :
     rawSubTab === 'collab' ? 'collab' :
     rawSubTab === 'danger' ? 'danger' :
-    rawSubTab === 'sublessons' ? 'sublessons' :
-    rawSubTab === 'study' ? 'display' :
-    rawSubTab === 'columns' ? 'cols' :
-    defaultSectionForTab
+    'info'
   )
+  const currentFlashcardSection = sectionParam || (
+    rawSubTab === 'study' ? 'display' :
+    rawSubTab === 'sublessons' ? 'sublessons' :
+    'cols'
+  )
+  const activeSection = activeSubTab === 'general'
+    ? currentGeneralSection
+    : activeSubTab === 'flashcard'
+      ? currentFlashcardSection
+      : ''
 
-  const handleSelectNav = (newSubTab: SettingsSubTab, newSection?: string) => {
+  const handleNavigateSetting = (subtab: SettingsSubTab, section?: string) => {
     setSearchParams((prev) => {
       const updated = new URLSearchParams(prev)
       updated.set('tab', 'settings')
       updated.delete('scope')
-      if (newSubTab === 'general') {
+      if (subtab === 'general') {
         updated.delete('subtab')
       } else {
-        updated.set('subtab', newSubTab)
+        updated.set('subtab', subtab)
       }
-      if (newSection) {
-        updated.set('section', newSection)
+      if (section) {
+        updated.set('section', section)
       } else {
         updated.delete('section')
       }
@@ -206,61 +194,59 @@ export function DeckSettingsTab({ deckId }: DeckSettingsTabProps) {
     }, { replace: true })
   }
 
-  const subTabs = [
-    { id: 'general' as const, label: 'General', icon: Settings, color: 'text-indigo-600' },
-    { id: 'flashcard' as const, label: 'Flashcard', icon: BookmarkCheck, color: 'text-blue-600' },
-    { id: 'templates' as const, label: 'Formulas', icon: Code2, color: 'text-violet-600' },
-    { id: 'practice' as const, label: 'Modes', icon: Sliders, color: 'text-amber-600' },
-    { id: 'ai' as const, label: 'AI & Ruby', icon: Sparkles, color: 'text-purple-600' },
-    { id: 'audio' as const, label: 'Audio', icon: Volume2, color: 'text-sky-600' },
-  ]
-
-  const mobileInnerSections = MOBILE_INNER_SECTIONS[activeSubTab] || []
-
   if (isLoading) {
     return (
-      <div className="w-full max-w-[1700px] 2xl:max-w-[1900px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-6 space-y-4">
-        <div className="h-12 bg-white rounded-2xl border border-slate-200/75 animate-pulse" />
-        <div className="h-64 bg-white rounded-2xl border border-slate-200/75 animate-pulse" />
+      <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-4">
+        <div className="h-14 bg-white rounded-2xl border border-slate-200/75 animate-pulse" />
+        <div className="h-72 bg-white rounded-2xl border border-slate-200/75 animate-pulse" />
       </div>
     )
   }
 
+  const mobileInnerSections = INNER_SECTIONS_BY_SUBTAB[activeSubTab] || []
+
   return (
-    <div className="w-full max-w-[1700px] 2xl:max-w-[1900px] mx-auto px-3 sm:px-6 lg:px-8 xl:px-10 py-2.5 sm:py-4 space-y-3.5 text-left animate-in fade-in duration-200">
-      {/* ═══════════ COMPACT SCOPE SWITCHER BAR ═══════════ */}
+    <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-4 space-y-3.5 text-left animate-in fade-in duration-200">
+      {/* ═══════════ COMPACT SCOPE SWITCH HEADER ═══════════ */}
       {isOwner && (
-        <div className="bg-white dark:bg-slate-900/90 px-3.5 py-2.5 rounded-2xl border border-slate-200/75 dark:border-slate-800 shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
+        <div className="bg-white dark:bg-slate-900 px-3 py-2.5 sm:px-4 rounded-2xl border border-slate-200/75 dark:border-slate-800 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className={cn(
-              "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-colors",
+              "w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border transition-colors",
               settingsScope === 'deck'
-                ? "bg-indigo-50 text-indigo-600 border border-indigo-200/70 dark:bg-indigo-950/80 dark:text-indigo-400"
-                : "bg-orange-50 text-orange-600 border border-orange-200/70 dark:bg-orange-950/80 dark:text-orange-400"
+                ? "bg-indigo-50 border-indigo-200/70 text-indigo-600"
+                : "bg-orange-50 border-orange-200/70 text-orange-600"
             )}>
               {settingsScope === 'deck' ? <Settings className="w-4 h-4" /> : <User className="w-4 h-4" />}
             </div>
-            <div className="min-w-0 flex items-center gap-2 flex-wrap">
-              <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100">
-                {settingsScope === 'deck' ? 'Deck Rules' : 'Personal Overrides'}
-              </span>
-              <span className={cn(
-                "px-2 py-0.5 rounded-full text-[10px] font-bold border",
-                settingsScope === 'deck'
-                  ? "bg-indigo-50 border-indigo-200/70 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
-                  : "bg-orange-50 border-orange-200/70 text-orange-700 dark:bg-orange-950 dark:text-orange-300"
-              )}>
-                {settingsScope === 'deck' ? 'All Learners' : 'Only You'}
-              </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
+                  {settingsScope === 'deck' ? 'Global Deck Settings' : 'Personal Overrides'}
+                </span>
+                <span className={cn(
+                  "px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0",
+                  settingsScope === 'deck'
+                    ? "bg-indigo-50 text-indigo-600 border border-indigo-200/60"
+                    : "bg-orange-50 text-orange-600 border border-orange-200/60"
+                )}>
+                  {settingsScope === 'deck' ? 'All Learners' : 'Only You'}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 font-medium truncate hidden sm:block">
+                {settingsScope === 'deck'
+                  ? 'Default rules, columns, audio, and study modes for everyone using this deck'
+                  : 'Personal study preferences that override global deck defaults for your account'}
+              </p>
             </div>
           </div>
 
-          <div className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl flex items-center shrink-0 border border-slate-200/60 dark:border-slate-700">
+          <div className="bg-slate-100/90 dark:bg-slate-800 p-1 rounded-xl flex items-center shrink-0 self-start sm:self-auto border border-slate-200/60 dark:border-slate-700 gap-0.5">
             <button
               type="button"
               onClick={() => handleSelectScope('deck')}
               className={cn(
-                "flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer select-none",
+                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer select-none",
                 settingsScope === 'deck'
                   ? "bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-2xs"
                   : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
@@ -273,7 +259,7 @@ export function DeckSettingsTab({ deckId }: DeckSettingsTabProps) {
               type="button"
               onClick={() => handleSelectScope('personal')}
               className={cn(
-                "flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer select-none",
+                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer select-none",
                 settingsScope === 'personal'
                   ? "bg-white dark:bg-slate-700 text-orange-600 dark:text-orange-400 shadow-2xs"
                   : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
@@ -297,30 +283,29 @@ export function DeckSettingsTab({ deckId }: DeckSettingsTabProps) {
           />
         </div>
       ) : (
-        /* ═══════════ VIEW B: UNIFIED DECK CREATOR SETTINGS ═══════════ */
-        <div className="lg:grid lg:grid-cols-12 lg:gap-5 items-start space-y-3 lg:space-y-0">
-          {/* MOBILE/TABLET NAVIGATION (< lg): Unified Top Category Tabs + Inline Sub-Section Pills */}
-          <div className="lg:hidden sticky top-0 z-30 bg-[#f8fafc]/95 backdrop-blur-md pt-0.5 pb-1 space-y-1.5">
+        /* ═══════════ VIEW B: UNIFIED 2-COL DESKTOP / CLEAN 2-LEVEL MOBILE ═══════════ */
+        <div className="lg:grid lg:grid-cols-12 lg:gap-5 items-start">
+          {/* MOBILE / TABLET UNIFIED NAVIGATION (< lg) */}
+          <div className="lg:hidden sticky top-0 z-20 bg-[#f8fafc]/95 backdrop-blur-md pb-2.5 space-y-1.5">
+            {/* Primary Categories */}
             <div className="bg-white p-1 rounded-2xl border border-slate-200/75 shadow-2xs">
               <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-                {subTabs.map((tab) => {
+                {MOBILE_SUBTABS.map((tab) => {
                   const Icon = tab.icon
                   const isActive = activeSubTab === tab.id
-                  const defaultSec = MOBILE_INNER_SECTIONS[tab.id]?.[0]?.id
-
                   return (
                     <button
                       key={tab.id}
                       type="button"
-                      onClick={() => handleSelectNav(tab.id, defaultSec)}
+                      onClick={() => handleNavigateSetting(tab.id)}
                       className={cn(
-                        "flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl transition-all cursor-pointer select-none shrink-0 whitespace-nowrap text-xs",
+                        "flex items-center gap-1.5 py-1.5 px-2.5 rounded-xl transition-all cursor-pointer select-none shrink-0 whitespace-nowrap text-xs",
                         isActive
-                          ? "text-slate-900 font-bold bg-slate-100 border border-slate-200/80 shadow-2xs"
-                          : "text-slate-500 hover:text-slate-800 hover:bg-slate-50 font-semibold"
+                          ? "bg-slate-900 text-white font-bold shadow-2xs"
+                          : "text-slate-500 hover:text-slate-900 hover:bg-slate-50 font-semibold"
                       )}
                     >
-                      <Icon className={cn("w-3.5 h-3.5 shrink-0", isActive ? tab.color : "text-slate-400")} />
+                      <Icon className={cn("w-3.5 h-3.5 shrink-0", isActive ? "text-orange-400" : tab.color)} />
                       <span>{tab.label}</span>
                     </button>
                   )
@@ -328,6 +313,7 @@ export function DeckSettingsTab({ deckId }: DeckSettingsTabProps) {
               </div>
             </div>
 
+            {/* Secondary Inner Sections (right below primary bar so user never jumps to bottom) */}
             {mobileInnerSections.length > 0 && (
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-0.5">
                 {mobileInnerSections.map((sec) => {
@@ -337,17 +323,15 @@ export function DeckSettingsTab({ deckId }: DeckSettingsTabProps) {
                     <button
                       key={sec.id}
                       type="button"
-                      onClick={() => handleSelectNav(activeSubTab, sec.id)}
+                      onClick={() => handleNavigateSetting(activeSubTab, sec.id)}
                       className={cn(
-                        "flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0 transition-all cursor-pointer whitespace-nowrap select-none border",
+                        "flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-bold shrink-0 transition-all cursor-pointer whitespace-nowrap border",
                         isActive
-                          ? sec.danger
-                            ? "bg-rose-50 text-rose-700 border-rose-200 shadow-2xs"
-                            : "bg-indigo-50 text-indigo-700 border-indigo-200 shadow-2xs"
-                          : "bg-white text-slate-500 hover:text-slate-800 border-slate-200/75"
+                          ? "bg-orange-50 border-orange-300 text-orange-700 shadow-2xs"
+                          : "bg-white border-slate-200/75 text-slate-600 hover:text-slate-900"
                       )}
                     >
-                      <Icon className={cn("w-3 h-3 shrink-0", isActive ? (sec.danger ? "text-rose-500" : "text-indigo-500") : "text-slate-400")} />
+                      <Icon className={cn("w-3 h-3 shrink-0", isActive ? "text-orange-500" : "text-slate-400")} />
                       <span>{sec.label}</span>
                     </button>
                   )
@@ -356,64 +340,52 @@ export function DeckSettingsTab({ deckId }: DeckSettingsTabProps) {
             )}
           </div>
 
-          {/* DESKTOP LEFT SIDEBAR (lg+): 1-Click Direct Access to All 15 Settings Panels */}
-          <aside className="hidden lg:block lg:col-span-3 lg:sticky lg:top-2">
-            <div className="bg-white border border-slate-200/75 rounded-2xl p-2.5 shadow-2xs space-y-3.5">
-              {SIDEBAR_GROUPS.map((group) => (
-                <div key={group.title} className="space-y-1">
-                  <div className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {group.title}
-                  </div>
-                  <div className="space-y-0.5">
-                    {group.items.map((item) => {
-                      const Icon = item.icon
-                      const isActive =
-                        activeSubTab === item.subTab &&
-                        (!item.section || activeSection === item.section)
-
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => handleSelectNav(item.subTab, item.section)}
-                          className={cn(
-                            "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs transition-all cursor-pointer select-none text-left",
-                            isActive
-                              ? item.danger
-                                ? "bg-rose-50 text-rose-700 font-bold border border-rose-200/70"
-                                : "bg-indigo-50 text-indigo-700 font-bold border border-indigo-200/70"
-                              : item.danger
-                                ? "text-rose-600/80 hover:bg-rose-50/50 font-semibold border border-transparent"
-                                : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-semibold border border-transparent"
-                          )}
-                        >
-                          <Icon
-                            className={cn(
-                              "w-3.5 h-3.5 shrink-0",
-                              isActive
-                                ? item.danger ? "text-rose-600" : "text-indigo-600"
-                                : item.danger ? "text-rose-400" : "text-slate-400"
-                            )}
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
+          {/* DESKTOP LEFT SETTINGS SIDEBAR (lg+) */}
+          <aside className="hidden lg:flex lg:col-span-3 flex-col gap-3 sticky top-3 bg-white border border-slate-200/75 rounded-2xl p-2.5 shadow-2xs">
+            {SETTINGS_GROUPS.map((group) => (
+              <div key={group.title} className="space-y-1">
+                <div className="px-2.5 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  {group.title}
                 </div>
-              ))}
-            </div>
+                <div className="flex flex-col gap-0.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon
+                    const isActive = item.section
+                      ? (activeSubTab === item.subtab && activeSection === item.section)
+                      : activeSubTab === item.subtab
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleNavigateSetting(item.subtab, item.section)}
+                        className={cn(
+                          "w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer text-left",
+                          isActive
+                            ? item.danger
+                              ? "bg-rose-50 text-rose-700 font-bold border border-rose-200/70"
+                              : "bg-orange-50/90 text-orange-700 font-bold border border-orange-200/70 shadow-2xs"
+                            : "text-slate-600 hover:text-slate-900 hover:bg-slate-50 border border-transparent"
+                        )}
+                      >
+                        <Icon className={cn("w-4 h-4 shrink-0", isActive ? (item.danger ? "text-rose-600" : "text-orange-500") : item.color)} />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            ))}
           </aside>
 
-          {/* RIGHT CONTENT AREA: Focused Readable Width */}
-          <div className="lg:col-span-9 min-w-0 max-w-4xl">
+          {/* CONTENT PANEL */}
+          <div className="lg:col-span-9 max-w-4xl min-w-0 pb-8">
             <AnimatePresence mode="wait">
               <motion.div
-                key={`${activeSubTab}_${activeSection}`}
+                key={`${activeSubTab}_${activeSection || 'default'}`}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.15 }}
+                transition={{ duration: 0.14 }}
               >
                 {activeSubTab === 'general' && (
                   <div className="space-y-4">
@@ -477,7 +449,6 @@ export function DeckSettingsTab({ deckId }: DeckSettingsTabProps) {
                     deckId={id!}
                     initialSettings={deckData?.practice_settings}
                     onSaved={() => refetch()}
-                    section={activeSection as any}
                   />
                 )}
 
@@ -486,7 +457,6 @@ export function DeckSettingsTab({ deckId }: DeckSettingsTabProps) {
                     deckId={id!}
                     initialSettings={deckData?.practice_settings}
                     onSaved={() => refetch()}
-                    section={activeSection as any}
                   />
                 )}
 
@@ -495,7 +465,6 @@ export function DeckSettingsTab({ deckId }: DeckSettingsTabProps) {
                     deckId={id!}
                     initialSettings={deckData?.practice_settings}
                     onSaved={() => refetch()}
-                    section={activeSection as any}
                   />
                 )}
               </motion.div>
