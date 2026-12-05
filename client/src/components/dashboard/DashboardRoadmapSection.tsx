@@ -647,35 +647,33 @@ export function DashboardRoadmapSection({
               </div>
             </div>
 
-            {/* 2. MIDDLE MASCOT STAGE: STAGGERED VERTICAL LAYOUT (BIG MASCOT + OFFSET SLOGAN) */}
+            {/* 2. MIDDLE MASCOT STAGE: FULL-HEIGHT MASCOT + FLOATING SPEECH POPUP */}
             <div
               onClick={handleMascotTap}
               title="Tap Vocaburn mascot for extra motivation!"
-              className="flex-1 min-h-0 flex flex-col justify-center gap-2 py-1 cursor-pointer group select-none"
+              className="relative flex-1 min-h-0 w-full flex items-center justify-end pr-0 sm:pr-3 py-1 cursor-pointer group select-none"
             >
-              {/* Top-Left Offset Speech / Goal Bubble */}
-              <div className="relative self-start ml-1 bg-slate-50 border border-slate-200/80 rounded-2xl px-3.5 py-1.5 max-w-[82%] text-left shadow-2xs">
-                <p className="text-[11.5px] sm:text-xs font-bold text-slate-700 leading-snug line-clamp-2">
+              {/* Compact Floating Speech Popup close to Mascot */}
+              <div className="absolute left-0 sm:left-1 top-2 sm:top-4 z-10 max-w-[48%] sm:max-w-[205px] bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl px-3 py-2 text-left shadow-sm">
+                <p className="text-[11px] sm:text-xs font-bold text-slate-700 leading-snug line-clamp-3">
                   {mascotCheer || mascotHeadline}
                 </p>
                 <span
                   aria-hidden="true"
-                  className="absolute -bottom-1.5 right-6 w-2.5 h-2.5 bg-slate-50 border-r border-b border-slate-200/80 rotate-45 rounded-[1px]"
+                  className="absolute -right-1.5 top-4 w-2.5 h-2.5 bg-white border-t border-r border-slate-200/90 rotate-45 rounded-[1px]"
                 />
               </div>
 
-              {/* Large Right-Offset Mascot filling vertical stage */}
-              <div className="flex-1 min-h-0 w-full flex items-center justify-end pr-2 sm:pr-5">
-                <motion.img
-                  key={mascotImg}
-                  initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
-                  animate={{ scale: 1, opacity: 1, rotate: 0 }}
-                  transition={{ type: 'spring', stiffness: 350, damping: 22 }}
-                  src={`${mascotImg}?v=2`}
-                  alt={mascotAlt}
-                  className="h-full max-h-[210px] sm:max-h-[245px] short:max-h-[115px] w-auto object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
-                />
-              </div>
+              {/* Full-Height Mascot filling the entire stage */}
+              <motion.img
+                key={mascotImg}
+                initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
+                animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                transition={{ type: 'spring', stiffness: 350, damping: 22 }}
+                src={`${mascotImg}?v=2`}
+                alt={mascotAlt}
+                className="h-full max-h-[250px] sm:max-h-[290px] short:max-h-[125px] w-auto object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
+              />
             </div>
 
             {/* 3. BOTTOM FULL-WIDTH 3x2 CARD PROGRESSION GRID */}
