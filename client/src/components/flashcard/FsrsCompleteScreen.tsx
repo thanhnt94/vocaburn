@@ -58,9 +58,25 @@ export const FsrsCompleteScreen: React.FC<FsrsCompleteScreenProps> = ({
     }
   }, [isNoLearned])
 
-  // Mascot Motivation Quotes
+  // Mascot Motivation Quotes (synced with Admin Mascot Cheer Quotes when available)
+  const [customQuotes, setCustomQuotes] = React.useState<string[] | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/v1/admin/mascots/public')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return
+        const q = data?.mascots?.cheer_quotes
+        if (Array.isArray(q) && q.length > 0) {
+          setCustomQuotes(q)
+        }
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [])
+
   const praiseQuote = useMemo(() => {
-    const quotes = [
+    const quotes = customQuotes && customQuotes.length > 0 ? customQuotes : [
       "Incredible Recall! Your synaptic pathways are firing at maximum efficiency.",
       "Daily Goal Smashed! Consistent deliberate practice compounds into mastery.",
       "Memory Stability +28%! FSRS v6 has recalibrated your optimal intervals.",
@@ -68,7 +84,7 @@ export const FsrsCompleteScreen: React.FC<FsrsCompleteScreenProps> = ({
       "Unstoppable Focus! You're forging long-term memory traces."
     ]
     return quotes[Math.floor(Math.random() * quotes.length)]
-  }, [])
+  }, [customQuotes])
 
   return (
     <div className="flex-1 bg-white dark:bg-slate-900 md:rounded-[2rem] rounded-[1.25rem] border border-slate-100 dark:border-slate-800 p-6 md:p-10 flex flex-col items-center justify-center text-center gap-5 shadow-2xl shadow-indigo-100/40 dark:shadow-none min-h-[480px] w-full max-w-xl mx-auto my-auto animate-in zoom-in-95 duration-300">

@@ -71,11 +71,21 @@ export interface MascotConfigMap {
   celebrating: MascotProfile[]
   mastered: MascotProfile[]
   sleepy: MascotProfile[]
+  cheer_quotes: string[]
 }
 
 let cachedMascotConfig: MascotConfigMap | null = null
+let cachedEstConfig: { minutes_per_due_card: number; min_estimated_minutes: number } = {
+  minutes_per_due_card: 0.12,
+  min_estimated_minutes: 2,
+}
 
-export function computeDeckData(deck: any, userSettings: any, user: any) {
+export function computeDeckData(
+  deck: any,
+  userSettings: any,
+  user: any,
+  estConfig: { minutes_per_due_card: number; min_estimated_minutes: number } = cachedEstConfig
+) {
   const st = deck?.status || {}
   const totalCards = Number(st.total_cards || deck?.total_cards || deck?.questions_count || 0)
   const learnedCards = Number(st.learned_cards || deck?.learned_cards || 0)
@@ -86,7 +96,7 @@ export function computeDeckData(deck: any, userSettings: any, user: any) {
   const hasExplicitMastered = masteredCount > 0
   const pct = totalCards > 0 ? Math.min(100, Math.round((learnedCards / totalCards) * 100)) : 0
   const isMastered = (hasExplicitMastered && masteredCount >= totalCards) || (totalCards > 0 && learnedCards >= totalCards)
-  const estimatedMins = Math.max(2, Math.round(dueRemaining * 0.12))
+  const estimatedMins = Math.max(estConfig.min_estimated_minutes, Math.round(dueRemaining * estConfig.minutes_per_due_card))
   const retentionRate = Math.min(100, Math.max(70, Number(st.retention_rate || 90)))
 
   // Option 2 (Action-Oriented) Unified Waterfall Priority Lifecycle
@@ -267,7 +277,9 @@ export function DashboardRoadmapSection({
     celebrating: CELEBRATING_MASCOTS,
     mastered: MASTERED_MASCOTS,
     sleepy: SLEEPY_MASCOTS,
+    cheer_quotes: CHEER_QUOTES,
   })
+  const [estConfig, setEstConfig] = useState(cachedEstConfig)
 
   useEffect(() => {
     let cancelled = false
@@ -281,11 +293,26 @@ export function DashboardRoadmapSection({
           celebrating: Array.isArray(m.celebrating) && m.celebrating.length > 0 ? m.celebrating : CELEBRATING_MASCOTS,
           mastered: Array.isArray(m.mastered) && m.mastered.length > 0 ? m.mastered : MASTERED_MASCOTS,
           sleepy: Array.isArray(m.sleepy) && m.sleepy.length > 0 ? m.sleepy : SLEEPY_MASCOTS,
+          cheer_quotes: Array.isArray(m.cheer_quotes) && m.cheer_quotes.length > 0 ? m.cheer_quotes : CHEER_QUOTES,
         }
         cachedMascotConfig = next
         setMascotConfig(next)
       })
       .catch(() => {})
+
+    fetch('/api/v1/admin/dashboard-config/public')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.config) return
+        const nextEst = {
+          minutes_per_due_card: Number(data.config.minutes_per_due_card ?? 0.12),
+          min_estimated_minutes: Number(data.config.min_estimated_minutes ?? 2),
+        }
+        cachedEstConfig = nextEst
+        setEstConfig(nextEst)
+      })
+      .catch(() => {})
+
     return () => { cancelled = true }
   }, [])
 
@@ -372,7 +399,8 @@ export function DashboardRoadmapSection({
     if (typeof window !== 'undefined' && window.navigator && window.navigator.vibrate) {
       window.navigator.vibrate([15, 30, 15])
     }
-    const randomQuote = CHEER_QUOTES[Math.floor(Math.random() * CHEER_QUOTES.length)]
+    const quotes = mascotConfig.cheer_quotes?.length > 0 ? mascotConfig.cheer_quotes : CHEER_QUOTES
+    const randomQuote = quotes[Math.floor(Math.random() * quotes.length)]
     setMascotCheer(randomQuote)
 
     // Randomize to a different lively mascot pose on tap for joyful interactivity
@@ -506,7 +534,7 @@ export function DashboardRoadmapSection({
   }
 
   // ══════════════ SPOTLIGHT HERO REEL ══════════════
-  const deckData = computeDeckData(deck, userSettings, user)
+  const deckData = computeDeckData(deck, userSettings, user, estConfig)
   const {
     totalCards,
     learnedCards,

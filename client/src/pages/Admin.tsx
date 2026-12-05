@@ -127,7 +127,7 @@ export default function Admin() {
   const { tab } = useParams();
   const { user, isLoggedIn, isLoading, setGlobalCardTags: setStoreGlobalCardTags } = useAppStore();
 
-  const [activeTab, setActiveTab] = useState<'sso' | 'ai' | 'telegram' | 'users' | 'maintenance' | 'tts' | 'ai-batch' | 'image-batch' | 'furigana-batch' | 'templates' | 'mascots'>('sso');
+  const [activeTab, setActiveTab] = useState<'sso' | 'ai' | 'telegram' | 'users' | 'maintenance' | 'tts' | 'ai-batch' | 'image-batch' | 'furigana-batch' | 'templates' | 'mascots' | 'dashboard'>('sso');
   const [globalLoading, setGlobalLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -171,11 +171,12 @@ export default function Admin() {
   // Tab: Mascot Gallery state
   type MascotCategory = 'active' | 'celebrating' | 'mastered' | 'sleepy';
   type MascotEntry = { img: string; headline: string; alt: string };
-  const [mascotsConfig, setMascotsConfig] = useState<Record<MascotCategory, MascotEntry[]>>({
+  const [mascotsConfig, setMascotsConfig] = useState<Record<MascotCategory, MascotEntry[]> & { cheer_quotes: string[] }>({
     active: [],
     celebrating: [],
     mastered: [],
     sleepy: [],
+    cheer_quotes: [],
   });
   const [mascotCategoryTab, setMascotCategoryTab] = useState<MascotCategory>('active');
   const [isLoadingMascots, setIsLoadingMascots] = useState(false);
@@ -183,6 +184,32 @@ export default function Admin() {
   const [newMascotImg, setNewMascotImg] = useState('');
   const [newMascotHeadline, setNewMascotHeadline] = useState('');
   const [newMascotAlt, setNewMascotAlt] = useState('');
+  const [newCheerQuote, setNewCheerQuote] = useState('');
+
+  // Tab: Dashboard & Discover Config state
+  type DashboardAnnouncement = {
+    enabled: boolean;
+    title: string;
+    message: string;
+    tone: 'indigo' | 'amber' | 'emerald' | 'rose';
+    cta_label: string;
+    cta_url: string;
+  };
+  type DashboardAdminConfig = {
+    announcement: DashboardAnnouncement;
+    featured_deck_ids: number[];
+    minutes_per_due_card: number;
+    min_estimated_minutes: number;
+  };
+  const [dashboardConfig, setDashboardConfig] = useState<DashboardAdminConfig>({
+    announcement: { enabled: false, title: '', message: '', tone: 'indigo', cta_label: '', cta_url: '' },
+    featured_deck_ids: [],
+    minutes_per_due_card: 0.12,
+    min_estimated_minutes: 2,
+  });
+  const [isLoadingDashConfig, setIsLoadingDashConfig] = useState(false);
+  const [isSavingDashConfig, setIsSavingDashConfig] = useState(false);
+  const [featuredDeckSearch, setFeaturedDeckSearch] = useState('');
 
   // Tab: Telegram Config state
   const [tgBotToken, setTgBotToken] = useState('');
@@ -201,7 +228,7 @@ export default function Admin() {
 
   // Sync activeTab with URL sub-route and handle SSO-dependent tabs visibility
   useEffect(() => {
-    if (tab && ['sso', 'ai', 'telegram', 'users', 'maintenance', 'tts', 'ai-batch', 'image-batch', 'furigana-batch', 'templates', 'mascots'].includes(tab)) {
+    if (tab && ['sso', 'ai', 'telegram', 'users', 'maintenance', 'tts', 'ai-batch', 'image-batch', 'furigana-batch', 'templates', 'mascots', 'dashboard'].includes(tab)) {
       if (ssoEnabled && (tab === 'ai' || tab === 'telegram')) {
         navigate('/admin/sso', { replace: true });
       } else if (!ssoEnabled && ['tts', 'ai-batch', 'image-batch', 'furigana-batch'].includes(tab)) {
@@ -544,8 +571,85 @@ export default function Admin() {
       loadGlobalCardTags();
     } else if (activeTab === 'mascots') {
       loadMascotsConfig();
+    } else if (activeTab === 'dashboard') {
+      loadDashboardConfig();
     }
   }, [activeTab]);
+
+  const loadDashboardConfig = async () => {
+    setIsLoadingDashConfig(true);
+    try {
+      const res = await axios.get('/api/v1/admin/dashboard-config');
+      if (res.data?.config && typeof res.data.config === 'object') {
+        const c = res.data.config;
+        setDashboardConfig({
+          announcement: {
+            enabled: Boolean(c.announcement?.enabled),
+            title: String(c.announcement?.title || ''),
+            message: String(c.announcement?.message || ''),
+            tone: (['indigo', 'amber', 'emerald', 'rose'].includes(c.announcement?.tone) ? c.announcement.tone : 'indigo'),
+            cta_label: String(c.announcement?.cta_label || ''),
+            cta_url: String(c.announcement?.cta_url || ''),
+          },
+          featured_deck_ids: Array.isArray(c.featured_deck_ids) ? c.featured_deck_ids.map(Number).filter((n: number) => n > 0) : [],
+          minutes_per_due_card: Number(c.minutes_per_due_card ?? 0.12),
+          min_estimated_minutes: Number(c.min_estimated_minutes ?? 2),
+        });
+      }
+    } catch (e) {
+      console.error('Failed to load dashboard config', e);
+      setErrorMsg('Failed to load dashboard configuration.');
+    } finally {
+      setIsLoadingDashConfig(false);
+    }
+  };
+
+  const handleSaveDashboardConfig = async () => {
+    setIsSavingDashConfig(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      const res = await axios.put('/api/v1/admin/dashboard-config', { config: dashboardConfig });
+      if (res.data?.config) {
+        setDashboardConfig(res.data.config);
+      }
+      setSuccessMsg('Dashboard & Discover settings saved!');
+    } catch (e: any) {
+      setErrorMsg(e.response?.data?.error || 'Failed to save dashboard configuration.');
+    } finally {
+      setIsSavingDashConfig(false);
+    }
+  };
+
+  const handleResetDashboardConfig = async () => {
+    if (!window.confirm('Reset announcement, featured decks, and study constants to defaults?')) return;
+    setIsSavingDashConfig(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      const res = await axios.post('/api/v1/admin/dashboard-config/reset');
+      if (res.data?.config) {
+        setDashboardConfig(res.data.config);
+      }
+      setSuccessMsg('Dashboard configuration reset to defaults.');
+    } catch (e: any) {
+      setErrorMsg(e.response?.data?.error || 'Failed to reset dashboard configuration.');
+    } finally {
+      setIsSavingDashConfig(false);
+    }
+  };
+
+  const toggleFeaturedDeck = (deckId: number) => {
+    setDashboardConfig((prev) => {
+      const exists = prev.featured_deck_ids.includes(deckId);
+      return {
+        ...prev,
+        featured_deck_ids: exists
+          ? prev.featured_deck_ids.filter((id) => id !== deckId)
+          : [...prev.featured_deck_ids, deckId],
+      };
+    });
+  };
 
   const loadMascotsConfig = async () => {
     setIsLoadingMascots(true);
@@ -557,6 +661,7 @@ export default function Admin() {
           celebrating: Array.isArray(res.data.mascots.celebrating) ? res.data.mascots.celebrating : [],
           mastered: Array.isArray(res.data.mascots.mastered) ? res.data.mascots.mastered : [],
           sleepy: Array.isArray(res.data.mascots.sleepy) ? res.data.mascots.sleepy : [],
+          cheer_quotes: Array.isArray(res.data.mascots.cheer_quotes) ? res.data.mascots.cheer_quotes : [],
         });
       }
     } catch (e) {
@@ -565,6 +670,30 @@ export default function Admin() {
     } finally {
       setIsLoadingMascots(false);
     }
+  };
+
+  const handleAddCheerQuote = () => {
+    const q = newCheerQuote.trim();
+    if (!q) return;
+    setMascotsConfig((prev) => ({
+      ...prev,
+      cheer_quotes: [...(prev.cheer_quotes || []), q],
+    }));
+    setNewCheerQuote('');
+  };
+
+  const handleUpdateCheerQuote = (idx: number, val: string) => {
+    setMascotsConfig((prev) => ({
+      ...prev,
+      cheer_quotes: (prev.cheer_quotes || []).map((q, i) => (i === idx ? val : q)),
+    }));
+  };
+
+  const handleDeleteCheerQuote = (idx: number) => {
+    setMascotsConfig((prev) => ({
+      ...prev,
+      cheer_quotes: (prev.cheer_quotes || []).filter((_, i) => i !== idx),
+    }));
   };
 
   const handleAddMascot = () => {
@@ -1167,6 +1296,12 @@ export default function Admin() {
               className={`p-4 rounded-xl font-bold flex items-center gap-3 transition-all text-left ${activeTab === 'mascots' ? 'bg-[#6366f1] text-white shadow-lg shadow-indigo-500/20' : 'bg-white/[0.02] hover:bg-white/[0.05] border border-white/5 text-gray-400'}`}
             >
               🔥 Mascot Gallery
+            </button>
+            <button
+              onClick={() => navigate('/admin/dashboard')}
+              className={`p-4 rounded-xl font-bold flex items-center gap-3 transition-all text-left ${activeTab === 'dashboard' ? 'bg-[#6366f1] text-white shadow-lg shadow-indigo-500/20' : 'bg-white/[0.02] hover:bg-white/[0.05] border border-white/5 text-gray-400'}`}
+            >
+              🎛️ Dashboard &amp; Discover
             </button>
             {ssoEnabled && (
               <>
@@ -2923,6 +3058,271 @@ export default function Admin() {
                         </div>
                       </div>
                     ))}
+                  </div>
+                )}
+
+                {/* Tap Cheer Quotes Editor */}
+                <div className="bg-[#0d1321] border border-white/10 rounded-2xl p-5 flex flex-col gap-3 mt-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm font-bold text-white">Tap Cheer &amp; Completion Quotes ({mascotsConfig.cheer_quotes?.length || 0})</h4>
+                      <p className="text-xs text-gray-400">Random quotes shown when tapping the Mascot or completing a study session.</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newCheerQuote}
+                      onChange={(e) => setNewCheerQuote(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddCheerQuote(); } }}
+                      placeholder="Add a cheerful quote (e.g. Keep it up! You're on fire! 🔥)"
+                      className="flex-1 px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-indigo-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCheerQuote}
+                      className="px-4 py-2 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white transition-all"
+                    >
+                      + Add Quote
+                    </button>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    {(mascotsConfig.cheer_quotes || []).map((q, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={q}
+                          onChange={(e) => handleUpdateCheerQuote(idx, e.target.value)}
+                          className="flex-1 px-3 py-2 rounded-lg bg-white/[0.03] border border-white/10 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCheerQuote(idx)}
+                          className="px-3 py-2 rounded-lg text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/20 transition-all"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Tab: Dashboard & Discover Config */}
+            {activeTab === 'dashboard' && (
+              <div className="flex flex-col gap-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-2xl font-bold mb-1">Dashboard &amp; Discover Control</h3>
+                    <p className="text-gray-400 text-sm">
+                      Configure the global announcement banner, pin featured decks in Discover, and tune study time estimation constants.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleResetDashboardConfig}
+                      disabled={isSavingDashConfig}
+                      className="px-4 py-2 rounded-xl font-bold text-xs bg-white/5 hover:bg-white/10 text-gray-300 border border-white/10 transition-all disabled:opacity-50"
+                    >
+                      Reset Defaults
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveDashboardConfig}
+                      disabled={isSavingDashConfig}
+                      className="px-5 py-2 rounded-xl font-bold text-xs bg-[#6366f1] hover:bg-indigo-500 text-white shadow-lg shadow-indigo-500/20 transition-all active:scale-95 disabled:opacity-50"
+                    >
+                      {isSavingDashConfig ? 'Saving...' : 'Save Changes'}
+                    </button>
+                  </div>
+                </div>
+
+                {isLoadingDashConfig ? (
+                  <div className="text-sm text-gray-400 py-8 text-center">Loading dashboard settings...</div>
+                ) : (
+                  <div className="flex flex-col gap-6">
+                    {/* 1. Global Announcement Banner */}
+                    <div className="bg-[#0d1321] border border-white/10 rounded-2xl p-5 flex flex-col gap-4">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h4 className="text-base font-bold text-white">📢 Global Announcement Banner</h4>
+                          <p className="text-xs text-gray-400">Display a dismissible announcement strip at the top of the Dashboard.</p>
+                        </div>
+                        <label className="inline-flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={dashboardConfig.announcement.enabled}
+                            onChange={(e) => setDashboardConfig((prev) => ({
+                              ...prev,
+                              announcement: { ...prev.announcement, enabled: e.target.checked }
+                            }))}
+                            className="w-5 h-5 accent-indigo-500 rounded"
+                          />
+                          <span className="text-xs font-bold text-slate-200">Enabled</span>
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div className="md:col-span-2">
+                          <label className="block text-[11px] font-bold text-gray-400 mb-1">Banner Title</label>
+                          <input
+                            type="text"
+                            value={dashboardConfig.announcement.title}
+                            onChange={(e) => setDashboardConfig((prev) => ({
+                              ...prev,
+                              announcement: { ...prev.announcement, title: e.target.value }
+                            }))}
+                            placeholder="e.g. New JLPT N2 Grammar Deck Released!"
+                            className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-indigo-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-400 mb-1">Color Tone</label>
+                          <select
+                            value={dashboardConfig.announcement.tone}
+                            onChange={(e) => setDashboardConfig((prev) => ({
+                              ...prev,
+                              announcement: { ...prev.announcement, tone: e.target.value as DashboardAnnouncement['tone'] }
+                            }))}
+                            className="w-full px-3 py-2 rounded-xl bg-[#131b2e] border border-white/10 text-sm text-white focus:outline-none focus:border-indigo-500"
+                          >
+                            <option value="indigo">Indigo (Info)</option>
+                            <option value="emerald">Emerald (Success / Release)</option>
+                            <option value="amber">Amber (Notice / Event)</option>
+                            <option value="rose">Rose (Urgent / Maintenance)</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-gray-400 mb-1">Message</label>
+                        <input
+                          type="text"
+                          value={dashboardConfig.announcement.message}
+                          onChange={(e) => setDashboardConfig((prev) => ({
+                            ...prev,
+                            announcement: { ...prev.announcement, message: e.target.value }
+                          }))}
+                          placeholder="Short announcement details shown to learners..."
+                          className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-indigo-500"
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-400 mb-1">Button Label (optional)</label>
+                          <input
+                            type="text"
+                            value={dashboardConfig.announcement.cta_label}
+                            onChange={(e) => setDashboardConfig((prev) => ({
+                              ...prev,
+                              announcement: { ...prev.announcement, cta_label: e.target.value }
+                            }))}
+                            placeholder="e.g. Open Discover"
+                            className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-indigo-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-400 mb-1">Button Link / Route (optional)</label>
+                          <input
+                            type="text"
+                            value={dashboardConfig.announcement.cta_url}
+                            onChange={(e) => setDashboardConfig((prev) => ({
+                              ...prev,
+                              announcement: { ...prev.announcement, cta_url: e.target.value }
+                            }))}
+                            placeholder="e.g. /decks?tab=discover or https://..."
+                            className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-indigo-500"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 2. Study Estimation Constants */}
+                    <div className="bg-[#0d1321] border border-white/10 rounded-2xl p-5 flex flex-col gap-4">
+                      <div>
+                        <h4 className="text-base font-bold text-white">⏱️ Study Estimation Constants</h4>
+                        <p className="text-xs text-gray-400">Tune how the Dashboard estimates session duration from due cards.</p>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-400 mb-1">Minutes per Due Card (default: 0.12)</label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0.02"
+                            max="5"
+                            value={dashboardConfig.minutes_per_due_card}
+                            onChange={(e) => setDashboardConfig((prev) => ({
+                              ...prev,
+                              minutes_per_due_card: parseFloat(e.target.value) || 0.12
+                            }))}
+                            className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm text-white focus:outline-none focus:border-indigo-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-bold text-gray-400 mb-1">Minimum Estimated Minutes (default: 2)</label>
+                          <input
+                            type="number"
+                            step="1"
+                            min="1"
+                            max="60"
+                            value={dashboardConfig.min_estimated_minutes}
+                            onChange={(e) => setDashboardConfig((prev) => ({
+                              ...prev,
+                              min_estimated_minutes: parseInt(e.target.value, 10) || 2
+                            }))}
+                            className="w-full px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-sm text-white focus:outline-none focus:border-indigo-500"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 3. Featured / Recommended Decks in Discover */}
+                    <div className="bg-[#0d1321] border border-white/10 rounded-2xl p-5 flex flex-col gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h4 className="text-base font-bold text-white">⭐ Featured Decks in Discover ({dashboardConfig.featured_deck_ids.length} pinned)</h4>
+                          <p className="text-xs text-gray-400">Pinned decks are prioritized at the top of Discover with a Featured badge.</p>
+                        </div>
+                        <input
+                          type="text"
+                          value={featuredDeckSearch}
+                          onChange={(e) => setFeaturedDeckSearch(e.target.value)}
+                          placeholder="Search decks..."
+                          className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs text-white placeholder:text-gray-500 focus:outline-none focus:border-indigo-500"
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+                        {adminDecks
+                          .filter((d) => !featuredDeckSearch.trim() || String(d.title || '').toLowerCase().includes(featuredDeckSearch.toLowerCase()))
+                          .map((d) => {
+                            const did = Number(d.id);
+                            const isPinned = dashboardConfig.featured_deck_ids.includes(did);
+                            return (
+                              <button
+                                key={did}
+                                type="button"
+                                onClick={() => toggleFeaturedDeck(did)}
+                                className={`p-3 rounded-xl border text-left flex items-center justify-between gap-2 transition-all ${
+                                  isPinned
+                                    ? 'bg-amber-500/15 border-amber-400/50 text-amber-200'
+                                    : 'bg-white/[0.02] border-white/10 text-gray-300 hover:bg-white/[0.05]'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold truncate">{d.title}</div>
+                                  <div className="text-[10px] text-gray-400">ID #{did} · {d.questions_count || d.total_cards || 0} cards</div>
+                                </div>
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                                  isPinned ? 'bg-amber-400 text-slate-950' : 'bg-white/10 text-gray-400'
+                                }`}>
+                                  {isPinned ? '★ Featured' : 'Pin'}
+                                </span>
+                              </button>
+                            );
+                          })}
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>

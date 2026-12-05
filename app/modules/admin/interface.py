@@ -215,11 +215,19 @@ class AdminInterface:
         "sleepy": [
             {"img": "/mascot/sleepy.png", "headline": "Ready to study whenever you are! 💤", "alt": "Resting Flame"},
         ],
+        "cheer_quotes": [
+            "Keep it up! You're on fire with this streak! 🔥",
+            "Every word learned today is a major leap forward! 🚀",
+            "With dedication like this, you'll reach your goal in no time! 🌟",
+            "I'm here cheering you on every single day! 💪",
+            "Outstanding work! Let's conquer all your flashcards! 🎉",
+            "Your brain is absorbing vocabulary at lightning speed! 🧠⚡",
+        ],
     }
 
     @staticmethod
-    def _sanitize_mascots_payload(payload: dict) -> dict[str, list[dict[str, str]]]:
-        cleaned: dict[str, list[dict[str, str]]] = {}
+    def _sanitize_mascots_payload(payload: dict) -> dict:
+        cleaned: dict = {}
         for category in ("active", "celebrating", "mastered", "sleepy"):
             raw_list = payload.get(category)
             items: list[dict[str, str]] = []
@@ -234,6 +242,14 @@ class AdminInterface:
                     alt = str(item.get("alt") or "").strip() or "Vocaburn Mascot"
                     items.append({"img": img, "headline": headline, "alt": alt})
             cleaned[category] = items if items else [dict(x) for x in AdminInterface.DEFAULT_MASCOTS[category]]
+        raw_quotes = payload.get("cheer_quotes")
+        quotes: list[str] = []
+        if isinstance(raw_quotes, list):
+            for q in raw_quotes:
+                qs = str(q or "").strip()
+                if qs:
+                    quotes.append(qs)
+        cleaned["cheer_quotes"] = quotes if quotes else list(AdminInterface.DEFAULT_MASCOTS["cheer_quotes"])
         return cleaned
 
     @staticmethod
@@ -266,5 +282,98 @@ class AdminInterface:
         return cleaned
 
     @staticmethod
-    async def reset_mascots(db: AsyncSession, admin_id: int) -> dict[str, list[dict[str, str]]]:
+    async def reset_mascots(db: AsyncSession, admin_id: int) -> dict:
         return await AdminInterface.update_mascots(db, AdminInterface.DEFAULT_MASCOTS, admin_id)
+
+    DEFAULT_DASHBOARD_CONFIG: dict = {
+        "announcement": {
+            "enabled": False,
+            "title": "",
+            "message": "",
+            "tone": "indigo",
+            "cta_label": "",
+            "cta_url": "",
+        },
+        "featured_deck_ids": [],
+        "minutes_per_due_card": 0.12,
+        "min_estimated_minutes": 2,
+    }
+
+    @staticmethod
+    def _sanitize_dashboard_config(payload: dict) -> dict:
+        raw_ann = payload.get("announcement") if isinstance(payload.get("announcement"), dict) else {}
+        tone = str(raw_ann.get("tone") or "indigo").strip().lower()
+        if tone not in ("indigo", "amber", "emerald", "rose"):
+            tone = "indigo"
+        announcement = {
+            "enabled": bool(raw_ann.get("enabled", False)),
+            "title": str(raw_ann.get("title") or "").strip()[:120],
+            "message": str(raw_ann.get("message") or "").strip()[:500],
+            "tone": tone,
+            "cta_label": str(raw_ann.get("cta_label") or "").strip()[:40],
+            "cta_url": str(raw_ann.get("cta_url") or "").strip()[:300],
+        }
+
+        raw_featured = payload.get("featured_deck_ids")
+        featured_ids: list[int] = []
+        if isinstance(raw_featured, list):
+            seen = set()
+            for x in raw_featured:
+                try:
+                    did = int(x)
+                    if did > 0 and did not in seen:
+                        seen.add(did)
+                        featured_ids.append(did)
+                except (TypeError, ValueError):
+                    continue
+
+        try:
+            mpdc = float(payload.get("minutes_per_due_card", 0.12))
+            mpdc = round(min(5.0, max(0.02, mpdc)), 2)
+        except (TypeError, ValueError):
+            mpdc = 0.12
+
+        try:
+            min_est = int(payload.get("min_estimated_minutes", 2))
+            min_est = min(60, max(1, min_est))
+        except (TypeError, ValueError):
+            min_est = 2
+
+        return {
+            "announcement": announcement,
+            "featured_deck_ids": featured_ids,
+            "minutes_per_due_card": mpdc,
+            "min_estimated_minutes": min_est,
+        }
+
+    @staticmethod
+    async def get_dashboard_config(db: AsyncSession) -> dict:
+        result = await db.execute(select(SystemConfig).where(SystemConfig.id == "dashboard_config"))
+        config = result.scalar_one_or_none()
+        if not config or not isinstance(config.value, dict):
+            default_copy = AdminInterface._sanitize_dashboard_config(AdminInterface.DEFAULT_DASHBOARD_CONFIG)
+            if not config:
+                config = SystemConfig(id="dashboard_config", value=default_copy)
+                db.add(config)
+                await db.commit()
+            return default_copy
+        return AdminInterface._sanitize_dashboard_config(config.value)
+
+    @staticmethod
+    async def update_dashboard_config(db: AsyncSession, payload: dict, admin_id: int) -> dict:
+        cleaned = AdminInterface._sanitize_dashboard_config(payload)
+        result = await db.execute(select(SystemConfig).where(SystemConfig.id == "dashboard_config"))
+        config = result.scalar_one_or_none()
+        if not config:
+            config = SystemConfig(id="dashboard_config")
+            db.add(config)
+        config.value = cleaned
+        from sqlalchemy.orm.attributes import flag_modified
+        flag_modified(config, "value")
+        db.add(AdminLog(admin_id=admin_id, action="UPDATE_DASHBOARD_CONFIG", details="Updated dashboard announcement, featured decks & study estimation config"))
+        await db.commit()
+        return cleaned
+
+    @staticmethod
+    async def reset_dashboard_config(db: AsyncSession, admin_id: int) -> dict:
+        return await AdminInterface.update_dashboard_config(db, AdminInterface.DEFAULT_DASHBOARD_CONFIG, admin_id)

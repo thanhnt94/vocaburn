@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Trophy, ChevronRight, ChevronLeft, LayoutGrid, Zap, Flame, Target, User, BookOpen, Clock, Layers, SlidersHorizontal } from 'lucide-react'
+import { Trophy, ChevronRight, ChevronLeft, LayoutGrid, Zap, Flame, Target, User, BookOpen, Clock, Layers, SlidersHorizontal, Megaphone, X } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore'
 import { cn } from '@/lib/utils'
 import { AnimatePresence } from 'framer-motion'
@@ -426,7 +426,82 @@ export default function Dashboard() {
 
   const [isCustomizeModalOpen, setIsCustomizeModalOpen] = useState(false)
   const [isDailyDrawerOpen, setIsDailyDrawerOpen] = useState(false)
+  const [isAnnouncementDismissed, setIsAnnouncementDismissed] = useState(false)
   const [homeViewMode, setHomeViewMode] = useState<'spotlight' | 'grid'>((userSettings.home_view_mode || 'spotlight') as any)
+
+  const { data: publicDashConfig } = useQuery({
+    queryKey: ['publicDashboardConfig'],
+    queryFn: async () => {
+      const res = await axios.get('/api/v1/admin/dashboard-config/public')
+      return res.data?.config || null
+    },
+    staleTime: 5 * 60 * 1000,
+  })
+
+  const announcement = publicDashConfig?.announcement
+  const showAnnouncement = Boolean(
+    announcement?.enabled &&
+    !isAnnouncementDismissed &&
+    (announcement?.title || announcement?.message)
+  )
+
+  const renderAnnouncementBanner = () => {
+    if (!showAnnouncement) return null
+    const toneClasses: Record<string, string> = {
+      indigo: 'bg-indigo-50 border-indigo-200/80 text-indigo-900',
+      emerald: 'bg-emerald-50 border-emerald-200/80 text-emerald-900',
+      amber: 'bg-amber-50 border-amber-200/80 text-amber-900',
+      rose: 'bg-rose-50 border-rose-200/80 text-rose-900',
+    }
+    const badgeClasses: Record<string, string> = {
+      indigo: 'bg-indigo-600 text-white hover:bg-indigo-500',
+      emerald: 'bg-emerald-600 text-white hover:bg-emerald-500',
+      amber: 'bg-amber-600 text-white hover:bg-amber-500',
+      rose: 'bg-rose-600 text-white hover:bg-rose-500',
+    }
+    const tone = announcement.tone || 'indigo'
+    return (
+      <div className={cn('mx-2.5 mt-2 mb-0.5 rounded-2xl border px-3 py-2 flex items-center justify-between gap-2.5 shadow-2xs shrink-0', toneClasses[tone] || toneClasses.indigo)}>
+        <div className="flex items-center gap-2 min-w-0">
+          <Megaphone className="w-3.5 h-3.5 shrink-0 opacity-80" />
+          <div className="min-w-0 text-[11px] leading-snug truncate">
+            {announcement.title && <span className="font-black mr-1.5">{announcement.title}</span>}
+            {announcement.message && <span className="font-medium opacity-90">{announcement.message}</span>}
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {announcement.cta_label && announcement.cta_url && (
+            announcement.cta_url.startsWith('/') ? (
+              <button
+                type="button"
+                onClick={() => navigate(announcement.cta_url)}
+                className={cn('px-2.5 py-1 rounded-lg text-[10px] font-black transition-all cursor-pointer active:scale-95', badgeClasses[tone] || badgeClasses.indigo)}
+              >
+                {announcement.cta_label}
+              </button>
+            ) : (
+              <a
+                href={announcement.cta_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn('px-2.5 py-1 rounded-lg text-[10px] font-black transition-all', badgeClasses[tone] || badgeClasses.indigo)}
+              >
+                {announcement.cta_label}
+              </a>
+            )
+          )}
+          <button
+            type="button"
+            onClick={() => setIsAnnouncementDismissed(true)}
+            className="p-1 rounded-lg opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+            title="Dismiss"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   useEffect(() => {
     if (userSettings?.home_view_mode) {
@@ -872,6 +947,7 @@ export default function Dashboard() {
         {/* DESKTOP CONTENT COLUMNS (Col 5 + Col 4) */}
         {/* COLUMN 2: Roadmap Hub (Center Stage - Col 5 of 12) */}
         <section className="col-span-5 h-full overflow-hidden flex flex-col">
+          {renderAnnouncementBanner()}
           {/* Daily Activity Summary HUD */}
           <div className="p-2 pb-0 shrink-0">
             <DashboardDailyActivityHUD
@@ -1092,6 +1168,7 @@ export default function Dashboard() {
 
         {/* MOBILE MAIN CONTENT */}
         <div className="flex-1 bg-[#f8fafc] overflow-hidden relative flex flex-col min-h-0">
+          {renderAnnouncementBanner()}
 
           {homeViewMode === 'spotlight' ? (
             <DashboardRoadmapSection

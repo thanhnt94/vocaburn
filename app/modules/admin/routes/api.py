@@ -608,3 +608,40 @@ async def reset_admin_mascots(request: Request, db: AsyncSession = Depends(get_d
     mascots = await AdminInterface.reset_mascots(db, user.id)
     return {"status": "success", "mascots": mascots}
 
+
+@router.get("/dashboard-config/public")
+async def get_public_dashboard_config(db: AsyncSession = Depends(get_db)):
+    config = await AdminInterface.get_dashboard_config(db)
+    return {"config": config}
+
+
+@router.get("/dashboard-config")
+async def get_admin_dashboard_config(request: Request, db: AsyncSession = Depends(get_db)):
+    user = await AuthService.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    config = await AdminInterface.get_dashboard_config(db)
+    return {"config": config}
+
+
+@router.put("/dashboard-config")
+async def update_admin_dashboard_config(request: Request, db: AsyncSession = Depends(get_db)):
+    user = await AuthService.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    data = await request.json()
+    config_payload = data.get("config") if isinstance(data, dict) else None
+    if not isinstance(config_payload, dict):
+        return JSONResponse(status_code=400, content={"error": "Invalid config payload"})
+    saved = await AdminInterface.update_dashboard_config(db, config_payload, user.id)
+    return {"status": "success", "config": saved}
+
+
+@router.post("/dashboard-config/reset")
+async def reset_admin_dashboard_config(request: Request, db: AsyncSession = Depends(get_db)):
+    user = await AuthService.get_current_user(request, db)
+    if not user or user.role != "admin":
+        return JSONResponse(status_code=401, content={"error": "Unauthorized"})
+    config = await AdminInterface.reset_dashboard_config(db, user.id)
+    return {"status": "success", "config": config}
+

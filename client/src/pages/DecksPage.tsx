@@ -131,6 +131,19 @@ export default function DecksPage() {
   const { setUser, setGamify, userSettings, updateUserSettings } = useAppStore()
   const [isTogglingHome, setIsTogglingHome] = useState(false)
 
+  const { data: publicDashConfig } = useQuery({
+    queryKey: ['publicDashboardConfig'],
+    queryFn: async () => {
+      const res = await axios.get('/api/v1/admin/dashboard-config/public')
+      return res.data?.config || null
+    },
+    staleTime: 5 * 60 * 1000,
+  })
+  const featuredDeckIds: number[] = useMemo(() => {
+    const raw = publicDashConfig?.featured_deck_ids
+    return Array.isArray(raw) ? raw.map(Number).filter((n: number) => n > 0) : []
+  }, [publicDashConfig?.featured_deck_ids])
+
   const learningDeckOrder: number[] = useMemo(() => {
     const raw = userSettings?.learning_deck_order
     return Array.isArray(raw) ? raw.map((x: any) => Number(x)).filter((n: number) => !Number.isNaN(n)) : []
@@ -324,8 +337,16 @@ export default function DecksPage() {
       return matchesSearch && matchesTag && matchesStatus && matchesFolder
     })
 
-    // Sort based on selected sortMode
+    // Sort based on selected sortMode (prioritize Featured decks on Discover tab)
     return list.sort((a, b) => {
+      if (activeTab === 'discover' && featuredDeckIds.length > 0) {
+        const idxA = featuredDeckIds.indexOf(Number(a.id))
+        const idxB = featuredDeckIds.indexOf(Number(b.id))
+        const featA = idxA !== -1
+        const featB = idxB !== -1
+        if (featA !== featB) return featA ? -1 : 1
+        if (featA && featB && idxA !== idxB) return idxA - idxB
+      }
       if (sortMode === 'name') {
         return (a.title || '').localeCompare(b.title || '')
       }
@@ -346,7 +367,7 @@ export default function DecksPage() {
       }
       return b.id - a.id
     })
-  }, [data, activeTab, searchQuery, activeTag, statusFilter, activeFolderId, folders, sortMode])
+  }, [data, activeTab, searchQuery, activeTag, statusFilter, activeFolderId, folders, sortMode, featuredDeckIds])
 
   const totalPages = useMemo(() => {
     return Math.max(1, Math.ceil(filteredData.length / itemsPerPage))
@@ -1253,12 +1274,19 @@ export default function DecksPage() {
                         {/* Deck Details */}
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <h4 className={cn(
-                              "text-[13.5px] sm:text-sm font-bold tracking-tight leading-snug truncate transition-colors",
-                              isSelected ? "text-orange-700" : "text-slate-900 group-hover/deck:text-orange-600"
-                            )}>
-                              {quiz.title}
-                            </h4>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {activeTab === 'discover' && featuredDeckIds.includes(Number(quiz.id)) && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-700 border border-amber-200/80 text-[9.5px] font-black shrink-0">
+                                  ★ Featured
+                                </span>
+                              )}
+                              <h4 className={cn(
+                                "text-[13.5px] sm:text-sm font-bold tracking-tight leading-snug truncate transition-colors",
+                                isSelected ? "text-orange-700" : "text-slate-900 group-hover/deck:text-orange-600"
+                              )}>
+                                {quiz.title}
+                              </h4>
+                            </div>
 
                             {/* Right Action: + Add (on Discover & Archive) + Clean Details Chevron */}
                             <div className="flex items-center gap-1 shrink-0">
