@@ -47,6 +47,8 @@ export const ACTIVE_MASCOTS: MascotProfile[] = [
   { img: '/mascot/detective.png', headline: 'Investigate and discover new words! 🔍', alt: 'Detective Flame' },
   { img: '/mascot/dj.png', headline: 'Groove to the rhythm of learning! 🎧', alt: 'DJ Flame' },
   { img: '/mascot/reading.png', headline: 'Deep focus, unstoppable growth! 📖', alt: 'Scholar Flame' },
+  { img: '/mascot/astronaut.png', headline: 'Explore new horizons of knowledge! 🚀', alt: 'Astronaut Flame' },
+  { img: '/mascot/wizard.png', headline: 'Unlock the magic of words! ✨', alt: 'Wizard Flame' },
 ]
 
 export const CELEBRATING_MASCOTS: MascotProfile[] = [
@@ -692,7 +694,7 @@ export function DashboardRoadmapSection({
                 initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
                 animate={{ scale: 1, opacity: 1, rotate: 0 }}
                 transition={{ type: 'spring', stiffness: 350, damping: 22 }}
-                src={`${mascotImg}?v=2`}
+                src={`${mascotImg}?v=3`}
                 alt={mascotAlt}
                 className="h-full max-h-[250px] sm:max-h-[290px] short:max-h-[125px] w-auto object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
               />
