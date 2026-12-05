@@ -647,25 +647,21 @@ export function DashboardRoadmapSection({
               </div>
             </div>
 
-            {/* 2. MIDDLE MASCOT STAGE: SPEECH CALLOUT + MASCOT */}
-            <div className="flex-1 min-h-0 flex items-center justify-between gap-3 py-1">
-              <div className="flex-1 min-w-0 bg-slate-50/80 border border-slate-200/60 rounded-2xl p-3 relative">
-                <span className="text-[9.5px] font-bold uppercase tracking-wider text-orange-500 block mb-1">
-                  Daily Focus
-                </span>
-                <p className="text-xs sm:text-[13px] font-bold text-slate-800 leading-snug">
+            {/* 2. MIDDLE MASCOT STAGE: VERTICAL CENTERED FOR TALL SCREENS */}
+            <div
+              onClick={handleMascotTap}
+              title="Tap Vocaburn mascot for extra motivation!"
+              className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2 py-1 cursor-pointer group select-none"
+            >
+              {/* Compact Centered Speech / Goal Pill */}
+              <div className="bg-slate-50/90 border border-slate-200/70 rounded-xl px-3 py-1.5 max-w-[300px] text-center shadow-2xs">
+                <p className="text-[11.5px] sm:text-xs font-bold text-slate-700 leading-snug line-clamp-2">
                   {mascotCheer || mascotHeadline}
                 </p>
-                <span className="text-[10px] font-medium text-slate-400 block mt-1.5">
-                  Tap mascot for a boost
-                </span>
               </div>
 
-              <div
-                onClick={handleMascotTap}
-                title="Tap Vocaburn mascot for extra motivation!"
-                className="relative w-[135px] sm:w-[165px] shrink-0 flex items-center justify-center cursor-pointer group select-none"
-              >
+              {/* Large Centered Mascot filling vertical stage */}
+              <div className="flex-1 min-h-0 w-full flex items-center justify-center">
                 <motion.img
                   key={mascotImg}
                   initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
@@ -673,7 +669,7 @@ export function DashboardRoadmapSection({
                   transition={{ type: 'spring', stiffness: 350, damping: 22 }}
                   src={`${mascotImg}?v=2`}
                   alt={mascotAlt}
-                  className="w-full max-h-[155px] sm:max-h-[185px] short:max-h-[110px] object-contain drop-shadow-md transition-transform group-hover:scale-105 active:scale-95"
+                  className="h-full max-h-[210px] sm:max-h-[245px] short:max-h-[115px] w-auto object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
                 />
               </div>
             </div>
