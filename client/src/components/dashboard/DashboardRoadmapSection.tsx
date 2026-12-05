@@ -565,11 +565,11 @@ export function DashboardRoadmapSection({
           exit="exit"
           className="flex-1 flex flex-col justify-between gap-2.5 short:gap-1.5 min-h-0 cursor-grab active:cursor-grabbing touch-pan-y"
         >
-          {/* ── 2A. CLEAN FLAT HERO CARD (HEADER + CENTER MASCOT STAGE + 3x2 GRID) ── */}
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 short:p-2.5 relative overflow-y-auto overflow-x-hidden custom-scrollbar shadow-[0_2px_12px_rgba(15,23,42,0.04)] flex-1 flex flex-col justify-evenly gap-2.5 min-h-0">
+          {/* ── 2A. CLEAN FLAT HERO CARD (HEADER + PROGRESS STRIP + MASCOT STAGE + 3x2 GRID) ── */}
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 short:p-2.5 relative overflow-y-auto overflow-x-hidden custom-scrollbar shadow-[0_2px_12px_rgba(15,23,42,0.04)] flex-1 flex flex-col justify-between gap-2.5 min-h-0">
             
-            {/* 1. TOP HEADER */}
-            <div className="w-full shrink-0">
+            {/* 1. TOP HEADER + FULL-WIDTH PROGRESS STRIP */}
+            <div className="w-full shrink-0 space-y-2.5">
               <Link
                 to={`/decks/${deck.deck_id ?? deck.id}`}
                 className="flex items-center justify-between gap-2 max-w-full group cursor-pointer"
@@ -601,87 +601,71 @@ export function DashboardRoadmapSection({
                   <ChevronRight className="w-3.5 h-3.5 stroke-[2]" />
                 </span>
               </Link>
-            </div>
 
-            {/* 2. MIDDLE HERO STAGE: LEFT (Goal + Progress) | RIGHT (Mascot) */}
-            <div className="bg-gradient-to-br from-slate-50/90 via-slate-50/60 to-orange-50/40 border border-slate-200/60 rounded-2xl p-3 sm:p-3.5 flex-1 max-h-[230px] min-h-[145px] flex items-center justify-between gap-3">
-              {/* Left: Daily Learning Goal & Progress */}
-              <div className="flex-1 min-w-0 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
-                    Daily Goal
+              {/* Full-Width Clean Progress Bar */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 tabular-nums">
+                  <span>
+                    <strong className="text-slate-800 font-bold">{learnedCards.toLocaleString()}</strong> / {totalCards.toLocaleString()} learned
                   </span>
-                  {dueRecallCount > 0 ? (
-                    <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200/80 text-rose-600 text-[10.5px] font-bold flex items-center gap-1 shrink-0 tabular-nums">
-                      <Clock className="w-3 h-3" />
-                      <span>{dueRecallCount} due</span>
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[10.5px] font-bold flex items-center gap-1 shrink-0 tabular-nums">
-                      <Sparkles className="w-3 h-3" />
-                      <span>{pct}% retained</span>
-                    </span>
-                  )}
-                </div>
-
-                <p className="text-xs sm:text-[13px] font-bold text-slate-800 leading-snug line-clamp-2">
-                  {mascotHeadline}
-                </p>
-
-                {/* Clean 6-State Progress Bar */}
-                <div className="space-y-1.5">
-                  <div className="h-2 w-full bg-slate-200/70 rounded-full overflow-hidden flex gap-px">
-                    {freshCount > 0 && (
-                      <div style={{ width: `${(freshCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-slate-300" title={`Fresh: ${freshCount.toLocaleString()} cards`} />
+                  <div className="flex items-center gap-2">
+                    {dueRecallCount > 0 ? (
+                      <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200/80 text-rose-600 text-[10.5px] font-bold flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        <span>{dueRecallCount} due</span>
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[10.5px] font-bold flex items-center gap-1">
+                        <Sparkles className="w-3 h-3" />
+                        <span>{pct}% retained</span>
+                      </span>
                     )}
-                    {previewedCount > 0 && (
-                      <div style={{ width: `${(previewedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-amber-400" title={`Previewed: ${previewedCount.toLocaleString()} cards`} />
-                    )}
-                    {practicedCount > 0 && (
-                      <div style={{ width: `${(practicedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-sky-500" title={`Practiced: ${practicedCount.toLocaleString()} cards`} />
-                    )}
-                    {reinforcedCount > 0 && (
-                      <div style={{ width: `${(reinforcedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-purple-500" title={`Reinforced: ${reinforcedCount.toLocaleString()} cards`} />
-                    )}
-                    {retainedCount > 0 && (
-                      <div style={{ width: `${(retainedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-emerald-500" title={`Retained: ${retainedCount.toLocaleString()} cards`} />
-                    )}
-                    {dueRecallCount > 0 && (
-                      <div style={{ width: `${(dueRecallCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-rose-500" title={`Due Recall: ${dueRecallCount.toLocaleString()} cards`} />
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-between text-[10.5px] font-medium text-slate-500 tabular-nums">
-                    <span>
-                      <strong className="text-slate-800 font-bold">{learnedCards.toLocaleString()}</strong>/{totalCards.toLocaleString()}
-                    </span>
                     <span className="text-orange-600 font-bold">{pct}%</span>
                   </div>
                 </div>
+
+                <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden flex gap-px">
+                  {freshCount > 0 && (
+                    <div style={{ width: `${(freshCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-slate-300" title={`Fresh: ${freshCount.toLocaleString()} cards`} />
+                  )}
+                  {previewedCount > 0 && (
+                    <div style={{ width: `${(previewedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-amber-400" title={`Previewed: ${previewedCount.toLocaleString()} cards`} />
+                  )}
+                  {practicedCount > 0 && (
+                    <div style={{ width: `${(practicedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-sky-500" title={`Practiced: ${practicedCount.toLocaleString()} cards`} />
+                  )}
+                  {reinforcedCount > 0 && (
+                    <div style={{ width: `${(reinforcedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-purple-500" title={`Reinforced: ${reinforcedCount.toLocaleString()} cards`} />
+                  )}
+                  {retainedCount > 0 && (
+                    <div style={{ width: `${(retainedCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-emerald-500" title={`Retained: ${retainedCount.toLocaleString()} cards`} />
+                  )}
+                  {dueRecallCount > 0 && (
+                    <div style={{ width: `${(dueRecallCount / Math.max(1, totalCards)) * 100}%` }} className="h-full bg-rose-500" title={`Due Recall: ${dueRecallCount.toLocaleString()} cards`} />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 2. MIDDLE MASCOT STAGE: SPEECH CALLOUT + MASCOT */}
+            <div className="flex-1 min-h-0 flex items-center justify-between gap-3 py-1">
+              <div className="flex-1 min-w-0 bg-slate-50/80 border border-slate-200/60 rounded-2xl p-3 relative">
+                <span className="text-[9.5px] font-bold uppercase tracking-wider text-orange-500 block mb-1">
+                  Daily Focus
+                </span>
+                <p className="text-xs sm:text-[13px] font-bold text-slate-800 leading-snug">
+                  {mascotCheer || mascotHeadline}
+                </p>
+                <span className="text-[10px] font-medium text-slate-400 block mt-1.5">
+                  Tap mascot for a boost
+                </span>
               </div>
 
-              {/* Right: Interactive Vocaburn Mascot centered in Hero Stage */}
               <div
                 onClick={handleMascotTap}
                 title="Tap Vocaburn mascot for extra motivation!"
-                className="relative w-[132px] sm:w-[170px] shrink-0 flex items-center justify-center cursor-pointer group select-none"
+                className="relative w-[135px] sm:w-[165px] shrink-0 flex items-center justify-center cursor-pointer group select-none"
               >
-                <AnimatePresence>
-                  {mascotCheer && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 8, scale: 0.85 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -8, scale: 0.85 }}
-                      className="absolute -top-8 right-0 bg-white/95 backdrop-blur-md border border-slate-200 text-slate-900 text-[10px] font-bold px-2.5 py-1.5 rounded-xl shadow-lg z-30 max-w-[150px] pointer-events-none text-center"
-                    >
-                      <div className="relative">
-                        {mascotCheer}
-                        <div className="absolute -bottom-2 right-8 w-0 h-0 border-x-[4px] border-x-transparent border-t-[5px] border-t-white" />
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
                 <motion.img
                   key={mascotImg}
                   initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
@@ -689,7 +673,7 @@ export function DashboardRoadmapSection({
                   transition={{ type: 'spring', stiffness: 350, damping: 22 }}
                   src={`${mascotImg}?v=2`}
                   alt={mascotAlt}
-                  className="w-full max-h-[175px] sm:max-h-[205px] short:max-h-[125px] object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
+                  className="w-full max-h-[155px] sm:max-h-[185px] short:max-h-[110px] object-contain drop-shadow-md transition-transform group-hover:scale-105 active:scale-95"
                 />
               </div>
             </div>
