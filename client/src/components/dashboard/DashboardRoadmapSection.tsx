@@ -714,22 +714,22 @@ export function DashboardRoadmapSection({
               </div>
             </div>
 
-            {/* 2. MIDDLE MASCOT STAGE: FULL-SIZE MASCOT + Z-10 OVERLAY SLOGAN ON MOBILE, 50/50 SPLIT ON DESKTOP */}
+            {/* 2. MIDDLE MASCOT STAGE: MASCOT-ANCHORED BUBBLE ON MOBILE, 50/50 SPLIT ON DESKTOP */}
             <div
               onClick={handleMascotTap}
               title="Tap Vocaburn mascot for extra motivation!"
               className="relative flex-1 min-h-0 overflow-hidden w-full flex items-stretch justify-end py-1 md:grid md:grid-cols-12 md:grid-rows-[minmax(0,1fr)] md:gap-4 md:items-center md:px-2 cursor-pointer group select-none"
             >
-              {/* Left Info Column: Overlays cleanly with z-10 on Mobile so Mascot stays 100% full-size; 50% column on Desktop */}
+              {/* Left Info Column: Desktop 50% column + Mobile bottom-left Session Glance */}
               <div className="contents md:col-span-6 md:flex md:flex-col md:justify-center md:gap-3 md:min-w-0">
-                {/* Speech Popup */}
-                <div className="absolute left-0 top-1.5 z-10 max-w-[60%] sm:max-w-[235px] md:relative md:inset-auto md:max-w-none md:w-full bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl px-3 py-1.5 md:px-4 md:py-3 text-left shadow-sm">
-                  <p className="text-[11px] sm:text-xs md:text-sm font-bold text-slate-700 leading-snug line-clamp-3">
+                {/* Desktop Speech Popup */}
+                <div className="hidden md:block md:relative md:w-full bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl px-4 py-3 text-left shadow-sm">
+                  <p className="text-sm font-bold text-slate-700 leading-snug line-clamp-3">
                     {mascotCheer || mascotHeadline}
                   </p>
                   <span
                     aria-hidden="true"
-                    className="absolute -right-1.5 top-3.5 md:top-1/2 md:-translate-y-1/2 w-2.5 h-2.5 bg-white border-t border-r border-slate-200/90 rotate-45 rounded-[1px]"
+                    className="absolute -right-1.5 top-1/2 -translate-y-1/2 w-2.5 h-2.5 bg-white border-t border-r border-slate-200/90 rotate-45 rounded-[1px]"
                   />
                 </div>
 
@@ -763,17 +763,29 @@ export function DashboardRoadmapSection({
                 </div>
               </div>
 
-              {/* Mascot Stage: 100% full height & unrestricted width on Mobile; centered in right 50% on Desktop */}
-              <div className="self-stretch min-h-0 max-h-full w-full overflow-hidden flex items-center justify-end md:col-span-6 md:justify-center">
-                <motion.img
-                  key={mascotImg}
-                  initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
-                  animate={{ scale: 1, opacity: 1, rotate: 0 }}
-                  transition={{ type: 'spring', stiffness: 350, damping: 22 }}
-                  src={mascotImg.startsWith('/mascot/') ? `${mascotImg}?v=3` : mascotImg}
-                  alt={mascotAlt}
-                  className="h-full max-h-full w-auto max-w-full object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
-                />
+              {/* Mascot Stage: 100% full height & width; on Mobile the speech bubble anchors directly to Mascot's bounding box */}
+              <div className="self-stretch min-h-0 max-h-full w-full flex items-center justify-end md:col-span-6 md:justify-center">
+                <div className="relative inline-flex h-full max-h-full items-center justify-end">
+                  {/* Mobile Speech Popup anchored right beside Mascot's head */}
+                  <div className="md:hidden absolute right-[86%] top-2 z-10 w-max max-w-[155px] sm:max-w-[220px] bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl px-3 py-1.5 text-left shadow-sm">
+                    <p className="text-[11px] sm:text-xs font-bold text-slate-700 leading-snug line-clamp-3">
+                      {mascotCheer || mascotHeadline}
+                    </p>
+                    <span
+                      aria-hidden="true"
+                      className="absolute -right-1.5 top-3.5 w-2.5 h-2.5 bg-white border-t border-r border-slate-200/90 rotate-45 rounded-[1px]"
+                    />
+                  </div>
+                  <motion.img
+                    key={mascotImg}
+                    initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
+                    animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                    transition={{ type: 'spring', stiffness: 350, damping: 22 }}
+                    src={mascotImg.startsWith('/mascot/') ? `${mascotImg}?v=3` : mascotImg}
+                    alt={mascotAlt}
+                    className="h-full max-h-full w-auto max-w-full object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
+                  />
+                </div>
               </div>
             </div>
 
