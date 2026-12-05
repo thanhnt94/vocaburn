@@ -131,16 +131,16 @@ export default function Layout() {
         <header className={cn(
           "fixed top-0 left-0 right-0 z-[110] border-b hidden md:flex items-center transition-all duration-300",
           isLoggedIn 
-            ? "bg-white border-slate-200/90 text-slate-900 shadow-[0_4px_25px_-5px_rgba(0,0,0,0.06)]" 
+            ? "bg-white/95 backdrop-blur-xl border-slate-200/75 text-slate-900" 
             : "bg-slate-950/80 border-white/5 text-white"
         )}>
-          <div className="w-full max-w-[1700px] 2xl:max-w-[1900px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-2.5 short:py-1.5 flex items-center justify-between">
-            <div className="flex items-center gap-6 lg:gap-8">
+          <div className="w-full max-w-[1700px] 2xl:max-w-[1900px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-2 short:py-1.5 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-5 lg:gap-7">
               <Link to="/" className="active:scale-95 transition-all flex items-center shrink-0">
                 <VocaburnLogo height="md" />
               </Link>
               {isLoggedIn && (
-                <nav className="flex items-center p-1 bg-slate-100 border border-slate-200/90 rounded-2xl shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] gap-0.5 sm:gap-1">
+                <nav className="flex items-center p-1 bg-slate-100/80 border border-slate-200/60 rounded-xl gap-0.5">
                   {navItems.map((item) => {
                     const Icon = item.icon
                     const isActive = item.path === '/' 
@@ -151,25 +151,25 @@ export default function Layout() {
                         key={item.path}
                         to={item.path} 
                         className={cn(
-                          "relative flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-[13px] lg:text-sm tracking-tight transition-all duration-200 select-none group cursor-pointer",
+                          "relative flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] tracking-tight transition-all duration-200 select-none group cursor-pointer",
                           isActive 
-                            ? "text-orange-600 font-extrabold" 
-                            : "text-slate-600 hover:text-slate-900 hover:bg-white/60 font-semibold"
+                            ? "text-slate-900 font-bold" 
+                            : "text-slate-500 hover:text-slate-900 hover:bg-white/50 font-semibold"
                         )}
                       >
                         {isActive && (
                           <motion.div 
                             layoutId="desktopNavActive"
-                            className="absolute inset-0 bg-white rounded-xl shadow-xs border border-slate-200/90"
+                            className="absolute inset-0 bg-white rounded-lg shadow-2xs border border-slate-200/60"
                             transition={{ type: "spring", stiffness: 450, damping: 32 }}
                           />
                         )}
-                        <span className="relative z-10 flex items-center gap-2">
+                        <span className="relative z-10 flex items-center gap-1.5">
                           <Icon className={cn(
-                            "w-4 h-4 transition-all duration-200 group-hover:scale-110",
+                            "w-3.5 h-3.5 transition-all duration-200",
                             isActive 
-                              ? "text-orange-500 fill-orange-500/20 stroke-[2.2]" 
-                              : "text-slate-400 group-hover:text-slate-600 stroke-[1.8]"
+                              ? "text-orange-500 stroke-[2.3]" 
+                              : "text-slate-400 group-hover:text-slate-600 stroke-[1.9]"
                           )} />
                           <span>{item.label}</span>
                         </span>
@@ -181,35 +181,36 @@ export default function Layout() {
             </div>
             
             {isLoggedIn ? (
-              <div className="flex items-center gap-3">
-                {/* Streak Badge */}
-                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-orange-50 to-amber-50/80 border border-orange-200/90 rounded-xl shadow-2xs">
-                  <Flame className="w-4 h-4 text-orange-500 fill-orange-500 animate-pulse" />
-                  <span className="text-xs font-black text-orange-800">{gamify.streak}</span>
+              <div className="flex items-center gap-2">
+                {/* Unified Streak & Level Pill */}
+                <div className="flex items-center gap-2 px-2.5 py-1 bg-slate-50 border border-slate-200/80 rounded-xl">
+                  <div className="flex items-center gap-1">
+                    <Flame className="w-3.5 h-3.5 text-orange-500 fill-orange-500" />
+                    <span className="text-xs font-bold text-slate-800 tabular-nums">{gamify.streak}d</span>
+                  </div>
+                  <span className="w-px h-3.5 bg-slate-200" />
+                  <div className="flex items-center gap-1">
+                    <Award className="w-3.5 h-3.5 text-indigo-500 stroke-[2.2]" />
+                    <span className="text-xs font-bold text-slate-800 tabular-nums">Lv.{gamify.level}</span>
+                  </div>
                 </div>
 
-                {/* Level / XP Badge */}
-                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 border border-indigo-200/90 rounded-xl shadow-2xs">
-                  <Award className="w-4 h-4 text-indigo-600 stroke-[2.2]" />
-                  <span className="text-xs font-black text-indigo-800">Lv.{gamify.level}</span>
-                </div>
-
-                {/* Shop Button */}
+                {/* Clean Shop Button */}
                 <button
                   onClick={() => setIsShopOpen(true)}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 bg-pink-50 hover:bg-pink-100/90 border border-pink-200/90 rounded-xl text-xs font-black text-pink-700 shadow-2xs transition-all active:scale-95 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 bg-white hover:bg-orange-50/60 border border-slate-200/80 hover:border-orange-200 rounded-xl text-xs font-bold text-slate-700 hover:text-orange-600 shadow-2xs transition-all active:scale-95 cursor-pointer"
                   title="Shop & Inventory"
                 >
-                  <ShoppingBag className="w-4 h-4 text-pink-500 stroke-[2.2]" />
+                  <ShoppingBag className="w-3.5 h-3.5 text-orange-500 stroke-[2.2]" />
                   <span>Shop</span>
                 </button>
 
                 {/* User Info / Avatar */}
-                <Link to="/profile" className="flex items-center gap-2 pl-2 border-l border-slate-200 hover:opacity-80 transition-opacity">
-                  <div className="w-8.5 h-8.5 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-white font-black text-xs shadow-xs ring-2 ring-slate-100">
+                <Link to="/profile" className="flex items-center gap-2 pl-2 ml-0.5 border-l border-slate-200/80 hover:opacity-85 transition-opacity">
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-orange-500 to-amber-500 flex items-center justify-center text-white font-bold text-xs shadow-xs">
                     {user?.username?.charAt(0)?.toUpperCase() || 'U'}
                   </div>
-                  <span className="text-xs font-extrabold text-slate-800 max-w-[120px] truncate hidden lg:inline">
+                  <span className="text-xs font-bold text-slate-800 max-w-[120px] truncate hidden lg:inline">
                     {user?.username || 'User'}
                   </span>
                 </Link>

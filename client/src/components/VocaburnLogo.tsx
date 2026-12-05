@@ -17,49 +17,53 @@ export function VocaburnLogo({
 }: VocaburnLogoProps) {
   const isHorizontal = mode === 'horizontal' && !iconOnly
 
-  const heightClasses = {
-    xs: 'h-5 sm:h-6',
-    sm: 'h-6 sm:h-7',
-    md: 'h-[30px] sm:h-[34px]',
-    lg: 'h-9 sm:h-11',
-    xl: 'h-12 sm:h-14 md:h-16'
-  }[height] || 'h-[30px] sm:h-[34px]'
+  const iconSizes = {
+    xs: 'w-5 h-5 sm:w-6 sm:h-6',
+    sm: 'w-6 h-6 sm:w-7 sm:h-7',
+    md: 'w-7 h-7 sm:w-8 sm:h-8',
+    lg: 'w-9 h-9 sm:w-11 sm:h-11',
+    xl: 'w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16'
+  }[height] || 'w-7 h-7 sm:w-8 sm:h-8'
+
+  const textSizes = {
+    xs: 'text-sm sm:text-base',
+    sm: 'text-base sm:text-lg',
+    md: 'text-[17px] sm:text-[19px]',
+    lg: 'text-xl sm:text-2xl',
+    xl: 'text-2xl sm:text-3xl md:text-4xl'
+  }[height] || 'text-[17px] sm:text-[19px]'
+
+  const VectorMark = (
+    <img
+      src="/favicon.svg?v=3"
+      alt="Vocaburn"
+      className={cn(
+        'aspect-square shrink-0 object-contain transition-transform duration-300 ease-out group-hover:scale-105 active:scale-95',
+        iconSizes
+      )}
+      style={size ? { width: size, height: size } : undefined}
+    />
+  )
 
   if (!isHorizontal) {
     return (
       <div className={cn('inline-flex items-center justify-center select-none group cursor-pointer', className)}>
-        <div
-          className={cn(
-            'relative aspect-square shrink-0 transition-transform duration-300 ease-out group-hover:scale-105 active:scale-95',
-            heightClasses
-          )}
-          style={size ? { width: size, height: size } : undefined}
-        >
-          <img
-            src="/mascot/vocaburn_icon_modern.png"
-            alt="Vocaburn"
-            className="w-full h-full object-contain drop-shadow-xs"
-          />
-        </div>
+        {VectorMark}
       </div>
     )
   }
 
   return (
-    <div className={cn('inline-flex items-center select-none group cursor-pointer', className)}>
-      <div
+    <div className={cn('inline-flex items-center gap-2 select-none group cursor-pointer', className)}>
+      {VectorMark}
+      <span
         className={cn(
-          'relative flex items-center shrink-0 transition-transform duration-300 ease-out group-hover:scale-[1.02] active:scale-95 dark:bg-white/95 dark:px-2 dark:py-0.5 dark:rounded-xl',
-          heightClasses
+          'font-extrabold tracking-tight leading-none text-slate-900 dark:text-white',
+          textSizes
         )}
-        style={size ? { height: size } : undefined}
       >
-        <img
-          src="/mascot/vocaburn_logo_modern.png"
-          alt="Vocaburn"
-          className="h-full w-auto max-w-none object-contain"
-        />
-      </div>
+        Voca<span className="bg-gradient-to-r from-orange-500 to-rose-500 bg-clip-text text-transparent">burn</span>
+      </span>
     </div>
   )
 }
