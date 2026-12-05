@@ -782,8 +782,8 @@ export default function DecksPage() {
                   )}
                   title="Select decks to merge into a Master deck"
                 >
-                  <Crown className="w-3 h-3" />
-                  <span>{isMergeMode ? 'Cancel Merge' : 'Merge'}</span>
+                  <Crown className="w-3 h-3 shrink-0" />
+                  <span className={cn(!isMergeMode && "hidden sm:inline")}>{isMergeMode ? 'Cancel' : 'Merge'}</span>
                 </button>
 
                 {/* Subtle Tags Toggle */}
@@ -1344,6 +1344,22 @@ export default function DecksPage() {
                               <ThemeIcon className={cn("w-5 h-5 stroke-[2]", deckTheme.iconColor)} />
                             )}
                           </div>
+                          {(quiz.deck_type === 'master' || (quiz.slave_count ?? 0) > 0) && (
+                            <span
+                              title={`Master Deck · ${quiz.slave_count || 0} linked`}
+                              className="absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-amber-500 text-white ring-2 ring-white flex items-center justify-center shadow-xs"
+                            >
+                              <Crown className="w-2.5 h-2.5" />
+                            </span>
+                          )}
+                          {quiz.deck_type === 'slave' && (
+                            <span
+                              title={quiz.master_title ? `Linked from ${quiz.master_title}` : 'Linked Slave Deck'}
+                              className="absolute -top-1 -right-1 w-4.5 h-4.5 rounded-full bg-indigo-500 text-white ring-2 ring-white flex items-center justify-center shadow-xs"
+                            >
+                              <Link2 className="w-2.5 h-2.5" />
+                            </span>
+                          )}
                         </div>
 
                         {/* Deck Details */}
@@ -1353,21 +1369,6 @@ export default function DecksPage() {
                               {activeTab === 'discover' && featuredDeckIds.includes(Number(quiz.id)) && (
                                 <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-700 border border-amber-200/80 text-[9.5px] font-black shrink-0">
                                   ★ Featured
-                                </span>
-                              )}
-                              {(quiz.deck_type === 'master' || (quiz.slave_count ?? 0) > 0) && (
-                                <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200/80 text-[9.5px] font-black shrink-0 inline-flex items-center gap-0.5">
-                                  <Crown className="w-2.5 h-2.5" />
-                                  Master · {quiz.slave_count || 0}
-                                </span>
-                              )}
-                              {quiz.deck_type === 'slave' && (
-                                <span
-                                  className="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[9.5px] font-bold shrink-0 inline-flex items-center gap-0.5 max-w-[140px] truncate"
-                                  title={quiz.master_title ? `Linked from ${quiz.master_title}` : 'Linked Slave Deck'}
-                                >
-                                  <Link2 className="w-2.5 h-2.5 shrink-0" />
-                                  <span className="truncate">{quiz.master_title || 'Linked'}</span>
                                 </span>
                               )}
                               <h4 className={cn(
@@ -1422,10 +1423,35 @@ export default function DecksPage() {
                               <span className="text-slate-600 font-semibold tabular-nums shrink-0">
                                 {quiz.questions_count.toLocaleString()} cards
                               </span>
-                              <span>·</span>
-                              <span className="truncate max-w-[95px]">
-                                @{quiz.creator_name || 'Vocaburn'}
-                              </span>
+                              {quiz.deck_type === 'slave' && quiz.master_title ? (
+                                <>
+                                  <span>·</span>
+                                  <span
+                                    className="text-indigo-500 font-medium truncate"
+                                    title={`Master: ${quiz.master_title}`}
+                                  >
+                                    ↳ {quiz.master_title}
+                                  </span>
+                                </>
+                              ) : (quiz.deck_type === 'master' || (quiz.slave_count ?? 0) > 0) ? (
+                                <>
+                                  <span>·</span>
+                                  <span className="text-amber-600 font-semibold shrink-0">
+                                    {quiz.slave_count || 0} linked
+                                  </span>
+                                  <span className="hidden sm:inline">·</span>
+                                  <span className="hidden sm:inline truncate max-w-[95px]">
+                                    @{quiz.creator_name || 'Vocaburn'}
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <span>·</span>
+                                  <span className="truncate max-w-[95px]">
+                                    @{quiz.creator_name || 'Vocaburn'}
+                                  </span>
+                                </>
+                              )}
                               {formattedDate && (
                                 <span className="hidden sm:inline text-[10px]">· {formattedDate}</span>
                               )}
