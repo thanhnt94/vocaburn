@@ -647,21 +647,25 @@ export function DashboardRoadmapSection({
               </div>
             </div>
 
-            {/* 2. MIDDLE MASCOT STAGE: VERTICAL CENTERED FOR TALL SCREENS */}
+            {/* 2. MIDDLE MASCOT STAGE: STAGGERED VERTICAL LAYOUT (BIG MASCOT + OFFSET SLOGAN) */}
             <div
               onClick={handleMascotTap}
               title="Tap Vocaburn mascot for extra motivation!"
-              className="flex-1 min-h-0 flex flex-col items-center justify-center gap-2 py-1 cursor-pointer group select-none"
+              className="flex-1 min-h-0 flex flex-col justify-center gap-2 py-1 cursor-pointer group select-none"
             >
-              {/* Compact Centered Speech / Goal Pill */}
-              <div className="bg-slate-50/90 border border-slate-200/70 rounded-xl px-3 py-1.5 max-w-[300px] text-center shadow-2xs">
+              {/* Top-Left Offset Speech / Goal Bubble */}
+              <div className="relative self-start ml-1 bg-slate-50 border border-slate-200/80 rounded-2xl px-3.5 py-1.5 max-w-[82%] text-left shadow-2xs">
                 <p className="text-[11.5px] sm:text-xs font-bold text-slate-700 leading-snug line-clamp-2">
                   {mascotCheer || mascotHeadline}
                 </p>
+                <span
+                  aria-hidden="true"
+                  className="absolute -bottom-1.5 right-6 w-2.5 h-2.5 bg-slate-50 border-r border-b border-slate-200/80 rotate-45 rounded-[1px]"
+                />
               </div>
 
-              {/* Large Centered Mascot filling vertical stage */}
-              <div className="flex-1 min-h-0 w-full flex items-center justify-center">
+              {/* Large Right-Offset Mascot filling vertical stage */}
+              <div className="flex-1 min-h-0 w-full flex items-center justify-end pr-2 sm:pr-5">
                 <motion.img
                   key={mascotImg}
                   initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
