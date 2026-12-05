@@ -718,7 +718,7 @@ export function DashboardRoadmapSection({
             <div
               onClick={handleMascotTap}
               title="Tap Vocaburn mascot for extra motivation!"
-              className="relative flex-1 min-h-0 w-full flex items-center justify-end pr-0 sm:pr-3 py-1 md:grid md:grid-cols-12 md:gap-5 md:items-center md:px-2 cursor-pointer group select-none"
+              className="relative flex-1 min-h-0 overflow-hidden w-full flex items-center justify-end pr-0 sm:pr-3 py-1 md:grid md:grid-cols-12 md:gap-4 md:items-center md:px-2 cursor-pointer group select-none"
             >
               {/* Left Info Column on Desktop (overlays cleanly on Mobile) */}
               <div className="contents md:col-span-6 md:flex md:flex-col md:justify-center md:gap-3 md:min-w-0">
@@ -763,8 +763,8 @@ export function DashboardRoadmapSection({
                 </div>
               </div>
 
-              {/* Right Mascot Column on Desktop (Full-Height on Mobile) */}
-              <div className="h-full flex items-center justify-end md:col-span-6 md:justify-center">
+              {/* Right Mascot Column on Desktop (Full-Height on Mobile, strictly bounded by min-h-0 so it never overlaps Card Progression on HD/FHD) */}
+              <div className="h-full min-h-0 max-h-full overflow-hidden flex items-center justify-end md:col-span-6 md:justify-center">
                 <motion.img
                   key={mascotImg}
                   initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
@@ -772,7 +772,7 @@ export function DashboardRoadmapSection({
                   transition={{ type: 'spring', stiffness: 350, damping: 22 }}
                   src={mascotImg.startsWith('/mascot/') ? `${mascotImg}?v=3` : mascotImg}
                   alt={mascotAlt}
-                  className="h-full max-h-[250px] sm:max-h-[290px] md:max-h-[340px] lg:max-h-[370px] short:max-h-[125px] w-auto object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
+                  className="h-full max-h-full md:max-h-[260px] xl:max-h-[300px] 2xl:max-h-[360px] short:max-h-[125px] w-auto object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
                 />
               </div>
             </div>
@@ -789,7 +789,7 @@ export function DashboardRoadmapSection({
               </div>
 
               <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-2 sm:py-2.5">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 2xl:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Fresh</span>
@@ -797,7 +797,7 @@ export function DashboardRoadmapSection({
                   <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{freshCount.toLocaleString()}</span>
                 </div>
 
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-2 sm:py-2.5">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 2xl:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Previewed</span>
@@ -805,7 +805,7 @@ export function DashboardRoadmapSection({
                   <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{previewedCount.toLocaleString()}</span>
                 </div>
 
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-2 sm:py-2.5">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 2xl:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Practiced</span>
@@ -813,7 +813,7 @@ export function DashboardRoadmapSection({
                   <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{practicedCount.toLocaleString()}</span>
                 </div>
 
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-2 sm:py-2.5">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 2xl:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Reinforced</span>
@@ -821,7 +821,7 @@ export function DashboardRoadmapSection({
                   <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{reinforcedCount.toLocaleString()}</span>
                 </div>
 
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-2 sm:py-2.5">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 2xl:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Retained</span>
@@ -830,7 +830,7 @@ export function DashboardRoadmapSection({
                 </div>
 
                 <div className={cn(
-                  "rounded-xl px-2.5 py-2 sm:py-2.5 border transition-colors",
+                  "rounded-xl px-2.5 py-1.5 2xl:py-2.5 border transition-colors",
                   dueRecallCount > 0
                     ? "bg-rose-50/80 border-rose-200/80"
                     : "bg-slate-50/70 border-slate-200/60"
