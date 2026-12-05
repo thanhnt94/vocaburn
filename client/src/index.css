@@ -122,11 +122,17 @@ html, body, #root {
   @apply text-slate-600 font-medium; 
 }
 
-.markdown-content.text-left, .markdown-content.text-left * {
-  text-align: left !important;
+.markdown-content.text-left {
+  text-align: left;
 }
-.markdown-content.text-center, .markdown-content.text-center * {
-  text-align: center !important;
+.markdown-content.text-left :where(:not([style*="text-align"])) {
+  text-align: left;
+}
+.markdown-content.text-center {
+  text-align: center;
+}
+.markdown-content.text-center :where(:not([style*="text-align"])) {
+  text-align: center;
 }
 
 .markdown-content h1, .markdown-content h2, .markdown-content h3 { 
