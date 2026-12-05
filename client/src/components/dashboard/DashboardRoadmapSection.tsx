@@ -633,17 +633,17 @@ export function DashboardRoadmapSection({
           className="flex-1 flex flex-col justify-between gap-2.5 short:gap-1.5 min-h-0 cursor-grab active:cursor-grabbing touch-pan-y"
         >
           {/* ── 2A. CLEAN FLAT HERO CARD (HEADER + PROGRESS STRIP + MASCOT STAGE + 3x2 GRID) ── */}
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 short:p-2.5 relative overflow-y-auto overflow-x-hidden custom-scrollbar shadow-[0_2px_12px_rgba(15,23,42,0.04)] flex-1 flex flex-col justify-between gap-2.5 min-h-0">
+          <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 short:p-2.5 relative overflow-y-auto overflow-x-hidden custom-scrollbar shadow-[0_2px_12px_rgba(15,23,42,0.04)] flex-1 flex flex-col justify-between gap-2.5 short:gap-1.5 min-h-0">
             
             {/* 1. TOP HEADER + FULL-WIDTH PROGRESS STRIP */}
-            <div className="w-full shrink-0 space-y-2.5">
+            <div className="w-full shrink-0 space-y-2.5 short:space-y-1.5">
               <Link
                 to={`/decks/${deck.deck_id ?? deck.id}`}
                 className="flex items-center justify-between gap-2 max-w-full group cursor-pointer"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-orange-50 border border-orange-200/70 text-orange-600 flex items-center justify-center shrink-0">
-                    <BookOpen className="w-4 h-4 stroke-[2]" />
+                <div className="flex items-center gap-2.5 short:gap-2 min-w-0">
+                  <div className="w-9 h-9 short:w-7 short:h-7 rounded-xl bg-orange-50 border border-orange-200/70 text-orange-600 flex items-center justify-center shrink-0">
+                    <BookOpen className="w-4 h-4 short:w-3.5 short:h-3.5 stroke-[2]" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
@@ -656,21 +656,21 @@ export function DashboardRoadmapSection({
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium mt-0.5">
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-medium mt-0.5 short:hidden">
                       <span>@{authorName}</span>
                       <span>·</span>
                       <span>{createdAtStr}</span>
                     </div>
                   </div>
                 </div>
-                <span className="h-7 px-2.5 rounded-lg bg-slate-100/80 group-hover:bg-slate-200/70 text-slate-700 text-[11px] font-bold flex items-center gap-0.5 transition-colors shrink-0">
+                <span className="h-7 short:h-6 px-2.5 rounded-lg bg-slate-100/80 group-hover:bg-slate-200/70 text-slate-700 text-[11px] font-bold flex items-center gap-0.5 transition-colors shrink-0">
                   <span>Details</span>
                   <ChevronRight className="w-3.5 h-3.5 stroke-[2]" />
                 </span>
               </Link>
 
               {/* Full-Width Clean Progress Bar */}
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 short:space-y-1">
                 <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 tabular-nums">
                   <span>
                     <strong className="text-slate-800 font-bold">{learnedCards.toLocaleString()}</strong> / {totalCards.toLocaleString()} learned
@@ -740,9 +740,9 @@ export function DashboardRoadmapSection({
                   </p>
                 )}
 
-                {/* Session Glance (Bottom-Left on Mobile, 2-col grid on Desktop) */}
-                <div className="self-start md:self-auto flex flex-col gap-1.5 md:grid md:grid-cols-2 md:gap-2 pointer-events-none">
-                  <div className="inline-flex items-center gap-1.5 md:gap-2 bg-slate-50/90 border border-slate-200/75 rounded-xl px-2.5 py-1.5 md:px-3 md:py-2 shadow-2xs">
+                {/* Session Glance (Bottom-Left on Mobile, side-by-side on short/square screens, 2-col grid on Desktop) */}
+                <div className="self-start md:self-auto flex flex-col short:flex-row gap-1.5 short:gap-1 md:grid md:grid-cols-2 md:gap-2 pointer-events-none">
+                  <div className="inline-flex items-center gap-1.5 md:gap-2 bg-slate-50/90 border border-slate-200/75 rounded-xl px-2.5 py-1.5 short:px-2 short:py-1 md:px-3 md:py-2 shadow-2xs">
                     <Clock className="w-3.5 h-3.5 md:w-4 md:h-4 text-amber-500 shrink-0" />
                     <div className="min-w-0 leading-tight">
                       <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Est. Time</span>
@@ -751,7 +751,7 @@ export function DashboardRoadmapSection({
                       </span>
                     </div>
                   </div>
-                  <div className="inline-flex items-center gap-1.5 md:gap-2 bg-slate-50/90 border border-slate-200/75 rounded-xl px-2.5 py-1.5 md:px-3 md:py-2 shadow-2xs">
+                  <div className="inline-flex items-center gap-1.5 md:gap-2 bg-slate-50/90 border border-slate-200/75 rounded-xl px-2.5 py-1.5 short:px-2 short:py-1 md:px-3 md:py-2 shadow-2xs">
                     <Brain className="w-3.5 h-3.5 md:w-4 md:h-4 text-emerald-500 shrink-0" />
                     <div className="min-w-0 leading-tight">
                       <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Retention</span>
@@ -778,8 +778,8 @@ export function DashboardRoadmapSection({
             </div>
 
             {/* 3. BOTTOM FULL-WIDTH 3x2 CARD PROGRESSION GRID */}
-            <div className="w-full shrink-0 space-y-1.5 text-left">
-              <div className="flex items-center justify-between px-0.5">
+            <div className="w-full shrink-0 space-y-1.5 short:space-y-1 text-left">
+              <div className="flex items-center justify-between px-0.5 short:hidden">
                 <span className="text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
                   Card Progression
                 </span>
@@ -788,8 +788,8 @@ export function DashboardRoadmapSection({
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 2xl:py-2.5">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 short:gap-1">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 short:py-1 2xl:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-slate-300 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Fresh</span>
@@ -797,7 +797,7 @@ export function DashboardRoadmapSection({
                   <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{freshCount.toLocaleString()}</span>
                 </div>
 
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 2xl:py-2.5">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 short:py-1 2xl:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Previewed</span>
@@ -805,7 +805,7 @@ export function DashboardRoadmapSection({
                   <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{previewedCount.toLocaleString()}</span>
                 </div>
 
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 2xl:py-2.5">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 short:py-1 2xl:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Practiced</span>
@@ -813,7 +813,7 @@ export function DashboardRoadmapSection({
                   <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{practicedCount.toLocaleString()}</span>
                 </div>
 
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 2xl:py-2.5">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 short:py-1 2xl:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-purple-500 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Reinforced</span>
@@ -821,7 +821,7 @@ export function DashboardRoadmapSection({
                   <span className="text-xs sm:text-sm font-bold text-slate-900 tabular-nums block leading-tight mt-0.5">{reinforcedCount.toLocaleString()}</span>
                 </div>
 
-                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 2xl:py-2.5">
+                <div className="bg-slate-50/70 border border-slate-200/60 rounded-xl px-2.5 py-1.5 short:py-1 2xl:py-2.5">
                   <div className="flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                     <span className="text-[9.5px] font-semibold text-slate-500 truncate">Retained</span>
@@ -830,7 +830,7 @@ export function DashboardRoadmapSection({
                 </div>
 
                 <div className={cn(
-                  "rounded-xl px-2.5 py-1.5 2xl:py-2.5 border transition-colors",
+                  "rounded-xl px-2.5 py-1.5 short:py-1 2xl:py-2.5 border transition-colors",
                   dueRecallCount > 0
                     ? "bg-rose-50/80 border-rose-200/80"
                     : "bg-slate-50/70 border-slate-200/60"
