@@ -718,7 +718,7 @@ export function DashboardRoadmapSection({
             <div
               onClick={handleMascotTap}
               title="Tap Vocaburn mascot for extra motivation!"
-              className="relative flex-1 min-h-0 overflow-hidden w-full flex items-center justify-end pr-0 sm:pr-3 py-1 md:grid md:grid-cols-12 md:gap-4 md:items-center md:px-2 cursor-pointer group select-none"
+              className="relative flex-1 min-h-0 overflow-hidden w-full flex items-center justify-end pr-0 sm:pr-3 py-1 md:grid md:grid-cols-12 md:grid-rows-[minmax(0,1fr)] md:gap-4 md:items-center md:px-2 cursor-pointer group select-none"
             >
               {/* Left Info Column on Desktop (overlays cleanly on Mobile) */}
               <div className="contents md:col-span-6 md:flex md:flex-col md:justify-center md:gap-3 md:min-w-0">
@@ -763,8 +763,8 @@ export function DashboardRoadmapSection({
                 </div>
               </div>
 
-              {/* Right Mascot Column on Desktop (Full-Height on Mobile, strictly bounded by min-h-0 so it never overlaps Card Progression on HD/FHD) */}
-              <div className="h-full min-h-0 max-h-full overflow-hidden flex items-center justify-end md:col-span-6 md:justify-center">
+              {/* Right Mascot Column on Desktop (strictly fills 100% of middle row height without overlapping Card Progression) */}
+              <div className="h-full min-h-0 max-h-full w-full overflow-hidden flex items-center justify-end md:col-span-6 md:justify-center">
                 <motion.img
                   key={mascotImg}
                   initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
@@ -772,7 +772,7 @@ export function DashboardRoadmapSection({
                   transition={{ type: 'spring', stiffness: 350, damping: 22 }}
                   src={mascotImg.startsWith('/mascot/') ? `${mascotImg}?v=3` : mascotImg}
                   alt={mascotAlt}
-                  className="h-full max-h-full md:max-h-[260px] xl:max-h-[300px] 2xl:max-h-[360px] short:max-h-[125px] w-auto object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
+                  className="h-full max-h-[250px] sm:max-h-[290px] md:max-h-full short:max-h-[125px] w-auto max-w-full object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
                 />
               </div>
             </div>
