@@ -713,55 +713,67 @@ export function DashboardRoadmapSection({
               </div>
             </div>
 
-            {/* 2. MIDDLE MASCOT STAGE: FULL-HEIGHT MASCOT + FLOATING SPEECH POPUP */}
+            {/* 2. MIDDLE MASCOT STAGE: MOBILE OVERLAY + DESKTOP 50/50 EDITORIAL SPLIT */}
             <div
               onClick={handleMascotTap}
               title="Tap Vocaburn mascot for extra motivation!"
-              className="relative flex-1 min-h-0 w-full flex items-center justify-end pr-0 sm:pr-3 py-1 cursor-pointer group select-none"
+              className="relative flex-1 min-h-0 w-full flex items-center justify-end pr-0 sm:pr-3 py-1 md:grid md:grid-cols-12 md:gap-5 md:items-center md:px-2 cursor-pointer group select-none"
             >
-              {/* Compact Floating Speech Popup close to Mascot */}
-              <div className="absolute left-0 sm:left-1 top-2 sm:top-4 z-10 max-w-[48%] sm:max-w-[205px] bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl px-3 py-2 text-left shadow-sm">
-                <p className="text-[11px] sm:text-xs font-bold text-slate-700 leading-snug line-clamp-3">
-                  {mascotCheer || mascotHeadline}
-                </p>
-                <span
-                  aria-hidden="true"
-                  className="absolute -right-1.5 top-4 w-2.5 h-2.5 bg-white border-t border-r border-slate-200/90 rotate-45 rounded-[1px]"
+              {/* Left Info Column on Desktop (overlays cleanly on Mobile) */}
+              <div className="contents md:col-span-6 md:flex md:flex-col md:justify-center md:gap-3 md:min-w-0">
+                {/* Speech Popup close to Mascot */}
+                <div className="absolute left-0 sm:left-1 top-2 sm:top-4 z-10 max-w-[48%] sm:max-w-[205px] md:relative md:inset-auto md:max-w-none md:w-full bg-white/95 backdrop-blur-xs border border-slate-200/90 rounded-2xl px-3 py-2 md:px-4 md:py-3 text-left shadow-sm">
+                  <p className="text-[11px] sm:text-xs md:text-sm font-bold text-slate-700 leading-snug line-clamp-3">
+                    {mascotCheer || mascotHeadline}
+                  </p>
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-1.5 top-4 md:top-1/2 md:-translate-y-1/2 w-2.5 h-2.5 bg-white border-t border-r border-slate-200/90 rotate-45 rounded-[1px]"
+                  />
+                </div>
+
+                {/* Desktop-only Deck Description */}
+                {deckDescription && (
+                  <p className="hidden md:block text-xs text-slate-500 leading-relaxed line-clamp-2 px-0.5 text-left">
+                    {deckDescription}
+                  </p>
+                )}
+
+                {/* Session Glance (Bottom-Left overlay on Mobile, 2-col grid on Desktop) */}
+                <div className="short:hidden absolute left-0 sm:left-1 bottom-2 sm:bottom-3 z-10 flex flex-col gap-1.5 max-w-[42%] md:static md:max-w-none md:grid md:grid-cols-2 md:gap-2 pointer-events-none">
+                  <div className="inline-flex items-center gap-1.5 md:gap-2 bg-slate-50/90 border border-slate-200/75 rounded-xl px-2.5 py-1.5 md:px-3 md:py-2 shadow-2xs">
+                    <Clock className="w-3.5 h-3.5 md:w-4 md:h-4 text-amber-500 shrink-0" />
+                    <div className="min-w-0 leading-tight">
+                      <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Est. Time</span>
+                      <span className="block text-[11px] md:text-xs font-bold text-slate-800 tabular-nums truncate">
+                        {dueRemaining > 0 ? `~${estimatedMins}m` : unlearnedCards > 0 ? `${unlearnedCards} new` : 'Caught up'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5 md:gap-2 bg-slate-50/90 border border-slate-200/75 rounded-xl px-2.5 py-1.5 md:px-3 md:py-2 shadow-2xs">
+                    <Brain className="w-3.5 h-3.5 md:w-4 md:h-4 text-emerald-500 shrink-0" />
+                    <div className="min-w-0 leading-tight">
+                      <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Retention</span>
+                      <span className="block text-[11px] md:text-xs font-bold text-slate-800 tabular-nums truncate">
+                        {retentionRate}%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Mascot Column on Desktop (Full-Height on Mobile) */}
+              <div className="h-full flex items-center justify-end md:col-span-6 md:justify-center">
+                <motion.img
+                  key={mascotImg}
+                  initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
+                  animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                  transition={{ type: 'spring', stiffness: 350, damping: 22 }}
+                  src={mascotImg.startsWith('/mascot/') ? `${mascotImg}?v=3` : mascotImg}
+                  alt={mascotAlt}
+                  className="h-full max-h-[250px] sm:max-h-[290px] md:max-h-[340px] lg:max-h-[370px] short:max-h-[125px] w-auto object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
                 />
               </div>
-
-              {/* Bottom-Left Session Glance (fills empty space without shrinking Mascot) */}
-              <div className="short:hidden absolute left-0 sm:left-1 bottom-2 sm:bottom-3 z-10 flex flex-col gap-1.5 max-w-[42%] pointer-events-none">
-                <div className="inline-flex items-center gap-1.5 bg-slate-50/90 border border-slate-200/75 rounded-xl px-2.5 py-1.5 shadow-2xs">
-                  <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <div className="min-w-0 leading-tight">
-                    <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Est. Time</span>
-                    <span className="block text-[11px] font-bold text-slate-800 tabular-nums truncate">
-                      {dueRemaining > 0 ? `~${estimatedMins}m` : unlearnedCards > 0 ? `${unlearnedCards} new` : 'Caught up'}
-                    </span>
-                  </div>
-                </div>
-                <div className="inline-flex items-center gap-1.5 bg-slate-50/90 border border-slate-200/75 rounded-xl px-2.5 py-1.5 shadow-2xs">
-                  <Brain className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                  <div className="min-w-0 leading-tight">
-                    <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Retention</span>
-                    <span className="block text-[11px] font-bold text-slate-800 tabular-nums truncate">
-                      {retentionRate}%
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Full-Height Mascot filling the entire stage */}
-              <motion.img
-                key={mascotImg}
-                initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
-                animate={{ scale: 1, opacity: 1, rotate: 0 }}
-                transition={{ type: 'spring', stiffness: 350, damping: 22 }}
-                src={mascotImg.startsWith('/mascot/') ? `${mascotImg}?v=3` : mascotImg}
-                alt={mascotAlt}
-                className="h-full max-h-[250px] sm:max-h-[290px] short:max-h-[125px] w-auto object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
-              />
             </div>
 
             {/* 3. BOTTOM FULL-WIDTH 3x2 CARD PROGRESSION GRID */}
