@@ -137,14 +137,14 @@ export default function LeaderboardTab({
     <div className="space-y-3 text-left w-full mx-auto flex flex-col h-full min-h-0 overflow-hidden font-sans">
       {/* ── 1. YOUR STANDING CARD (MINIMALIST APPLE/LINEAR STYLE) ── */}
       {currentLeaderboard.user_rank !== -1 && (
-        <div className="bg-white rounded-2xl border border-slate-200/90 px-4 py-3 shadow-xs flex items-center justify-between gap-3 shrink-0 select-none">
+        <div className="bg-white rounded-2xl border border-slate-200/75 px-4 py-3 shadow-2xs flex items-center justify-between gap-3 shrink-0 select-none">
           {/* User Avatar + Identity */}
           <div className="flex items-center gap-3 min-w-0">
             <div className="relative shrink-0">
-              <div className="w-10 h-10 rounded-full bg-slate-900 text-white font-black text-sm flex items-center justify-center shadow-xs">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-orange-500 to-amber-500 text-white font-bold text-sm flex items-center justify-center shadow-xs">
                 {userInitial}
               </div>
-              <span className="absolute -bottom-1 -right-1 px-1.5 py-0.2 rounded-full bg-slate-100 border border-slate-300 text-slate-800 font-mono font-black text-[9px] leading-tight">
+              <span className="absolute -bottom-1 -right-1 px-1.5 py-0.2 rounded-full bg-white border border-slate-200 text-orange-600 font-mono font-bold text-[9px] leading-tight shadow-2xs">
                 #{currentLeaderboard.user_rank}
               </span>
             </div>
@@ -154,7 +154,7 @@ export default function LeaderboardTab({
                 <span className="text-sm font-bold text-slate-900 truncate">
                   {userName}
                 </span>
-                <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[9px] font-black tracking-wider uppercase">
+                <span className="px-1.5 py-0.5 rounded-md bg-orange-50 border border-orange-200/70 text-orange-600 text-[9px] font-bold tracking-wider uppercase">
                   YOU
                 </span>
               </div>
@@ -197,7 +197,7 @@ export default function LeaderboardTab({
       )}
 
       {/* ── 2. MAIN LEADERBOARD CONTAINER ── */}
-      <div className="w-full bg-white rounded-3xl border border-slate-200/90 p-3.5 sm:p-5 shadow-xs flex flex-col flex-1 min-h-0 overflow-hidden">
+      <div className="w-full bg-white rounded-2xl border border-slate-200/75 p-3.5 sm:p-4 shadow-2xs flex flex-col flex-1 min-h-0 overflow-hidden">
         {/* ── FILTER CONTROLS (LINEAR STYLE) ── */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pb-3 border-b border-slate-100 shrink-0">
           {/* Category Tabs */}

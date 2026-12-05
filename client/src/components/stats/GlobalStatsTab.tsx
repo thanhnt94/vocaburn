@@ -23,69 +23,69 @@ export default function GlobalStatsTab({ globalStats, isLoading }: GlobalStatsTa
   }
 
   return (
-    <div className="space-y-6 text-left w-full max-w-[1700px] 2xl:max-w-[1900px] mx-auto">
+    <div className="space-y-4 sm:space-y-5 text-left w-full max-w-[1700px] 2xl:max-w-[1900px] mx-auto">
       {/* 🌐 Top Executive Ecosystem Overview Card */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-sm space-y-4 text-left">
+      <div className="bg-white rounded-2xl border border-slate-200/75 p-4 sm:p-5 shadow-2xs space-y-4 text-left">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-xs shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200/70 text-emerald-600 flex items-center justify-center shrink-0">
               <Globe className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-xs sm:text-sm font-black text-slate-900 uppercase tracking-widest leading-none">
+              <h2 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight leading-none">
                 Global Learning Ecosystem
               </h2>
-              <p className="text-[9px] font-bold text-slate-400 mt-1">
+              <p className="text-[11px] font-medium text-slate-400 mt-1">
                 Aggregated community learning volume and platform-wide benchmarks
               </p>
             </div>
           </div>
 
           {/* Operational Status Pill */}
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-700 self-start sm:self-auto">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200/70 text-emerald-700 self-start sm:self-auto">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-[10px] font-black uppercase tracking-wider">
+            <span className="text-[10px] font-bold uppercase tracking-wider">
               All Systems Operational · 99.9% Uptime
             </span>
           </div>
         </div>
 
         {/* 4 Hero KPI Cards (Matching Personal & Leaderboard Style) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 border-t border-slate-100">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100">
           {/* Total Learners */}
-          <div className="bg-indigo-50/50 p-3.5 rounded-2xl border border-indigo-100/70">
+          <div className="bg-indigo-50/50 p-3.5 rounded-2xl border border-indigo-100/80">
             <div className="flex items-center justify-between">
-              <span className="text-[8px] font-black text-indigo-500 uppercase tracking-wider block">Learners</span>
+              <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider block">Learners</span>
               <Users className="w-3.5 h-3.5 text-indigo-400" />
             </div>
-            <div className="text-lg sm:text-xl font-black text-slate-900 mt-0.5">
-              {stats.total_users.toLocaleString()} <span className="text-[10px] font-bold text-slate-400">users</span>
+            <div className="text-lg sm:text-xl font-bold text-slate-900 mt-0.5 tabular-nums">
+              {stats.total_users.toLocaleString()} <span className="text-[10px] font-semibold text-slate-400">users</span>
             </div>
-            <p className="text-[7.5px] font-bold text-slate-400 uppercase mt-0.5">Active community members</p>
+            <p className="text-[10px] font-medium text-slate-400 mt-0.5">Active community members</p>
           </div>
 
           {/* Open Study Library */}
-          <div className="bg-emerald-50/50 p-3.5 rounded-2xl border border-emerald-100/70">
+          <div className="bg-emerald-50/50 p-3.5 rounded-2xl border border-emerald-100/80">
             <div className="flex items-center justify-between">
-              <span className="text-[8px] font-black text-emerald-600 uppercase tracking-wider block">Study Decks</span>
+              <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider block">Study Decks</span>
               <BookOpen className="w-3.5 h-3.5 text-emerald-500" />
             </div>
-            <div className="text-lg sm:text-xl font-black text-slate-900 mt-0.5">
-              {stats.total_quizzes.toLocaleString()} <span className="text-[10px] font-bold text-slate-400">decks</span>
+            <div className="text-lg sm:text-xl font-bold text-slate-900 mt-0.5 tabular-nums">
+              {stats.total_quizzes.toLocaleString()} <span className="text-[10px] font-semibold text-slate-400">decks</span>
             </div>
-            <p className="text-[7.5px] font-bold text-slate-400 uppercase mt-0.5">Published & curated courses</p>
+            <p className="text-[10px] font-medium text-slate-400 mt-0.5">Published &amp; curated courses</p>
           </div>
 
           {/* Vocabulary Bank */}
-          <div className="bg-amber-50/50 p-3.5 rounded-2xl border border-amber-100/70">
+          <div className="bg-amber-50/50 p-3.5 rounded-2xl border border-amber-100/80">
             <div className="flex items-center justify-between">
-              <span className="text-[8px] font-black text-amber-600 uppercase tracking-wider block">Cards & Items</span>
+              <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider block">Cards &amp; Items</span>
               <Layers className="w-3.5 h-3.5 text-amber-500" />
             </div>
-            <div className="text-lg sm:text-xl font-black text-slate-900 mt-0.5">
-              {stats.total_questions.toLocaleString()} <span className="text-[10px] font-bold text-slate-400">cards</span>
+            <div className="text-lg sm:text-xl font-bold text-slate-900 mt-0.5 tabular-nums">
+              {stats.total_questions.toLocaleString()} <span className="text-[10px] font-semibold text-slate-400">cards</span>
             </div>
-            <p className="text-[7.5px] font-bold text-slate-400 uppercase mt-0.5">Mastered vocabulary bank</p>
+            <p className="text-[10px] font-medium text-slate-400 mt-0.5">Mastered vocabulary bank</p>
           </div>
 
           {/* Platform Accuracy */}
