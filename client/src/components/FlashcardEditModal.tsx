@@ -35,6 +35,7 @@ interface FlashcardEditModalProps {
   isSaving: boolean
   availableColumns?: string[]
   practiceSettings?: any
+  masterDeckTitle?: string | null
 }
 
 // Known structured keys that are displayed in dedicated fields
@@ -75,6 +76,7 @@ export const FlashcardEditModal: React.FC<FlashcardEditModalProps> = ({
   isSaving,
   availableColumns = [],
   practiceSettings = {},
+  masterDeckTitle = null,
 }) => {
   const [formData, setFormData] = useState<any>(null)
   const [customJsonText, setCustomJsonText] = useState('')
@@ -693,6 +695,14 @@ export const FlashcardEditModal: React.FC<FlashcardEditModalProps> = ({
              </div>
              <button onClick={onClose} className="w-8.5 h-8.5 bg-slate-50 hover:bg-slate-100 rounded-xl flex items-center justify-center text-slate-400 active:scale-95 transition-all"><X className="w-4.5 h-4.5" /></button>
           </div>
+          {masterDeckTitle && (
+            <div className="px-5 py-2 bg-indigo-50 border-b border-indigo-100 text-[11px] font-semibold text-indigo-800 flex items-center gap-2 shrink-0">
+              <span>🔗</span>
+              <span>
+                Linked card from Master Deck <strong>{masterDeckTitle}</strong> — edits sync across Master &amp; all linked decks.
+              </span>
+            </div>
+          )}
           <div className="flex-1 overflow-y-auto custom-scrollbar p-3.5 md:p-8 space-y-6 text-left">
               {/* SECTION 1: TEXT CONTENT & GENERAL FIELDS */}
               <div className="space-y-4 bg-slate-50/50 p-5 rounded-3xl border border-slate-100/60 text-left">

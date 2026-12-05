@@ -6,7 +6,7 @@ import {
   RotateCcw, Trophy, X,
   Play, Sparkles, Layers, Eye, Home, Check,
   Compass, ChevronDown, BookOpen, Folder as FolderIcon, FolderPlus,
-  Edit3, Trash2,   Zap, Target, Flame, Globe, GraduationCap, Star, Award, Bookmark, ArrowUpDown
+  Edit3, Trash2,   Zap, Target, Flame, Globe, GraduationCap, Star, Award, Bookmark, ArrowUpDown, Crown, Link2
 } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore'
 import { cn } from '@/lib/utils'
@@ -20,6 +20,7 @@ import {
   FolderDetailModal,
   type FolderData
 } from '@/components/deck'
+import { MergeDecksModal } from '@/components/deck/modals/MergeDecksModal'
 import { resolveMediaUrl } from '@/components/common/MediaUrlInput'
 import { PageLoadingScreen } from '@/components/common/PageLoadingScreen'
 import { toast } from '@/lib/toast'
@@ -45,6 +46,12 @@ export interface Quiz {
   last_studied_at?: string | null
   practice_settings?: any
   default_mode?: string
+  deck_type?: 'standard' | 'master' | 'slave'
+  master_deck_id?: number | null
+  master_title?: string | null
+  slave_count?: number
+  slave_mode?: 'static' | 'dynamic' | null
+  slave_filter_json?: Record<string, any> | null
 }
 
 interface DashboardData {
@@ -98,6 +105,10 @@ export default function DecksPage() {
   const [isSearchOpen, setIsSearchOpen] = useState(false)
   const [activeTag, setActiveTag] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
+  const [hierarchyFilter, setHierarchyFilter] = useState<'all' | 'master' | 'slave'>('all')
+  const [isMergeMode, setIsMergeMode] = useState(false)
+  const [mergeSelectedIds, setMergeSelectedIds] = useState<number[]>([])
+  const [isMergeModalOpen, setIsMergeModalOpen] = useState(false)
   const [sortMode, setSortMode] = useState<'recent' | 'progress' | 'name'>('recent')
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   
@@ -334,7 +345,16 @@ export default function DecksPage() {
         }
       }
 
-      return matchesSearch && matchesTag && matchesStatus && matchesFolder
+      let matchesHierarchy = true
+      if (activeTab === 'my' && hierarchyFilter !== 'all') {
+        if (hierarchyFilter === 'master') {
+          matchesHierarchy = q.deck_type === 'master' || (q.slave_count ?? 0) > 0
+        } else if (hierarchyFilter === 'slave') {
+          matchesHierarchy = q.deck_type === 'slave'
+        }
+      }
+
+      return matchesSearch && matchesTag && matchesStatus && matchesFolder && matchesHierarchy
     })
 
     // Sort based on selected sortMode (prioritize Featured decks on Discover tab)
@@ -367,7 +387,7 @@ export default function DecksPage() {
       }
       return b.id - a.id
     })
-  }, [data, activeTab, searchQuery, activeTag, statusFilter, activeFolderId, folders, sortMode, featuredDeckIds])
+  }, [data, activeTab, searchQuery, activeTag, statusFilter, hierarchyFilter, activeFolderId, folders, sortMode, featuredDeckIds])
 
   const totalPages = useMemo(() => {
     return Math.max(1, Math.ceil(filteredData.length / itemsPerPage))
@@ -722,6 +742,49 @@ export default function DecksPage() {
                     )
                   })}
                 </div>
+
+                {/* Hierarchy Filter Pills */}
+                <div className="flex items-center bg-slate-100/80 p-0.5 rounded-lg border border-slate-200/50 shrink-0">
+                  {[
+                    { id: 'all' as const, label: 'All' },
+                    { id: 'master' as const, label: 'Master' },
+                    { id: 'slave' as const, label: 'Linked' },
+                  ].map(hf => {
+                    const isSelected = hierarchyFilter === hf.id
+                    return (
+                      <button
+                        key={hf.id}
+                        onClick={() => setHierarchyFilter(hf.id)}
+                        className={cn(
+                          "h-6 px-2 rounded-md text-[11px] transition-all shrink-0 cursor-pointer select-none",
+                          isSelected
+                            ? "bg-white text-indigo-700 shadow-2xs font-bold"
+                            : "text-slate-500 hover:text-slate-800 font-medium"
+                        )}
+                      >
+                        {hf.label}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {/* Merge-to-Master Mode Toggle */}
+                <button
+                  onClick={() => {
+                    setIsMergeMode(prev => !prev)
+                    setMergeSelectedIds([])
+                  }}
+                  className={cn(
+                    "h-7 px-2 rounded-lg text-[11px] font-semibold transition-all shrink-0 border cursor-pointer select-none flex items-center gap-1",
+                    isMergeMode
+                      ? "bg-amber-500 border-amber-500 text-white shadow-2xs"
+                      : "bg-slate-100/80 border-slate-200/50 text-slate-600 hover:bg-amber-50 hover:text-amber-700"
+                  )}
+                  title="Select decks to merge into a Master deck"
+                >
+                  <Crown className="w-3 h-3" />
+                  <span>{isMergeMode ? 'Cancel Merge' : 'Merge'}</span>
+                </button>
 
                 {/* Subtle Tags Toggle */}
                 {allAvailableTags.length > 0 && (
@@ -1237,6 +1300,16 @@ export default function DecksPage() {
                         transition={{ delay: idx * 0.02 }}
                         onClick={() => {
                           if (navigator.vibrate) navigator.vibrate(6)
+                          if (isMergeMode) {
+                            if (quiz.deck_type === 'slave') {
+                              toast.error('Linked Slave decks cannot be merged directly')
+                              return
+                            }
+                            setMergeSelectedIds(prev =>
+                              prev.includes(quiz.id) ? prev.filter(id => id !== quiz.id) : [...prev, quiz.id]
+                            )
+                            return
+                          }
                           if (selectedDeckId === quiz.id) {
                             navigate(`/decks/${quiz.id}`)
                           } else {
@@ -1245,7 +1318,9 @@ export default function DecksPage() {
                         }}
                         className={cn(
                           "relative rounded-2xl p-3 flex items-center gap-3 transition-all duration-200 cursor-pointer select-none active:scale-[0.99] group/deck",
-                          isSelected
+                          isMergeMode && mergeSelectedIds.includes(quiz.id)
+                            ? "border border-amber-500 bg-amber-50/60 ring-1 ring-amber-400/50"
+                            : isSelected
                             ? "border border-orange-400 bg-orange-50/40 shadow-[0_6px_20px_-6px_rgba(249,115,22,0.22)] ring-1 ring-orange-400/30"
                             : "bg-white border border-slate-200/70 hover:border-slate-300 shadow-[0_1px_3px_rgba(15,23,42,0.03)] hover:shadow-sm"
                         )}
@@ -1278,6 +1353,21 @@ export default function DecksPage() {
                               {activeTab === 'discover' && featuredDeckIds.includes(Number(quiz.id)) && (
                                 <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-700 border border-amber-200/80 text-[9.5px] font-black shrink-0">
                                   ★ Featured
+                                </span>
+                              )}
+                              {(quiz.deck_type === 'master' || (quiz.slave_count ?? 0) > 0) && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200/80 text-[9.5px] font-black shrink-0 inline-flex items-center gap-0.5">
+                                  <Crown className="w-2.5 h-2.5" />
+                                  Master · {quiz.slave_count || 0}
+                                </span>
+                              )}
+                              {quiz.deck_type === 'slave' && (
+                                <span
+                                  className="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[9.5px] font-bold shrink-0 inline-flex items-center gap-0.5 max-w-[140px] truncate"
+                                  title={quiz.master_title ? `Linked from ${quiz.master_title}` : 'Linked Slave Deck'}
+                                >
+                                  <Link2 className="w-2.5 h-2.5 shrink-0" />
+                                  <span className="truncate">{quiz.master_title || 'Linked'}</span>
                                 </span>
                               )}
                               <h4 className={cn(
@@ -1691,6 +1781,55 @@ export default function DecksPage() {
           </div>
         )}
       </AnimatePresence>
+
+      {/* Floating Merge-to-Master Bar */}
+      <AnimatePresence>
+        {isMergeMode && mergeSelectedIds.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            className="fixed bottom-[calc(72px+env(safe-area-inset-bottom))] md:bottom-6 left-3 right-3 max-w-md mx-auto z-[120] bg-slate-900/95 backdrop-blur-xl text-white rounded-2xl p-3 shadow-2xl border border-slate-700/80 flex items-center justify-between gap-2"
+          >
+            <div className="text-xs font-bold pl-1">
+              <span className="text-amber-400 font-black">{mergeSelectedIds.length}</span> decks selected
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMergeMode(false)
+                  setMergeSelectedIds([])
+                }}
+                className="h-8 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={mergeSelectedIds.length < 2}
+                onClick={() => setIsMergeModalOpen(true)}
+                className="h-8 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black disabled:opacity-40 flex items-center gap-1"
+              >
+                <Crown className="w-3.5 h-3.5" />
+                <span>Merge ({mergeSelectedIds.length})</span>
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <MergeDecksModal
+        isOpen={isMergeModalOpen}
+        onClose={() => setIsMergeModalOpen(false)}
+        selectedDecks={(data?.my_quizzes || []).filter(q => mergeSelectedIds.includes(q.id))}
+        onMerged={(masterDeckId) => {
+          setIsMergeMode(false)
+          setMergeSelectedIds([])
+          queryClient.invalidateQueries({ queryKey: ['dashboardData'] })
+          navigate(`/decks/${masterDeckId}`)
+        }}
+      />
     </div>
   )
 }

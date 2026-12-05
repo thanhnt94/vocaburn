@@ -9,7 +9,10 @@ import { DeckCardFilterBar, type CardFilterStatus } from '../cards/DeckCardFilte
 import { DeckCardBatchPasteModal } from '../cards/DeckCardBatchPasteModal'
 import { FlashcardEditModal } from '@/components/FlashcardEditModal'
 import { DeckPagination } from '../DeckPagination'
-import { Trash2, Star, EyeOff, X } from 'lucide-react'
+import { CreateSlaveModal } from '../modals/CreateSlaveModal'
+import { unlinkCardFromSlave, type SlaveFilterRules } from '@/lib/masterSlaveApi'
+import { toast } from '@/lib/toast'
+import { Trash2, Star, EyeOff, X, Link2 } from 'lucide-react'
 
 export interface DeckCardsTabProps {
   embedded?: boolean
@@ -89,6 +92,7 @@ export function DeckCardsTab({
     if (externalOnCloseBatchPaste) externalOnCloseBatchPaste()
     else setInternalBatchPasteOpen(false)
   }
+  const [isCreateSlaveOpen, setIsCreateSlaveOpen] = useState(false)
 
   const [internalEditModalOpen, setInternalEditModalOpen] = useState(false)
   const isEditModalOpen = externalEditModalOpen !== undefined ? externalEditModalOpen : internalEditModalOpen
@@ -218,7 +222,21 @@ export function DeckCardsTab({
     }
   }
 
+  const isStaticSlave = deckData?.deck_type === 'slave' && deckData?.slave_mode === 'static'
+
   const handleDeleteCard = async (cardId: number) => {
+    if (isStaticSlave) {
+      if (!window.confirm('Unlink this card from the Slave deck? (Original Master card remains untouched)')) return
+      try {
+        await unlinkCardFromSlave(Number(id), cardId)
+        toast.success('Card unlinked from Slave deck')
+        queryClient.invalidateQueries({ queryKey: ['quiz-questions', id] })
+        queryClient.invalidateQueries({ queryKey: ['quiz', id] })
+      } catch (e) {
+        toast.error('Failed to unlink card')
+      }
+      return
+    }
     if (!window.confirm('Are you sure you want to delete this card?')) return
     try {
       await axios.delete(`/api/v1/deck/question/${cardId}`)
@@ -356,21 +374,33 @@ export function DeckCardsTab({
               {subVal === '__empty__' ? '(Uncategorized)' : subVal}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchParams((prev) => {
-                const u = new URLSearchParams(prev)
-                u.delete('sub_col')
-                u.delete('sub_val')
-                return u
-              }, { replace: true })
-            }}
-            className="text-[11px] font-black text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-            <span>Clear filter</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {deckData?.deck_type !== 'slave' && (
+              <button
+                type="button"
+                onClick={() => setIsCreateSlaveOpen(true)}
+                className="text-[11px] font-black bg-indigo-600 text-white hover:bg-indigo-700 px-2.5 py-1 rounded-lg flex items-center gap-1 cursor-pointer"
+              >
+                <Link2 className="w-3 h-3" />
+                <span>Create Slave</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setSearchParams((prev) => {
+                  const u = new URLSearchParams(prev)
+                  u.delete('sub_col')
+                  u.delete('sub_val')
+                  return u
+                }, { replace: true })
+              }}
+              className="text-[11px] font-black text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+              <span>Clear filter</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -459,6 +489,18 @@ export function DeckCardsTab({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              {deckData?.deck_type !== 'slave' && (
+                <button
+                  onClick={() => setIsCreateSlaveOpen(true)}
+                  disabled={isBulkProcessing}
+                  className="h-8 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  title="Create Linked Slave Deck from selected cards"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Create Slave</span>
+                </button>
+              )}
+
               <button
                 onClick={handleBulkStar}
                 disabled={isBulkProcessing}
@@ -515,6 +557,37 @@ export function DeckCardsTab({
         onSave={handleSaveCardEdit}
         isSaving={isSavingCard}
         practiceSettings={deckData?.practice_settings}
+        masterDeckTitle={deckData?.deck_type === 'slave' ? (deckData?.master_title || 'Master Deck') : null}
+      />
+
+      <CreateSlaveModal
+        isOpen={isCreateSlaveOpen}
+        onClose={() => setIsCreateSlaveOpen(false)}
+        masterDeckId={Number(deckData?.master_deck_id || id)}
+        masterTitle={deckData?.title}
+        selectedCardIds={Array.from(selectedCardIds)}
+        filteredCardIds={displayedCards.map((c) => c.id)}
+        activeFilterRules={(() => {
+          const rules: SlaveFilterRules = {}
+          if (subCol && subVal !== null) {
+            if (subCol === 'unit') rules.unit = subVal
+            else rules.others_filters = { [subCol]: subVal }
+          }
+          if (debouncedSearch.trim()) {
+            rules.search = debouncedSearch.trim()
+          }
+          return Object.keys(rules).length > 0 ? rules : null
+        })()}
+        suggestedTitle={
+          subCol && subVal
+            ? `${deckData?.title || 'Deck'} · ${subVal === '__empty__' ? 'Uncategorized' : subVal}`
+            : undefined
+        }
+        onCreated={() => {
+          setSelectedCardIds(new Set())
+          queryClient.invalidateQueries({ queryKey: ['quiz', id] })
+          queryClient.invalidateQueries({ queryKey: ['dashboardData'] })
+        }}
       />
     </div>
   )

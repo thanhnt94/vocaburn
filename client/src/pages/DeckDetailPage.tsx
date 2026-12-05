@@ -535,9 +535,26 @@ export function DeckDetailPage() {
                 </div>
                 
                 <div className="min-w-0">
-                  <h1 className="text-xs sm:text-sm font-black text-slate-900 truncate tracking-tight">
-                    {deckMeta?.title || 'Loading deck...'}
-                  </h1>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <h1 className="text-xs sm:text-sm font-black text-slate-900 truncate tracking-tight">
+                      {deckMeta?.title || 'Loading deck...'}
+                    </h1>
+                    {(deckMeta?.deck_type === 'master' || (deckMeta?.slave_count ?? 0) > 0) && (
+                      <span className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-200/80 text-[9.5px] font-black shrink-0">
+                        👑 Master · {deckMeta?.slave_count || 0}
+                      </span>
+                    )}
+                    {deckMeta?.deck_type === 'slave' && deckMeta?.master_deck_id && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/decks/${deckMeta.master_deck_id}`)}
+                        className="px-1.5 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-[9.5px] font-bold shrink-0 cursor-pointer transition-colors"
+                        title={`Open Master Deck: ${deckMeta.master_title || 'Master'}`}
+                      >
+                        🔗 Linked · {deckMeta.master_title || 'Master'}
+                      </button>
+                    )}
+                  </div>
                   <div className="flex items-center gap-2 text-[10px] text-slate-400 font-bold">
                     <span className="text-indigo-600 font-extrabold">{deckMeta?.questions_count ?? '--'} cards</span>
                     {deckMeta?.creator_name && (
