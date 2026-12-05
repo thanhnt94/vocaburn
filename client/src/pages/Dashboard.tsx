@@ -978,6 +978,13 @@ export default function Dashboard() {
             navigate={navigate}
             displayMode={userSettings?.learning_display_mode || 'shortcuts'}
             onOpenCustomize={() => setIsCustomizeModalOpen(true)}
+            selectedDeckId={sortedRoadmapDecks[selectedRoadmapIdx]?.deck_id ?? sortedRoadmapDecks[selectedRoadmapIdx]?.id ?? null}
+            onSelectDeck={(deckId) => {
+              const idx = sortedRoadmapDecks.findIndex((d: any) => String(d.deck_id ?? d.id) === String(deckId))
+              if (idx !== -1) {
+                setSelectedRoadmapIdx(idx)
+              }
+            }}
           />
         </section>
       </div>

@@ -257,6 +257,7 @@ export function DashboardRoadmapSection({
   onSelectRoadmapIdx,
   onOpenStudyModal,
   navigate,
+  isDesktop = false,
   onOpenCustomize,
   displayMode
 }: DashboardRoadmapSectionProps) {
@@ -588,7 +589,7 @@ export function DashboardRoadmapSection({
         <motion.div
           key={deck.deck_id ?? deck.id ?? safeIdx}
           custom={swipeDir}
-          drag="y"
+          drag={isDesktop ? false : 'y'}
           dragDirectionLock={true}
           dragConstraints={{ top: 0, bottom: 0 }}
           dragElastic={0.25}

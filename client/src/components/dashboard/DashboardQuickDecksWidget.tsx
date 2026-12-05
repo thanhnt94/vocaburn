@@ -20,6 +20,8 @@ interface DashboardQuickDecksWidgetProps {
   navigate: (url: string) => void
   displayMode?: 'shortcuts' | 'grid' | 'compact'
   onOpenCustomize?: () => void
+  selectedDeckId?: number | string | null
+  onSelectDeck?: (deckId: number | string) => void
 }
 
 const DECK_PALETTES = [
@@ -69,22 +71,25 @@ export function DashboardQuickDecksWidget({
   activeDecks,
   onOpenStudyModal,
   navigate,
-  onOpenCustomize
+  onOpenCustomize,
+  selectedDeckId: externalSelectedDeckId,
+  onSelectDeck
 }: DashboardQuickDecksWidgetProps) {
-  const [selectedDeckId, setSelectedDeckId] = useState<number | string | null>(null)
+  const [internalSelectedDeckId, setInternalSelectedDeckId] = useState<number | string | null>(null)
+  const selectedDeckId = externalSelectedDeckId !== undefined ? externalSelectedDeckId : internalSelectedDeckId
 
   // Auto-select first deck if none selected or if list changes
   useEffect(() => {
     if (activeDecks && activeDecks.length > 0) {
       const firstId = activeDecks[0].deck_id ?? activeDecks[0].id
-      if (!selectedDeckId || !activeDecks.some(d => (d.deck_id ?? d.id) === selectedDeckId)) {
-        setSelectedDeckId(firstId)
+      if (!selectedDeckId || !activeDecks.some(d => String(d.deck_id ?? d.id) === String(selectedDeckId))) {
+        setInternalSelectedDeckId(firstId)
       }
     }
   }, [activeDecks])
 
   const currentSelectedDeck = activeDecks.find(
-    d => (d.deck_id ?? d.id) === selectedDeckId
+    d => String(d.deck_id ?? d.id) === String(selectedDeckId)
   ) || activeDecks[0]
 
   const userSettings = useAppStore(s => s.userSettings)
@@ -204,7 +209,7 @@ export function DashboardQuickDecksWidget({
         ) : (
           activeDecks.map((deck, idx) => {
             const deckId = deck.deck_id ?? deck.id
-            const isSelected = (currentSelectedDeck?.deck_id ?? currentSelectedDeck?.id) === deckId
+            const isSelected = String(currentSelectedDeck?.deck_id ?? currentSelectedDeck?.id) === String(deckId)
             const learned = deck.learned_cards || 0
             const total = deck.total_cards || deck.questions_count || 0
             const pct = deck.total_pct !== undefined
@@ -221,7 +226,8 @@ export function DashboardQuickDecksWidget({
                 key={deckId}
                 onClick={() => {
                   if (navigator.vibrate) navigator.vibrate(6)
-                  setSelectedDeckId(deckId)
+                  setInternalSelectedDeckId(deckId)
+                  onSelectDeck?.(deckId)
                 }}
                 className={cn(
                   "relative rounded-2xl p-3.5 sm:p-4 flex items-center gap-3.5 transition-all duration-200 cursor-pointer select-none active:scale-[0.99]",
