@@ -763,8 +763,8 @@ export function DashboardRoadmapSection({
                 </div>
               </div>
 
-              {/* Right Mascot Column on Desktop (strictly fills 100% of middle row height without overlapping Card Progression) */}
-              <div className="h-full min-h-0 max-h-full w-full overflow-hidden flex items-center justify-end md:col-span-6 md:justify-center">
+              {/* Right Mascot Column on Desktop (self-stretch on Mobile so h-full never collapses inside items-center flex row) */}
+              <div className="self-stretch min-h-0 max-h-full w-full overflow-hidden flex items-center justify-end md:col-span-6 md:justify-center">
                 <motion.img
                   key={mascotImg}
                   initial={{ scale: 0.88, opacity: 0, rotate: -3 }}
@@ -772,7 +772,7 @@ export function DashboardRoadmapSection({
                   transition={{ type: 'spring', stiffness: 350, damping: 22 }}
                   src={mascotImg.startsWith('/mascot/') ? `${mascotImg}?v=3` : mascotImg}
                   alt={mascotAlt}
-                  className="h-full max-h-[250px] sm:max-h-[290px] md:max-h-full short:max-h-[125px] w-auto max-w-full object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
+                  className="h-full max-h-full short:max-h-[125px] w-auto max-w-full object-contain drop-shadow-lg transition-transform group-hover:scale-105 active:scale-95"
                 />
               </div>
             </div>
