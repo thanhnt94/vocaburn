@@ -1,6 +1,6 @@
 {
-  "_DailyComparisonChart-legacy-FQ-5UJMf.js": {
-    "file": "assets/DailyComparisonChart-legacy-FQ-5UJMf.js",
+  "_DailyComparisonChart-legacy-oeDe4IjK.js": {
+    "file": "assets/DailyComparisonChart-legacy-oeDe4IjK.js",
     "name": "DailyComparisonChart",
     "imports": [
       "_react-core-vendor-legacy-CRy-LSdg.js",
@@ -9,8 +9,8 @@
       "_animations-vendor-legacy-BPPHCDwL.js"
     ]
   },
-  "_DeckCardsTab-legacy-DJyi2LDB.js": {
-    "file": "assets/DeckCardsTab-legacy-DJyi2LDB.js",
+  "_DeckCardsTab-legacy-fLVaTgHI.js": {
+    "file": "assets/DeckCardsTab-legacy-fLVaTgHI.js",
     "name": "DeckCardsTab",
     "imports": [
       "_react-core-vendor-legacy-CRy-LSdg.js",
@@ -19,15 +19,15 @@
       "index-legacy.html",
       "_vendor-legacy-7CDZzcuH.js",
       "_animations-vendor-legacy-BPPHCDwL.js",
-      "_FlashcardEditModal-legacy-DbFy6DTL.js",
+      "_FlashcardEditModal-legacy-uKeWZU47.js",
       "_DeckPagination-legacy-DwK44O4e.js",
       "_useAppStore-legacy-DJwoV2Ry.js",
       "_audio-legacy-CTuzbTZ3.js",
       "_utils-legacy-BTzsj9lk.js"
     ]
   },
-  "_DeckOverviewTab-legacy-CQ_t7SaS.js": {
-    "file": "assets/DeckOverviewTab-legacy-CQ_t7SaS.js",
+  "_DeckOverviewTab-legacy-DaqsDFhe.js": {
+    "file": "assets/DeckOverviewTab-legacy-DaqsDFhe.js",
     "name": "DeckOverviewTab",
     "imports": [
       "_react-core-vendor-legacy-CRy-LSdg.js",
@@ -49,21 +49,21 @@
       "_utils-legacy-BTzsj9lk.js"
     ]
   },
-  "_DeckSettingsTab-legacy-CCetOwni.js": {
-    "file": "assets/DeckSettingsTab-legacy-CCetOwni.js",
+  "_DeckSettingsTab-legacy-DCY6O33l.js": {
+    "file": "assets/DeckSettingsTab-legacy-DCY6O33l.js",
     "name": "DeckSettingsTab",
     "imports": [
       "_react-core-vendor-legacy-CRy-LSdg.js",
       "_rolldown-runtime-legacy-Djb2rrqm.js",
       "_vendor-legacy-7CDZzcuH.js",
       "_animations-vendor-legacy-BPPHCDwL.js",
-      "_settings-legacy-U3FIybYB.js",
+      "_settings-legacy-BG3kMyBH.js",
       "_useAppStore-legacy-DJwoV2Ry.js",
       "_utils-legacy-BTzsj9lk.js"
     ]
   },
-  "_FlashcardEditModal-legacy-DbFy6DTL.js": {
-    "file": "assets/FlashcardEditModal-legacy-DbFy6DTL.js",
+  "_FlashcardEditModal-legacy-uKeWZU47.js": {
+    "file": "assets/FlashcardEditModal-legacy-uKeWZU47.js",
     "name": "FlashcardEditModal",
     "imports": [
       "_react-core-vendor-legacy-CRy-LSdg.js",
@@ -95,8 +95,8 @@
       "_animations-vendor-legacy-BPPHCDwL.js"
     ]
   },
-  "_distractor-legacy-BxOQA-Vo.js": {
-    "file": "assets/distractor-legacy-BxOQA-Vo.js",
+  "_distractor-legacy-BWAtqwbu.js": {
+    "file": "assets/distractor-legacy-BWAtqwbu.js",
     "name": "distractor",
     "imports": [
       "_react-core-vendor-legacy-CRy-LSdg.js",
@@ -110,8 +110,8 @@
       "_utils-legacy-BTzsj9lk.js"
     ]
   },
-  "_flashcard-legacy-BkShdKWf.js": {
-    "file": "assets/flashcard-legacy-BkShdKWf.js",
+  "_flashcard-legacy-B_7YJEbT.js": {
+    "file": "assets/flashcard-legacy-B_7YJEbT.js",
     "name": "flashcard",
     "imports": [
       "_react-core-vendor-legacy-CRy-LSdg.js",
@@ -120,8 +120,8 @@
       "index-legacy.html",
       "_vendor-legacy-7CDZzcuH.js",
       "_animations-vendor-legacy-BPPHCDwL.js",
-      "_DailyComparisonChart-legacy-FQ-5UJMf.js",
-      "_FlashcardEditModal-legacy-DbFy6DTL.js",
+      "_DailyComparisonChart-legacy-oeDe4IjK.js",
+      "_FlashcardEditModal-legacy-uKeWZU47.js",
       "_study-legacy-9FKMZYCd.js",
       "_useAppStore-legacy-DJwoV2Ry.js",
       "_audio-legacy-CTuzbTZ3.js",
@@ -137,8 +137,8 @@
       "_animations-vendor-legacy-BPPHCDwL.js"
     ]
   },
-  "_practice-legacy-PoBUM_0L.js": {
-    "file": "assets/practice-legacy-PoBUM_0L.js",
+  "_practice-legacy-g24ZbsTt.js": {
+    "file": "assets/practice-legacy-g24ZbsTt.js",
     "name": "practice",
     "imports": [
       "_react-core-vendor-legacy-CRy-LSdg.js",
@@ -146,7 +146,7 @@
       "_rolldown-runtime-legacy-Djb2rrqm.js",
       "index-legacy.html",
       "_animations-vendor-legacy-BPPHCDwL.js",
-      "_flashcard-legacy-BkShdKWf.js",
+      "_flashcard-legacy-B_7YJEbT.js",
       "_study-legacy-9FKMZYCd.js",
       "_useAppStore-legacy-DJwoV2Ry.js",
       "_utils-legacy-BTzsj9lk.js"
@@ -165,8 +165,8 @@
     "file": "assets/rolldown-runtime-legacy-Djb2rrqm.js",
     "name": "rolldown-runtime"
   },
-  "_settings-legacy-U3FIybYB.js": {
-    "file": "assets/settings-legacy-U3FIybYB.js",
+  "_settings-legacy-BG3kMyBH.js": {
+    "file": "assets/settings-legacy-BG3kMyBH.js",
     "name": "settings",
     "imports": [
       "_react-core-vendor-legacy-CRy-LSdg.js",
@@ -174,7 +174,7 @@
       "index-legacy.html",
       "_vendor-legacy-7CDZzcuH.js",
       "_animations-vendor-legacy-BPPHCDwL.js",
-      "_distractor-legacy-BxOQA-Vo.js",
+      "_distractor-legacy-BWAtqwbu.js",
       "_study-legacy-9FKMZYCd.js",
       "_useAppStore-legacy-DJwoV2Ry.js",
       "_utils-legacy-BTzsj9lk.js"
@@ -198,20 +198,20 @@
       "_vendor-legacy-7CDZzcuH.js"
     ]
   },
-  "_useLeaderboard-legacy-DtyeEt6N.js": {
-    "file": "assets/useLeaderboard-legacy-DtyeEt6N.js",
+  "_useLeaderboard-legacy-CAqOAJTL.js": {
+    "file": "assets/useLeaderboard-legacy-CAqOAJTL.js",
     "name": "useLeaderboard",
     "imports": [
       "_react-core-vendor-legacy-CRy-LSdg.js",
       "_rolldown-runtime-legacy-Djb2rrqm.js",
       "_vendor-legacy-7CDZzcuH.js",
       "_animations-vendor-legacy-BPPHCDwL.js",
-      "_distractor-legacy-BxOQA-Vo.js",
+      "_distractor-legacy-BWAtqwbu.js",
       "_utils-legacy-BTzsj9lk.js"
     ]
   },
-  "_usePlaySettings-legacy-CYpi3hIi.js": {
-    "file": "assets/usePlaySettings-legacy-CYpi3hIi.js",
+  "_usePlaySettings-legacy-DOKgyYYK.js": {
+    "file": "assets/usePlaySettings-legacy-DOKgyYYK.js",
     "name": "usePlaySettings",
     "imports": [
       "_rolldown-runtime-legacy-Djb2rrqm.js",
@@ -238,7 +238,7 @@
     ]
   },
   "index-legacy.html": {
-    "file": "assets/index-legacy-CoS_3B0F.js",
+    "file": "assets/index-legacy-DVFqMEkd.js",
     "name": "index",
     "src": "index-legacy.html",
     "isEntry": true,
@@ -265,7 +265,7 @@
     ]
   },
   "src/pages/Admin-legacy.tsx": {
-    "file": "assets/Admin-legacy-BCPe9_bQ.js",
+    "file": "assets/Admin-legacy-Dd_IQ_gp.js",
     "name": "Admin",
     "src": "src/pages/Admin-legacy.tsx",
     "isDynamicEntry": true,
@@ -279,7 +279,7 @@
     ]
   },
   "src/pages/ColumnPracticePlay-legacy.tsx": {
-    "file": "assets/ColumnPracticePlay-legacy-B3bJwHL7.js",
+    "file": "assets/ColumnPracticePlay-legacy-iLAcwnjV.js",
     "name": "ColumnPracticePlay",
     "src": "src/pages/ColumnPracticePlay-legacy.tsx",
     "isDynamicEntry": true,
@@ -288,14 +288,14 @@
       "_rolldown-runtime-legacy-Djb2rrqm.js",
       "_vendor-legacy-7CDZzcuH.js",
       "_animations-vendor-legacy-BPPHCDwL.js",
-      "_flashcard-legacy-BkShdKWf.js",
+      "_flashcard-legacy-B_7YJEbT.js",
       "_useAppStore-legacy-DJwoV2Ry.js",
       "_audio-legacy-CTuzbTZ3.js",
       "_utils-legacy-BTzsj9lk.js"
     ]
   },
   "src/pages/DeckDetailPage-legacy.tsx": {
-    "file": "assets/DeckDetailPage-legacy-DFqEQqZL.js",
+    "file": "assets/DeckDetailPage-legacy-BPM1oynY.js",
     "name": "DeckDetailPage",
     "src": "src/pages/DeckDetailPage-legacy.tsx",
     "isDynamicEntry": true,
@@ -307,18 +307,18 @@
       "_vendor-legacy-7CDZzcuH.js",
       "_animations-vendor-legacy-BPPHCDwL.js",
       "_DeckPagination-legacy-DwK44O4e.js",
-      "_settings-legacy-U3FIybYB.js",
+      "_settings-legacy-BG3kMyBH.js",
       "_useAppStore-legacy-DJwoV2Ry.js",
       "_utils-legacy-BTzsj9lk.js"
     ],
     "dynamicImports": [
-      "_DeckOverviewTab-legacy-CQ_t7SaS.js",
-      "_DeckCardsTab-legacy-DJyi2LDB.js",
-      "_DeckSettingsTab-legacy-CCetOwni.js"
+      "_DeckOverviewTab-legacy-DaqsDFhe.js",
+      "_DeckCardsTab-legacy-fLVaTgHI.js",
+      "_DeckSettingsTab-legacy-DCY6O33l.js"
     ]
   },
   "src/pages/DecksPage-legacy.tsx": {
-    "file": "assets/DecksPage-legacy-DqJiIRw2.js",
+    "file": "assets/DecksPage-legacy-DiEdXtCT.js",
     "name": "DecksPage",
     "src": "src/pages/DecksPage-legacy.tsx",
     "isDynamicEntry": true,
@@ -329,16 +329,16 @@
       "_vendor-legacy-7CDZzcuH.js",
       "_animations-vendor-legacy-BPPHCDwL.js",
       "_DeckPagination-legacy-DwK44O4e.js",
-      "_DeckCardsTab-legacy-DJyi2LDB.js",
-      "_DeckOverviewTab-legacy-CQ_t7SaS.js",
-      "_settings-legacy-U3FIybYB.js",
-      "_DeckSettingsTab-legacy-CCetOwni.js",
+      "_DeckCardsTab-legacy-fLVaTgHI.js",
+      "_DeckOverviewTab-legacy-DaqsDFhe.js",
+      "_settings-legacy-BG3kMyBH.js",
+      "_DeckSettingsTab-legacy-DCY6O33l.js",
       "_useAppStore-legacy-DJwoV2Ry.js",
       "_utils-legacy-BTzsj9lk.js"
     ]
   },
   "src/pages/FlashcardPlay-legacy.tsx": {
-    "file": "assets/FlashcardPlay-legacy-CtIZzlKj.js",
+    "file": "assets/FlashcardPlay-legacy-C-fYk10P.js",
     "name": "FlashcardPlay",
     "src": "src/pages/FlashcardPlay-legacy.tsx",
     "isDynamicEntry": true,
@@ -348,10 +348,10 @@
       "index-legacy.html",
       "_vendor-legacy-7CDZzcuH.js",
       "_animations-vendor-legacy-BPPHCDwL.js",
-      "_flashcard-legacy-BkShdKWf.js",
-      "_distractor-legacy-BxOQA-Vo.js",
-      "_useLeaderboard-legacy-DtyeEt6N.js",
-      "_usePlaySettings-legacy-CYpi3hIi.js",
+      "_flashcard-legacy-B_7YJEbT.js",
+      "_distractor-legacy-BWAtqwbu.js",
+      "_useLeaderboard-legacy-CAqOAJTL.js",
+      "_usePlaySettings-legacy-DOKgyYYK.js",
       "_useAppStore-legacy-DJwoV2Ry.js",
       "_audio-legacy-CTuzbTZ3.js",
       "_flashcard-utils-legacy-D6i8XTr0.js",
@@ -359,7 +359,7 @@
     ]
   },
   "src/pages/HybridPlay-legacy.tsx": {
-    "file": "assets/HybridPlay-legacy-Bfj_fsbM.js",
+    "file": "assets/HybridPlay-legacy-GrTdFPPn.js",
     "name": "HybridPlay",
     "src": "src/pages/HybridPlay-legacy.tsx",
     "isDynamicEntry": true,
@@ -370,11 +370,11 @@
       "index-legacy.html",
       "_vendor-legacy-7CDZzcuH.js",
       "_animations-vendor-legacy-BPPHCDwL.js",
-      "_flashcard-legacy-BkShdKWf.js",
-      "_FlashcardEditModal-legacy-DbFy6DTL.js",
-      "_distractor-legacy-BxOQA-Vo.js",
-      "_practice-legacy-PoBUM_0L.js",
-      "_usePlaySettings-legacy-CYpi3hIi.js",
+      "_flashcard-legacy-B_7YJEbT.js",
+      "_FlashcardEditModal-legacy-uKeWZU47.js",
+      "_distractor-legacy-BWAtqwbu.js",
+      "_practice-legacy-g24ZbsTt.js",
+      "_usePlaySettings-legacy-DOKgyYYK.js",
       "_useAppStore-legacy-DJwoV2Ry.js",
       "_audio-legacy-CTuzbTZ3.js",
       "_flashcard-utils-legacy-D6i8XTr0.js",
@@ -382,7 +382,7 @@
     ]
   },
   "src/pages/PracticePlay-legacy.tsx": {
-    "file": "assets/PracticePlay-legacy-B1mZTJWO.js",
+    "file": "assets/PracticePlay-legacy-CCueDERT.js",
     "name": "PracticePlay",
     "src": "src/pages/PracticePlay-legacy.tsx",
     "isDynamicEntry": true,
@@ -392,13 +392,13 @@
       "index-legacy.html",
       "_vendor-legacy-7CDZzcuH.js",
       "_animations-vendor-legacy-BPPHCDwL.js",
-      "_flashcard-legacy-BkShdKWf.js",
-      "_FlashcardEditModal-legacy-DbFy6DTL.js",
-      "_distractor-legacy-BxOQA-Vo.js",
-      "_useLeaderboard-legacy-DtyeEt6N.js",
+      "_flashcard-legacy-B_7YJEbT.js",
+      "_FlashcardEditModal-legacy-uKeWZU47.js",
+      "_distractor-legacy-BWAtqwbu.js",
+      "_useLeaderboard-legacy-CAqOAJTL.js",
       "_study-legacy-9FKMZYCd.js",
-      "_practice-legacy-PoBUM_0L.js",
-      "_usePlaySettings-legacy-CYpi3hIi.js",
+      "_practice-legacy-g24ZbsTt.js",
+      "_usePlaySettings-legacy-DOKgyYYK.js",
       "_useAppStore-legacy-DJwoV2Ry.js",
       "_audio-legacy-CTuzbTZ3.js",
       "_flashcard-utils-legacy-D6i8XTr0.js",
@@ -420,7 +420,7 @@
     ]
   },
   "src/pages/Settings-legacy.tsx": {
-    "file": "assets/Settings-legacy-e5vR2BHI.js",
+    "file": "assets/Settings-legacy-nIyio7KF.js",
     "name": "Settings",
     "src": "src/pages/Settings-legacy.tsx",
     "isDynamicEntry": true,
@@ -436,7 +436,7 @@
     ]
   },
   "src/pages/Stats-legacy.tsx": {
-    "file": "assets/Stats-legacy-C-GRAHa0.js",
+    "file": "assets/Stats-legacy-Be5Daxgu.js",
     "name": "Stats",
     "src": "src/pages/Stats-legacy.tsx",
     "isDynamicEntry": true,
@@ -447,7 +447,7 @@
       "index-legacy.html",
       "_vendor-legacy-7CDZzcuH.js",
       "_animations-vendor-legacy-BPPHCDwL.js",
-      "_DailyComparisonChart-legacy-FQ-5UJMf.js",
+      "_DailyComparisonChart-legacy-oeDe4IjK.js",
       "_utils-legacy-BTzsj9lk.js"
     ]
   },
@@ -457,8 +457,8 @@
     "src": "vite/legacy-polyfills-legacy",
     "isEntry": true
   },
-  "_DailyComparisonChart-DwiMpZe4.js": {
-    "file": "assets/DailyComparisonChart-DwiMpZe4.js",
+  "_DailyComparisonChart-W9det_1_.js": {
+    "file": "assets/DailyComparisonChart-W9det_1_.js",
     "name": "DailyComparisonChart",
     "imports": [
       "_react-core-vendor-DHKwtkrn.js",
@@ -467,8 +467,8 @@
       "_animations-vendor-D7IM6gLk.js"
     ]
   },
-  "_DeckCardsTab-B8cgxu55.js": {
-    "file": "assets/DeckCardsTab-B8cgxu55.js",
+  "_DeckCardsTab-E3KerooC.js": {
+    "file": "assets/DeckCardsTab-E3KerooC.js",
     "name": "DeckCardsTab",
     "imports": [
       "_react-core-vendor-DHKwtkrn.js",
@@ -477,15 +477,15 @@
       "index.html",
       "_vendor-D5Uf-mob.js",
       "_animations-vendor-D7IM6gLk.js",
-      "_FlashcardEditModal-C5UfA91R.js",
+      "_FlashcardEditModal-Wp0gnO4c.js",
       "_DeckPagination-D4FpHk-A.js",
       "_useAppStore-DgzsAu7j.js",
       "_audio-CMDO1Di0.js",
       "_utils-C87xBiAm.js"
     ]
   },
-  "_DeckOverviewTab-DFRDMJKh.js": {
-    "file": "assets/DeckOverviewTab-DFRDMJKh.js",
+  "_DeckOverviewTab-VWhCnomd.js": {
+    "file": "assets/DeckOverviewTab-VWhCnomd.js",
     "name": "DeckOverviewTab",
     "imports": [
       "_react-core-vendor-DHKwtkrn.js",
@@ -507,21 +507,21 @@
       "_utils-C87xBiAm.js"
     ]
   },
-  "_DeckSettingsTab-D_7j3G93.js": {
-    "file": "assets/DeckSettingsTab-D_7j3G93.js",
+  "_DeckSettingsTab-Fb3qgppM.js": {
+    "file": "assets/DeckSettingsTab-Fb3qgppM.js",
     "name": "DeckSettingsTab",
     "imports": [
       "_react-core-vendor-DHKwtkrn.js",
       "_rolldown-runtime-BYbx6iT9.js",
       "_vendor-D5Uf-mob.js",
       "_animations-vendor-D7IM6gLk.js",
-      "_settings-CRvMZdDH.js",
+      "_settings-jNJAYzmU.js",
       "_useAppStore-DgzsAu7j.js",
       "_utils-C87xBiAm.js"
     ]
   },
-  "_FlashcardEditModal-C5UfA91R.js": {
-    "file": "assets/FlashcardEditModal-C5UfA91R.js",
+  "_FlashcardEditModal-Wp0gnO4c.js": {
+    "file": "assets/FlashcardEditModal-Wp0gnO4c.js",
     "name": "FlashcardEditModal",
     "imports": [
       "_react-core-vendor-DHKwtkrn.js",
@@ -553,8 +553,8 @@
       "_animations-vendor-D7IM6gLk.js"
     ]
   },
-  "_distractor-CsBiKXvd.js": {
-    "file": "assets/distractor-CsBiKXvd.js",
+  "_distractor-l-yT0n40.js": {
+    "file": "assets/distractor-l-yT0n40.js",
     "name": "distractor",
     "imports": [
       "_react-core-vendor-DHKwtkrn.js",
@@ -562,25 +562,6 @@
       "index.html",
       "_vendor-D5Uf-mob.js",
       "_animations-vendor-D7IM6gLk.js",
-      "_useAppStore-DgzsAu7j.js",
-      "_audio-CMDO1Di0.js",
-      "_flashcard-utils-CdfgcyQh.js",
-      "_utils-C87xBiAm.js"
-    ]
-  },
-  "_flashcard-maXKtUPz.js": {
-    "file": "assets/flashcard-maXKtUPz.js",
-    "name": "flashcard",
-    "imports": [
-      "_react-core-vendor-DHKwtkrn.js",
-      "_charts-vendor-D7mjXQR2.js",
-      "_rolldown-runtime-BYbx6iT9.js",
-      "index.html",
-      "_vendor-D5Uf-mob.js",
-      "_animations-vendor-D7IM6gLk.js",
-      "_DailyComparisonChart-DwiMpZe4.js",
-      "_FlashcardEditModal-C5UfA91R.js",
-      "_study-DpR01nn3.js",
       "_useAppStore-DgzsAu7j.js",
       "_audio-CMDO1Di0.js",
       "_flashcard-utils-CdfgcyQh.js",
@@ -595,8 +576,27 @@
       "_animations-vendor-D7IM6gLk.js"
     ]
   },
-  "_practice-CH28pS-E.js": {
-    "file": "assets/practice-CH28pS-E.js",
+  "_flashcard-wZ11LWlV.js": {
+    "file": "assets/flashcard-wZ11LWlV.js",
+    "name": "flashcard",
+    "imports": [
+      "_react-core-vendor-DHKwtkrn.js",
+      "_charts-vendor-D7mjXQR2.js",
+      "_rolldown-runtime-BYbx6iT9.js",
+      "index.html",
+      "_vendor-D5Uf-mob.js",
+      "_animations-vendor-D7IM6gLk.js",
+      "_DailyComparisonChart-W9det_1_.js",
+      "_FlashcardEditModal-Wp0gnO4c.js",
+      "_study-DpR01nn3.js",
+      "_useAppStore-DgzsAu7j.js",
+      "_audio-CMDO1Di0.js",
+      "_flashcard-utils-CdfgcyQh.js",
+      "_utils-C87xBiAm.js"
+    ]
+  },
+  "_practice-0m-50Hrd.js": {
+    "file": "assets/practice-0m-50Hrd.js",
     "name": "practice",
     "imports": [
       "_react-core-vendor-DHKwtkrn.js",
@@ -604,7 +604,7 @@
       "_rolldown-runtime-BYbx6iT9.js",
       "index.html",
       "_animations-vendor-D7IM6gLk.js",
-      "_flashcard-maXKtUPz.js",
+      "_flashcard-wZ11LWlV.js",
       "_study-DpR01nn3.js",
       "_useAppStore-DgzsAu7j.js",
       "_utils-C87xBiAm.js"
@@ -623,8 +623,8 @@
     "file": "assets/rolldown-runtime-BYbx6iT9.js",
     "name": "rolldown-runtime"
   },
-  "_settings-CRvMZdDH.js": {
-    "file": "assets/settings-CRvMZdDH.js",
+  "_settings-jNJAYzmU.js": {
+    "file": "assets/settings-jNJAYzmU.js",
     "name": "settings",
     "imports": [
       "_react-core-vendor-DHKwtkrn.js",
@@ -632,7 +632,7 @@
       "index.html",
       "_vendor-D5Uf-mob.js",
       "_animations-vendor-D7IM6gLk.js",
-      "_distractor-CsBiKXvd.js",
+      "_distractor-l-yT0n40.js",
       "_study-DpR01nn3.js",
       "_useAppStore-DgzsAu7j.js",
       "_utils-C87xBiAm.js"
@@ -656,20 +656,20 @@
       "_vendor-D5Uf-mob.js"
     ]
   },
-  "_useLeaderboard-CoWwyLHH.js": {
-    "file": "assets/useLeaderboard-CoWwyLHH.js",
+  "_useLeaderboard-BDPzILyb.js": {
+    "file": "assets/useLeaderboard-BDPzILyb.js",
     "name": "useLeaderboard",
     "imports": [
       "_react-core-vendor-DHKwtkrn.js",
       "_rolldown-runtime-BYbx6iT9.js",
       "_vendor-D5Uf-mob.js",
       "_animations-vendor-D7IM6gLk.js",
-      "_distractor-CsBiKXvd.js",
+      "_distractor-l-yT0n40.js",
       "_utils-C87xBiAm.js"
     ]
   },
-  "_usePlaySettings-DI4vgJX8.js": {
-    "file": "assets/usePlaySettings-DI4vgJX8.js",
+  "_usePlaySettings-BFnCB1qo.js": {
+    "file": "assets/usePlaySettings-BFnCB1qo.js",
     "name": "usePlaySettings",
     "imports": [
       "_rolldown-runtime-BYbx6iT9.js",
@@ -696,7 +696,7 @@
     ]
   },
   "index.html": {
-    "file": "assets/index-BuHTMlft.js",
+    "file": "assets/index-B3WGwFm7.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
@@ -726,7 +726,7 @@
     ]
   },
   "src/pages/Admin.tsx": {
-    "file": "assets/Admin-CWSx1o7F.js",
+    "file": "assets/Admin-C_tfB6RQ.js",
     "name": "Admin",
     "src": "src/pages/Admin.tsx",
     "isDynamicEntry": true,
@@ -740,7 +740,7 @@
     ]
   },
   "src/pages/ColumnPracticePlay.tsx": {
-    "file": "assets/ColumnPracticePlay-Bojrmjj7.js",
+    "file": "assets/ColumnPracticePlay-na0T-R3w.js",
     "name": "ColumnPracticePlay",
     "src": "src/pages/ColumnPracticePlay.tsx",
     "isDynamicEntry": true,
@@ -749,14 +749,14 @@
       "_rolldown-runtime-BYbx6iT9.js",
       "_vendor-D5Uf-mob.js",
       "_animations-vendor-D7IM6gLk.js",
-      "_flashcard-maXKtUPz.js",
+      "_flashcard-wZ11LWlV.js",
       "_useAppStore-DgzsAu7j.js",
       "_audio-CMDO1Di0.js",
       "_utils-C87xBiAm.js"
     ]
   },
   "src/pages/DeckDetailPage.tsx": {
-    "file": "assets/DeckDetailPage-Gfz206WV.js",
+    "file": "assets/DeckDetailPage-DfprN4K6.js",
     "name": "DeckDetailPage",
     "src": "src/pages/DeckDetailPage.tsx",
     "isDynamicEntry": true,
@@ -768,18 +768,18 @@
       "_vendor-D5Uf-mob.js",
       "_animations-vendor-D7IM6gLk.js",
       "_DeckPagination-D4FpHk-A.js",
-      "_settings-CRvMZdDH.js",
+      "_settings-jNJAYzmU.js",
       "_useAppStore-DgzsAu7j.js",
       "_utils-C87xBiAm.js"
     ],
     "dynamicImports": [
-      "_DeckOverviewTab-DFRDMJKh.js",
-      "_DeckCardsTab-B8cgxu55.js",
-      "_DeckSettingsTab-D_7j3G93.js"
+      "_DeckOverviewTab-VWhCnomd.js",
+      "_DeckCardsTab-E3KerooC.js",
+      "_DeckSettingsTab-Fb3qgppM.js"
     ]
   },
   "src/pages/DecksPage.tsx": {
-    "file": "assets/DecksPage-Dw6Amc98.js",
+    "file": "assets/DecksPage-C_RlFRsz.js",
     "name": "DecksPage",
     "src": "src/pages/DecksPage.tsx",
     "isDynamicEntry": true,
@@ -790,16 +790,16 @@
       "_vendor-D5Uf-mob.js",
       "_animations-vendor-D7IM6gLk.js",
       "_DeckPagination-D4FpHk-A.js",
-      "_DeckCardsTab-B8cgxu55.js",
-      "_DeckOverviewTab-DFRDMJKh.js",
-      "_settings-CRvMZdDH.js",
-      "_DeckSettingsTab-D_7j3G93.js",
+      "_DeckCardsTab-E3KerooC.js",
+      "_DeckOverviewTab-VWhCnomd.js",
+      "_settings-jNJAYzmU.js",
+      "_DeckSettingsTab-Fb3qgppM.js",
       "_useAppStore-DgzsAu7j.js",
       "_utils-C87xBiAm.js"
     ]
   },
   "src/pages/FlashcardPlay.tsx": {
-    "file": "assets/FlashcardPlay-CvKdYelM.js",
+    "file": "assets/FlashcardPlay-CnED59YS.js",
     "name": "FlashcardPlay",
     "src": "src/pages/FlashcardPlay.tsx",
     "isDynamicEntry": true,
@@ -809,10 +809,10 @@
       "index.html",
       "_vendor-D5Uf-mob.js",
       "_animations-vendor-D7IM6gLk.js",
-      "_flashcard-maXKtUPz.js",
-      "_distractor-CsBiKXvd.js",
-      "_useLeaderboard-CoWwyLHH.js",
-      "_usePlaySettings-DI4vgJX8.js",
+      "_flashcard-wZ11LWlV.js",
+      "_distractor-l-yT0n40.js",
+      "_useLeaderboard-BDPzILyb.js",
+      "_usePlaySettings-BFnCB1qo.js",
       "_useAppStore-DgzsAu7j.js",
       "_audio-CMDO1Di0.js",
       "_flashcard-utils-CdfgcyQh.js",
@@ -820,7 +820,7 @@
     ]
   },
   "src/pages/HybridPlay.tsx": {
-    "file": "assets/HybridPlay-We5-JM-B.js",
+    "file": "assets/HybridPlay-MCCQmrD1.js",
     "name": "HybridPlay",
     "src": "src/pages/HybridPlay.tsx",
     "isDynamicEntry": true,
@@ -831,11 +831,11 @@
       "index.html",
       "_vendor-D5Uf-mob.js",
       "_animations-vendor-D7IM6gLk.js",
-      "_flashcard-maXKtUPz.js",
-      "_FlashcardEditModal-C5UfA91R.js",
-      "_distractor-CsBiKXvd.js",
-      "_practice-CH28pS-E.js",
-      "_usePlaySettings-DI4vgJX8.js",
+      "_flashcard-wZ11LWlV.js",
+      "_FlashcardEditModal-Wp0gnO4c.js",
+      "_distractor-l-yT0n40.js",
+      "_practice-0m-50Hrd.js",
+      "_usePlaySettings-BFnCB1qo.js",
       "_useAppStore-DgzsAu7j.js",
       "_audio-CMDO1Di0.js",
       "_flashcard-utils-CdfgcyQh.js",
@@ -843,7 +843,7 @@
     ]
   },
   "src/pages/PracticePlay.tsx": {
-    "file": "assets/PracticePlay-Cl_FyW_9.js",
+    "file": "assets/PracticePlay-3uGI6p9q.js",
     "name": "PracticePlay",
     "src": "src/pages/PracticePlay.tsx",
     "isDynamicEntry": true,
@@ -853,13 +853,13 @@
       "index.html",
       "_vendor-D5Uf-mob.js",
       "_animations-vendor-D7IM6gLk.js",
-      "_flashcard-maXKtUPz.js",
-      "_FlashcardEditModal-C5UfA91R.js",
-      "_distractor-CsBiKXvd.js",
-      "_useLeaderboard-CoWwyLHH.js",
+      "_flashcard-wZ11LWlV.js",
+      "_FlashcardEditModal-Wp0gnO4c.js",
+      "_distractor-l-yT0n40.js",
+      "_useLeaderboard-BDPzILyb.js",
       "_study-DpR01nn3.js",
-      "_practice-CH28pS-E.js",
-      "_usePlaySettings-DI4vgJX8.js",
+      "_practice-0m-50Hrd.js",
+      "_usePlaySettings-BFnCB1qo.js",
       "_useAppStore-DgzsAu7j.js",
       "_audio-CMDO1Di0.js",
       "_flashcard-utils-CdfgcyQh.js",
@@ -881,7 +881,7 @@
     ]
   },
   "src/pages/Settings.tsx": {
-    "file": "assets/Settings-CoonLYAl.js",
+    "file": "assets/Settings-BDDoejO0.js",
     "name": "Settings",
     "src": "src/pages/Settings.tsx",
     "isDynamicEntry": true,
@@ -897,7 +897,7 @@
     ]
   },
   "src/pages/Stats.tsx": {
-    "file": "assets/Stats-laqSbPdK.js",
+    "file": "assets/Stats-BKzxGgRy.js",
     "name": "Stats",
     "src": "src/pages/Stats.tsx",
     "isDynamicEntry": true,
@@ -908,7 +908,7 @@
       "index.html",
       "_vendor-D5Uf-mob.js",
       "_animations-vendor-D7IM6gLk.js",
-      "_DailyComparisonChart-DwiMpZe4.js",
+      "_DailyComparisonChart-W9det_1_.js",
       "_utils-C87xBiAm.js"
     ]
   }

@@ -4091,7 +4091,7 @@ export default function FlashcardPlay() {
           setMobileMapFilterMode={setMobileMapFilterMode}
         />
 
-        <div className="w-full max-w-4xl min-w-0 flex flex-col min-h-0 overflow-hidden h-full touch-pan-y">
+        <div className="w-full max-w-3xl min-w-0 flex flex-col min-h-0 overflow-hidden h-full touch-pan-y">
           <div className="flex-1 flex flex-col overflow-hidden md:pr-2 md:pb-2 pr-0 pb-0 xl:pb-0 min-h-0 touch-pan-y">
             
 

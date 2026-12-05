@@ -508,8 +508,8 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
                 )}
                 <div 
                   className={cn(
-                    "font-black text-slate-800 tracking-tight leading-normal max-w-2xl markdown-content whitespace-pre-wrap flex flex-col w-full",
-                    frontHalign === 'center' ? "items-center text-center" : "items-start text-left"
+                    "font-black text-slate-800 tracking-tight leading-normal markdown-content whitespace-pre-wrap flex flex-col w-full",
+                    frontHalign === 'center' ? "items-center text-center" : "items-stretch text-left"
                   )}
                   style={{
                     textAlign: frontHalign === 'center' ? 'center' : 'left',
@@ -615,7 +615,7 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
                         className={cn(
                           "text-slate-800 leading-snug markdown-content w-full whitespace-pre-wrap flex flex-col",
                           primaryBackText.includes('<div') || primaryBackText.includes('<span') ? "font-normal" : "font-extrabold",
-                          backHalign === 'center' ? "items-center text-center" : "items-start text-left",
+                          backHalign === 'center' ? "items-center text-center" : "items-stretch text-left",
                           isSelectMode && "select-text cursor-text"
                         )}
                         style={{
