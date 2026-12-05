@@ -664,6 +664,28 @@ export function DashboardRoadmapSection({
                 />
               </div>
 
+              {/* Bottom-Left Session Glance (fills empty space without shrinking Mascot) */}
+              <div className="short:hidden absolute left-0 sm:left-1 bottom-2 sm:bottom-3 z-10 flex flex-col gap-1.5 max-w-[42%] pointer-events-none">
+                <div className="inline-flex items-center gap-1.5 bg-slate-50/90 border border-slate-200/75 rounded-xl px-2.5 py-1.5 shadow-2xs">
+                  <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <div className="min-w-0 leading-tight">
+                    <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Est. Time</span>
+                    <span className="block text-[11px] font-bold text-slate-800 tabular-nums truncate">
+                      {dueRemaining > 0 ? `~${estimatedMins}m` : unlearnedCards > 0 ? `${unlearnedCards} new` : 'Caught up'}
+                    </span>
+                  </div>
+                </div>
+                <div className="inline-flex items-center gap-1.5 bg-slate-50/90 border border-slate-200/75 rounded-xl px-2.5 py-1.5 shadow-2xs">
+                  <Brain className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  <div className="min-w-0 leading-tight">
+                    <span className="block text-[9px] font-bold uppercase tracking-wider text-slate-400">Retention</span>
+                    <span className="block text-[11px] font-bold text-slate-800 tabular-nums truncate">
+                      {retentionRate}%
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               {/* Full-Height Mascot filling the entire stage */}
               <motion.img
                 key={mascotImg}
