@@ -27,7 +27,8 @@ import {
   FileSpreadsheet,
   ShieldAlert,
   Home,
-  Archive
+  Archive,
+  GitBranch
 } from 'lucide-react'
 import axios from 'axios'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -42,9 +43,10 @@ import { AutoSaveIndicator } from '@/components/deck/settings'
 // Lazy load tab components for optimal performance
 const DeckOverviewTab = lazy(() => import('@/components/deck/tabs/DeckOverviewTab'))
 const DeckCardsTab = lazy(() => import('@/components/deck/tabs/DeckCardsTab'))
+const DeckSlavesTab = lazy(() => import('@/components/deck/tabs/DeckSlavesTab'))
 const DeckSettingsTab = lazy(() => import('@/components/deck/tabs/DeckSettingsTab'))
 
-export type DeckDetailTab = 'overview' | 'cards' | 'settings'
+export type DeckDetailTab = 'overview' | 'cards' | 'slaves' | 'settings'
 
 export interface StudyModeOption {
   id: string
@@ -212,7 +214,7 @@ export function DeckDetailPage() {
 
   // Active Tab from URL
   const tabParam = searchParams.get('tab') as DeckDetailTab
-  const activeTab: DeckDetailTab = (tabParam && ['overview', 'cards', 'settings'].includes(tabParam)) 
+  const activeTab: DeckDetailTab = (tabParam && ['overview', 'cards', 'slaves', 'settings'].includes(tabParam)) 
     ? tabParam 
     : 'overview'
 
@@ -457,9 +459,7 @@ export function DeckDetailPage() {
 
     // Swipe left/right with minimum distance and horizontal dominance
     if (Math.abs(diffX) > 45 && Math.abs(diffX) > Math.abs(diffY) * 1.4) {
-      const tabOrder: DeckDetailTab[] = isOwner 
-        ? ['overview', 'cards', 'settings'] 
-        : ['overview', 'cards']
+      const tabOrder: DeckDetailTab[] = visibleTabs.map((t) => t.id)
       const currentIndex = tabOrder.indexOf(activeTab)
       if (diffX > 0 && currentIndex < tabOrder.length - 1) {
         // Swiped left -> Next tab
@@ -485,9 +485,12 @@ export function DeckDetailPage() {
     touchStartY.current = null
   }
 
-  const allTabs: { id: DeckDetailTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  const hasSlavesTab = deckMeta?.deck_type === 'master' || (deckMeta?.slave_count ?? 0) > 0
+
+  const allTabs: { id: DeckDetailTab; label: string; icon: React.ComponentType<{ className?: string }>; badge?: number }[] = [
     { id: 'overview', label: 'Overview', icon: BookOpen },
     { id: 'cards', label: 'Cards', icon: Layers },
+    ...(hasSlavesTab ? [{ id: 'slaves' as DeckDetailTab, label: 'Slaves', icon: GitBranch, badge: deckMeta?.slave_count ?? 0 }] : []),
     { id: 'settings', label: 'Settings', icon: SettingsIcon },
   ]
 
@@ -605,6 +608,14 @@ export function DeckDetailPage() {
                     )}
                     <Icon className={cn("w-4 h-4 relative z-10 shrink-0", isActive ? "text-orange-500 stroke-[2.2]" : "text-slate-400 stroke-[1.8]")} />
                     <span className="relative z-10">{label}</span>
+                    {typeof tab.badge === 'number' && tab.badge > 0 && (
+                      <span className={cn(
+                        "relative z-10 px-1.5 py-0.2 rounded-full text-[10px] font-black",
+                        isActive ? "bg-orange-100 text-orange-700" : "bg-slate-200/80 text-slate-600"
+                      )}>
+                        {tab.badge}
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -701,6 +712,9 @@ export function DeckDetailPage() {
                   isEditModalOpen={isEditModalOpen}
                   onCloseEditModal={() => setIsEditModalOpen(false)}
                 />
+              )}
+              {activeTab === 'slaves' && (
+                <DeckSlavesTab deckId={id!} canEdit={isOwner || Boolean(deckMeta?.can_edit)} />
               )}
               {activeTab === 'settings' && (
                 <DeckSettingsTab embedded deckId={id} />
@@ -907,6 +921,14 @@ export function DeckDetailPage() {
                 )}
                 <Icon className={cn("w-3.5 h-3.5 shrink-0 relative z-10", isActive ? "text-indigo-600 dark:text-indigo-400" : "text-slate-400 dark:text-slate-500")} />
                 <span className="relative z-10 text-[10.5px] font-black tracking-tight whitespace-nowrap">{label}</span>
+                {typeof tab.badge === 'number' && tab.badge > 0 && (
+                  <span className={cn(
+                    "relative z-10 px-1 py-0.2 rounded-full text-[9px] font-black leading-none",
+                    isActive ? "bg-indigo-100 text-indigo-700" : "bg-slate-200 text-slate-600"
+                  )}>
+                    {tab.badge}
+                  </span>
+                )}
               </button>
             )
           })}

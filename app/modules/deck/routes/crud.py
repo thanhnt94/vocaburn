@@ -639,6 +639,14 @@ async def update_deck(request: Request, deck_id: int, data: dict, db: AsyncSessi
     if "category_id" in data: deck.category_id = data["category_id"]
     if "instruction" in data: deck.instruction = data["instruction"]
     if "is_public" in data: deck.is_public = data["is_public"]
+    if "slave_filter_json" in data and getattr(deck, "deck_type", None) == "slave":
+        from sqlalchemy.orm.attributes import flag_modified
+        deck.slave_filter_json = data["slave_filter_json"]
+        flag_modified(deck, "slave_filter_json")
+    if data.get("detach_from_master") and getattr(deck, "deck_type", None) == "slave":
+        deck.master_deck_id = None
+        deck.deck_type = "standard"
+        deck.slave_filter_json = None
     if "cover_image" in data:
         from .media_resolver import unresolve_central_url
         deck.cover_image = unresolve_central_url(str(data["cover_image"]).strip()) if data["cover_image"] else None
@@ -987,6 +995,110 @@ async def delete_duplicates(request: Request, deck_id: int, db: AsyncSession = D
 # ==========================================
 # Master / Slave Deck Management Endpoints
 # ==========================================
+
+@router.get("/{master_id}/slaves")
+async def list_master_slaves_endpoint(
+    request: Request,
+    master_id: int,
+    db: AsyncSession = Depends(get_db),
+):
+    from datetime import datetime, timezone
+    from sqlalchemy import or_
+    from app.modules.deck.models import Flashcard, FlashcardDeck, UserCardMastery
+
+    user_id = AuthService.get_user_id(request)
+    master_res = await db.execute(select(FlashcardDeck).where(FlashcardDeck.id == master_id))
+    master_deck = master_res.scalar_one_or_none()
+    if not master_deck:
+        return JSONResponse(status_code=404, content={"error": "Master deck not found"})
+
+    master_cards_count = (await db.execute(
+        select(func.count(Flashcard.id)).where(Flashcard.deck_id == master_id)
+    )).scalar() or 0
+
+    slaves_res = await db.execute(
+        select(FlashcardDeck)
+        .where(FlashcardDeck.master_deck_id == master_id, FlashcardDeck.deck_type == "slave")
+        .order_by(FlashcardDeck.id.asc())
+    )
+    slaves = slaves_res.scalars().all()
+    now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+
+    slave_items = []
+    for s in slaves:
+        cards_where = build_deck_cards_where(s)
+        c_count = (await db.execute(select(func.count(Flashcard.id)).where(cards_where))).scalar() or 0
+
+        mastered_count = 0
+        due_count = 0
+        if user_id and c_count > 0:
+            card_id_subq = select(Flashcard.id).where(cards_where)
+            mastered_count = (await db.execute(
+                select(func.count(UserCardMastery.id)).where(
+                    UserCardMastery.user_id == user_id,
+                    UserCardMastery.card_id.in_(card_id_subq),
+                    UserCardMastery.box_level == 5,
+                    or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
+                )
+            )).scalar() or 0
+            due_count = (await db.execute(
+                select(func.count(UserCardMastery.id)).where(
+                    UserCardMastery.user_id == user_id,
+                    UserCardMastery.card_id.in_(card_id_subq),
+                    UserCardMastery.state > 0,
+                    UserCardMastery.due <= now_utc,
+                    or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
+                )
+            )).scalar() or 0
+
+        slave_items.append({
+            "id": s.id,
+            "title": s.title,
+            "description": s.description,
+            "is_public": bool(s.is_public),
+            "slave_mode": "dynamic" if getattr(s, "slave_filter_json", None) else "static",
+            "slave_filter_json": getattr(s, "slave_filter_json", None),
+            "cards_count": c_count,
+            "mastered_count": mastered_count,
+            "due_count": due_count,
+            "created_at": s.created_at.isoformat() if s.created_at else None,
+        })
+
+    # Collect lightweight filter facets from Master cards' `others` JSON for quick filter picker
+    facets: dict[str, set[str]] = {}
+    others_rows = (await db.execute(
+        select(Flashcard.others).where(Flashcard.deck_id == master_id)
+    )).scalars().all()
+    for raw_others in others_rows:
+        if not isinstance(raw_others, dict):
+            continue
+        for k, v in raw_others.items():
+            if not isinstance(v, (str, int, float)):
+                continue
+            sv = str(v).strip()
+            if not sv or len(sv) > 60 or "<" in sv:
+                continue
+            bucket = facets.setdefault(k, set())
+            if len(bucket) < 30:
+                bucket.add(sv)
+
+    clean_facets = {
+        k: sorted(list(vals))
+        for k, vals in facets.items()
+        if 1 < len(vals) <= 30
+    }
+
+    return {
+        "master": {
+            "id": master_deck.id,
+            "title": master_deck.title,
+            "deck_type": getattr(master_deck, "deck_type", "standard") or "standard",
+            "cards_count": master_cards_count,
+        },
+        "slaves": slave_items,
+        "facets": clean_facets,
+    }
+
 
 @router.post("/{master_id}/slaves")
 async def create_slave_deck_endpoint(
