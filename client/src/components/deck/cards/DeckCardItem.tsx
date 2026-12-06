@@ -29,6 +29,7 @@ export interface DeckCardItemProps {
   card: CardData
   index: number
   isSelected?: boolean
+  visibleColumns?: string[]
   onToggleSelect?: () => void
   onEdit: (card: CardData) => void
   onDelete: (cardId: number) => void
@@ -40,6 +41,7 @@ export const DeckCardItem = memo(function DeckCardItem({
   card,
   index,
   isSelected = false,
+  visibleColumns = ['front', 'back'],
   onToggleSelect,
   onEdit,
   onDelete,
@@ -94,62 +96,96 @@ export const DeckCardItem = memo(function DeckCardItem({
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 min-w-0 grid grid-cols-1 md:grid-cols-2 gap-3">
-          {/* Front */}
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="text-[9px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded uppercase tracking-wider">
-                Front
-              </span>
-              {frontAudio && (
-                <button
-                  onClick={(e) => handlePlayAudio(e, frontAudio)}
-                  disabled={isPlayingAudio}
-                  className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition-all cursor-pointer touch-manipulation"
-                  title="Play pronunciation"
-                >
-                  <Volume2 className={`w-4 h-4 ${isPlayingAudio ? 'text-indigo-600 dark:text-indigo-400 animate-pulse' : ''}`} />
-                </button>
-              )}
-            </div>
-            <div
-              className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 leading-snug break-words"
-              dangerouslySetInnerHTML={{ __html: parseBBCodeToHtml(formatFrontText(card.content || '')) }}
-            />
-            {frontImg && (
-              <div className="mt-1 w-12 h-12 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700">
-                <img src={frontImg} alt="" className="w-full h-full object-cover" />
-              </div>
-            )}
-          </div>
-
-          {/* Back */}
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded uppercase tracking-wider">
-                Back
-              </span>
-              {card.ai_explanation && (
-                <span className="text-[9px] font-bold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/60 px-1.5 py-0.5 rounded flex items-center gap-0.5">
-                  <Sparkles className="w-2.5 h-2.5" /> AI
+        <div
+          className={`flex-1 min-w-0 grid gap-3 ${
+            visibleColumns.length >= 3
+              ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
+              : visibleColumns.length === 1
+              ? 'grid-cols-1'
+              : 'grid-cols-1 md:grid-cols-2'
+          }`}
+        >
+          {visibleColumns.includes('front') && (
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[9px] font-black text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 px-1.5 py-0.5 rounded uppercase tracking-wider">
+                  Front
                 </span>
+                {frontAudio && (
+                  <button
+                    onClick={(e) => handlePlayAudio(e, frontAudio)}
+                    disabled={isPlayingAudio}
+                    className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition-all cursor-pointer touch-manipulation"
+                    title="Play pronunciation"
+                  >
+                    <Volume2 className={`w-4 h-4 ${isPlayingAudio ? 'text-indigo-600 dark:text-indigo-400 animate-pulse' : ''}`} />
+                  </button>
+                )}
+              </div>
+              <div
+                className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 leading-snug break-words"
+                dangerouslySetInnerHTML={{ __html: parseBBCodeToHtml(formatFrontText(card.content || '')) }}
+              />
+              {frontImg && (
+                <div className="mt-1 w-12 h-12 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700">
+                  <img src={frontImg} alt="" className="w-full h-full object-cover" />
+                </div>
               )}
             </div>
-            <div
-              className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 leading-relaxed break-words"
-              dangerouslySetInnerHTML={{ __html: parseBBCodeToHtml(card.back || card.explanation || '') }}
-            />
-            {card.hint && (
-              <p className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/30 p-1.5 rounded-lg border border-amber-100 dark:border-amber-900/40">
-                💡 <strong>Hint:</strong> {card.hint}
-              </p>
-            )}
-            {backImg && (
-              <div className="mt-1 w-12 h-12 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700">
-                <img src={backImg} alt="" className="w-full h-full object-cover" />
+          )}
+
+          {visibleColumns.includes('back') && (
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[9px] font-black text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded uppercase tracking-wider">
+                  Back
+                </span>
+                {card.ai_explanation && (
+                  <span className="text-[9px] font-bold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/60 px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                    <Sparkles className="w-2.5 h-2.5" /> AI
+                  </span>
+                )}
               </div>
-            )}
-          </div>
+              <div
+                className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 leading-relaxed break-words"
+                dangerouslySetInnerHTML={{ __html: parseBBCodeToHtml(card.back || card.explanation || '') }}
+              />
+              {card.hint && (
+                <p className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50/60 dark:bg-amber-950/30 p-1.5 rounded-lg border border-amber-100 dark:border-amber-900/40">
+                  💡 <strong>Hint:</strong> {card.hint}
+                </p>
+              )}
+              {backImg && (
+                <div className="mt-1 w-12 h-12 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700">
+                  <img src={backImg} alt="" className="w-full h-full object-cover" />
+                </div>
+              )}
+            </div>
+          )}
+
+          {visibleColumns
+            .filter((col) => col !== 'front' && col !== 'back')
+            .map((col) => {
+              const rawVal = card.others && typeof card.others === 'object' ? card.others[col] : null
+              const valStr = rawVal === null || rawVal === undefined ? '' : String(rawVal).trim()
+              return (
+                <div key={col} className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[9px] font-black text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded uppercase tracking-wider">
+                      {col}
+                    </span>
+                  </div>
+                  {valStr ? (
+                    <div
+                      className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 leading-relaxed break-words"
+                      dangerouslySetInnerHTML={{ __html: parseBBCodeToHtml(valStr) }}
+                    />
+                  ) : (
+                    <span className="text-[11px] text-slate-300 dark:text-slate-600 italic">—</span>
+                  )}
+                </div>
+              )
+            })}
         </div>
 
         {/* Action Controls with High-Density Hit-Slop */}

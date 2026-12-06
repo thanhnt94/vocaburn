@@ -59,6 +59,7 @@ export function DeckCardsTab({
   const [statusFilter, setStatusFilter] = useState<CardFilterStatus>('all')
   const [internalPage, setInternalPage] = useState(1)
   const pageSize = 50
+  const [customColumns, setCustomColumns] = useState<string[] | null>(null)
 
   const currentPage = controlledPage !== undefined ? controlledPage : internalPage
   const setCurrentPage = (p: number) => {
@@ -148,6 +149,82 @@ export function DeckCardsTab({
     enabled: !!id,
     staleTime: 60 * 1000,
   })
+
+  const { data: practiceSettingsData } = useQuery({
+    queryKey: ['deck-practice-settings', id],
+    queryFn: async () => {
+      if (!id) return null
+      const res = await axios.get(`/api/v1/deck/${id}/practice-settings`)
+      return res.data
+    },
+    enabled: !!id,
+    staleTime: 60 * 1000,
+  })
+
+  useEffect(() => {
+    const saved = practiceSettingsData?.user_settings?.cards_columns
+    if (Array.isArray(saved) && saved.length > 0) {
+      setCustomColumns(saved)
+    }
+  }, [practiceSettingsData])
+
+  const availableColumns: string[] = useMemo(() => {
+    const fromServer: string[] = Array.isArray(practiceSettingsData?.available_columns)
+      ? practiceSettingsData.available_columns
+      : []
+    if (fromServer.length > 0) return fromServer
+    const keys = new Set<string>()
+    const rawList: CardData[] = data?.questions || []
+    for (const c of rawList.slice(0, 10)) {
+      if (c.others && typeof c.others === 'object') {
+        for (const k of Object.keys(c.others)) {
+          if (k && !k.startsWith('_')) keys.add(k)
+        }
+      }
+    }
+    return Array.from(keys)
+  }, [practiceSettingsData, data?.questions])
+
+  const defaultColumns: string[] = useMemo(() => {
+    const firstCard: CardData | undefined = (data?.questions || [])[0]
+    const hasPlainBack = Boolean(firstCard?.back || firstCard?.explanation)
+    if (!hasPlainBack && availableColumns.includes('nghĩa')) {
+      const preferred = ['front', 'nghĩa', 'cách_kết_hợp', 'cấp_độ']
+      return preferred.filter((c) => c === 'front' || availableColumns.includes(c))
+    }
+    return ['front', 'back']
+  }, [data?.questions, availableColumns])
+
+  const visibleColumns: string[] = customColumns && customColumns.length > 0 ? customColumns : defaultColumns
+
+  const persistVisibleColumns = async (cols: string[]) => {
+    if (!id) return
+    try {
+      await axios.post(`/api/v1/deck/${id}/practice-settings`, {
+        settings: { cards_columns: cols },
+      })
+      queryClient.invalidateQueries({ queryKey: ['deck-practice-settings', id] })
+    } catch {
+      toast.error('Failed to save column preference')
+    }
+  }
+
+  const handleToggleColumn = (col: string) => {
+    const base = visibleColumns
+    const exists = base.includes(col)
+    if (exists && base.length <= 1) {
+      toast.error('At least 1 column must remain visible')
+      return
+    }
+    const next = exists ? base.filter((c) => c !== col) : [...base, col]
+    setCustomColumns(next)
+    persistVisibleColumns(next)
+  }
+
+  const handleResetColumns = () => {
+    setCustomColumns(defaultColumns)
+    persistVisibleColumns(defaultColumns)
+  }
 
   // Giữ lại tổng số thẻ đã biết gần nhất để không bao giờ bị reset về 0/1 trang trong lúc đang tải trang mới
   const lastKnownTotalRef = React.useRef(0)
@@ -361,6 +438,10 @@ export function DeckCardsTab({
           onBulkIgnore={handleBulkIgnore}
           onBulkStar={handleBulkStar}
           onClearSelection={handleClearSelection}
+          availableColumns={availableColumns}
+          visibleColumns={visibleColumns}
+          onToggleColumn={handleToggleColumn}
+          onResetColumns={handleResetColumns}
         />
       </div>
 
@@ -427,6 +508,7 @@ export function DeckCardsTab({
               card={card}
               index={(currentPage - 1) * pageSize + idx}
               isSelected={selectedCardIds.has(card.id)}
+              visibleColumns={visibleColumns}
               onToggleSelect={() => handleToggleSelect(card.id)}
               onEdit={handleOpenEdit}
               onDelete={handleDeleteCard}
