@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 from app.modules.auth.services.auth_service import AuthService
 from app.modules.auth.services.user_settings_service import UserSettingsService
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete, func, Integer, or_, and_, desc
+from sqlalchemy import select, delete, func, Integer, or_, and_, desc, case
 from sqlalchemy.orm import selectinload
 from app.core.db import get_db
 from app.modules.deck.services.excel_service import ExcelDeckService
@@ -72,6 +72,85 @@ async def save_deck_session(request: Request, deck_id: int, data: dict, db: Asyn
 @router.delete("/{deck_id}/session")
 async def reset_deck_session(request: Request, deck_id: int, db: AsyncSession = Depends(get_db)):
     return {"status": "ok"}
+
+@router.get("/{deck_id}/cards/{card_id}/ai-field")
+async def get_card_ai_field(
+    request: Request,
+    deck_id: int,
+    card_id: int,
+    field: str = Query("explanation"),
+    db: AsyncSession = Depends(get_db),
+):
+    """Lightweight polling endpoint for one AI-generated card field.
+
+    Response contract:
+      {"status": "ready"|"pending", "deck_id": int, "card_id": int,
+       "field": str, "content": str|None, "value": str|None,
+       "ai_explanation": str|None, "hint": str|None,
+       "mnemonic": str|None, "ai_responses": {field: str|None}}
+    """
+    user_id = AuthService.get_user_id(request)
+    from app.modules.deck.models import DeckCollaborator
+    from app.modules.deck.services.deck_resolver import build_deck_cards_where
+    from app.modules.auth.models import User as UserDB
+
+    deck = (await db.execute(select(
+        FlashcardDeck.id,
+        FlashcardDeck.is_public,
+        FlashcardDeck.creator_id,
+        FlashcardDeck.deck_type,
+        FlashcardDeck.master_deck_id,
+        FlashcardDeck.slave_filter_json,
+    ).where(FlashcardDeck.id == deck_id))).one_or_none()
+    if not deck:
+        return JSONResponse(status_code=404, content={"error": "Deck not found"})
+
+    if not deck.is_public and deck.creator_id != user_id and user_id != 1:
+        if not user_id:
+            return JSONResponse(status_code=403, content={"error": "This is a private deck"})
+        auth_row = (await db.execute(select(
+            select(DeckCollaborator.user_id).where(
+                DeckCollaborator.deck_id == deck_id,
+                DeckCollaborator.user_id == user_id,
+            ).scalar_subquery().label("collaborator_id"),
+            select(UserDB.role).where(UserDB.id == user_id).scalar_subquery().label("role"),
+        ))).one()
+        if auth_row.collaborator_id is None and auth_row.role != "admin":
+            return JSONResponse(status_code=403, content={"error": "This is a private deck"})
+
+    card = (await db.execute(
+        select(Flashcard.id, Flashcard.others)
+        .where(Flashcard.id == card_id, build_deck_cards_where(deck))
+    )).one_or_none()
+    if not card:
+        return JSONResponse(status_code=404, content={"error": "Card not found in deck"})
+
+    others = card.others if isinstance(card.others, dict) else {}
+    ai_responses = others.get("ai_responses") if isinstance(others.get("ai_responses"), dict) else {}
+    if field == "explanation":
+        value = others.get("ai_explanation") or others.get("explanation") or ai_responses.get(field)
+    elif field in ("hint", "mnemonic"):
+        value = others.get(field) or ai_responses.get(field)
+    else:
+        value = ai_responses.get(field)
+        if value is None:
+            value = others.get(field)
+    if isinstance(value, str) and not value.strip():
+        value = None
+
+    return {
+        "status": "ready" if value is not None else "pending",
+        "deck_id": deck_id,
+        "card_id": card_id,
+        "field": field,
+        "content": value,
+        "value": value,
+        "ai_explanation": value if field == "explanation" else others.get("ai_explanation"),
+        "hint": value if field == "hint" else others.get("hint"),
+        "mnemonic": value if field == "mnemonic" else others.get("mnemonic"),
+        "ai_responses": {field: value},
+    }
+
 @router.post("/{deck_id}/next-card")
 async def get_next_card(request: Request, deck_id: int, data: dict, db: AsyncSession = Depends(get_db)):
     user_id = AuthService.get_user_id(request)
@@ -85,7 +164,12 @@ async def get_next_card(request: Request, deck_id: int, data: dict, db: AsyncSes
 
     from app.modules.deck.models import Flashcard, UserCardMastery, FlashcardDeck, DeckCardLink
     from app.modules.deck.services.deck_resolver import build_deck_cards_where, is_static_slave
-    deck_obj = await db.get(FlashcardDeck, deck_id)
+    deck_obj = (await db.execute(select(
+        FlashcardDeck.id,
+        FlashcardDeck.deck_type,
+        FlashcardDeck.master_deck_id,
+        FlashcardDeck.slave_filter_json,
+    ).where(FlashcardDeck.id == deck_id))).one_or_none()
     stmt = (
         select(
             Flashcard.id,
@@ -170,15 +254,39 @@ async def get_next_card(request: Request, deck_id: int, data: dict, db: AsyncSes
     is_roadmap = (mode == "roadmap")
 
     from app.modules.deck.models import UserDeckSettings
-    user_sett_res = await db.execute(
-        select(UserDeckSettings.settings).where(
+    # Only load the settings fragments this mode can actually use.  Roadmap
+    # status needs the full settings dict; FSRS needs pipeline; other modes
+    # only need the random flag (and only when the caller did not enable it).
+    user_settings_dict = {}
+    if mode == "roadmap":
+        user_settings_dict = (await db.execute(
+            select(UserDeckSettings.settings).where(
+                UserDeckSettings.user_id == user_id,
+                UserDeckSettings.deck_id == deck_id,
+            ).order_by(UserDeckSettings.id.desc()).limit(1)
+        )).scalar_one_or_none() or {}
+    elif mode in ("fsrs", "fsrs_review") or not random_enabled:
+        settings_row = (await db.execute(select(
+            func.json_extract(UserDeckSettings.settings, "$.pipeline").label("pipeline"),
+            func.json_extract(UserDeckSettings.settings, "$.random_enabled").label("random_enabled"),
+            func.json_extract(UserDeckSettings.settings, "$.study_settings.random_enabled").label("study_random_enabled"),
+        ).where(
             UserDeckSettings.user_id == user_id,
-            UserDeckSettings.deck_id == deck_id
-        ).order_by(UserDeckSettings.id.desc()).limit(1)
-    )
-    user_settings_dict = user_sett_res.scalar_one_or_none() or {}
+            UserDeckSettings.deck_id == deck_id,
+        ).order_by(UserDeckSettings.id.desc()).limit(1))).one_or_none()
+        if settings_row is not None:
+            pipeline_value = settings_row.pipeline
+            if isinstance(pipeline_value, str):
+                try:
+                    pipeline_value = json.loads(pipeline_value)
+                except Exception:
+                    pipeline_value = []
+            user_settings_dict = {
+                "pipeline": pipeline_value or [],
+                "random_enabled": bool(settings_row.random_enabled),
+                "study_settings": {"random_enabled": bool(settings_row.study_random_enabled)},
+            }
 
-    # If random_enabled not explicitly passed as true in payload, inspect user's deck study settings
     if not random_enabled and isinstance(user_settings_dict, dict):
         if user_settings_dict.get("random_enabled") is True or (user_settings_dict.get("study_settings") or {}).get("random_enabled") is True:
             random_enabled = True
@@ -629,31 +737,50 @@ async def get_next_card(request: Request, deck_id: int, data: dict, db: AsyncSes
 
 
     elif mode == "hardest":
-        deck_with_stats = await DeckService.get_deck_with_stats(db, deck_id, user_id=user_id)
-        candidates = []
-        for idx in range(total):
-            if idx in effective_answered:
-                continue
-            c = deck_with_stats.cards[idx]
-            c_stats = getattr(c, "stats", None) or {}
-            t = c_stats.get("total") or 0
-            c_val = c_stats.get("correct") or 0
-            wrongs = t - c_val
-            if t > 0:
-                ratio = c_val / t
-                candidates.append({"idx": idx, "ratio": ratio, "wrongs": wrongs})
-
-        if candidates:
+        # Aggregate in SQL and LIMIT to the candidates actually needed,
+        # instead of hydrating every card in the deck with its stats.
+        from app.modules.deck.models import UserAnswer, DeckAttempt
+        excluded_ids = {
+            card_ids[idx] for idx in effective_answered
+            if isinstance(idx, int) and 0 <= idx < total
+        } | set(answered_ids)
+        total_expr = func.count(UserAnswer.id)
+        correct_expr = func.sum(case((UserAnswer.is_correct == True, 1), else_=0))
+        hardest_stmt = (
+            select(
+                UserAnswer.card_id,
+                total_expr.label("total"),
+                correct_expr.label("correct"),
+            )
+            .join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id)
+            .join(Flashcard, UserAnswer.card_id == Flashcard.id)
+            .where(
+                DeckAttempt.user_id == user_id,
+                build_deck_cards_where(deck_obj) if deck_obj else (Flashcard.deck_id == deck_id),
+            )
+            .group_by(UserAnswer.card_id)
+            .having(total_expr > 0)
+            .order_by(
+                (func.coalesce(correct_expr, 0) * 1.0 / total_expr).asc(),
+                (total_expr - func.coalesce(correct_expr, 0)).desc(),
+            )
+            .limit(5 if random_enabled else 1)
+        )
+        if excluded_ids:
+            hardest_stmt = hardest_stmt.where(UserAnswer.card_id.not_in(excluded_ids))
+        hardest_rows = (await db.execute(hardest_stmt)).all()
+        index_by_card_id = {card_id: idx for idx, card_id in enumerate(card_ids)}
+        candidate_indexes = [
+            index_by_card_id[row.card_id] for row in hardest_rows
+            if row.card_id in index_by_card_id
+        ]
+        if candidate_indexes:
             if random_enabled:
                 import random
-                candidates.sort(key=lambda x: (x["ratio"], -x["wrongs"]))
-                top_n = candidates[:min(len(candidates), 5)]
-                chosen_idx = random.choice(top_n)["idx"]
-                return {"next_index": chosen_idx, "card_id": card_ids[chosen_idx]}
+                chosen_idx = random.choice(candidate_indexes)
             else:
-                candidates.sort(key=lambda x: (x["ratio"], -x["wrongs"]))
-                chosen_idx = candidates[0]["idx"]
-                return {"next_index": chosen_idx, "card_id": card_ids[chosen_idx]}
+                chosen_idx = candidate_indexes[0]
+            return {"next_index": chosen_idx, "card_id": card_ids[chosen_idx]}
 
         unanswered = [idx for idx in range(total) if idx not in effective_answered]
         if unanswered:
@@ -661,12 +788,8 @@ async def get_next_card(request: Request, deck_id: int, data: dict, db: AsyncSes
                 import random
                 chosen_idx = random.choice(unanswered)
                 return {"next_index": chosen_idx, "card_id": card_ids[chosen_idx]}
-            else:
-                chosen_idx = unanswered[0]
-                return {"next_index": chosen_idx, "card_id": card_ids[chosen_idx]}
-
-        fallback_idx = min(current_index + 1, total - 1)
-        return {"next_index": fallback_idx, "card_id": card_ids[fallback_idx]}
+            chosen_idx = unanswered[0]
+            return {"next_index": chosen_idx, "card_id": card_ids[chosen_idx]}
 
     fallback_idx = min(current_index + 1, total - 1)
     return {"next_index": fallback_idx, "card_id": card_ids[fallback_idx]}

@@ -86,13 +86,17 @@ async def record_answer(request: Request, data: dict, background_tasks: Backgrou
     else:
         rating_val = 3 if is_correct else 1
 
-    c_res = await db.execute(select(Flashcard).filter(Flashcard.id == card_id))
-    card = c_res.scalar_one_or_none()
-    
+    # Only the deck id is needed from the card; avoid hydrating its large
+    # back/others/formulas blobs on every answer.
+    c_res = await db.execute(select(Flashcard.id, Flashcard.deck_id).filter(Flashcard.id == card_id))
+    card = c_res.first()
+
     goal_update_info = None
     mastery_update_info = None
     unlocked_badge_info = None
     is_originally_new = False
+    attempt = None
+    mode_val = data.get("mode") or data.get("practice_mode") or data.get("attempt_mode")
 
     if card:
         mode_val = data.get("mode") or data.get("practice_mode") or data.get("attempt_mode")
@@ -123,8 +127,9 @@ async def record_answer(request: Request, data: dict, background_tasks: Backgrou
                 DeckAttempt.mode == attempt_mode
             )
             .order_by(DeckAttempt.id.desc())
+            .limit(1)
         )
-        attempt = attempt_res.scalar()
+        attempt = attempt_res.scalar_one_or_none()
         now_dt = datetime.utcnow()
         is_fresh_session = True
         if attempt and attempt.started_at:
@@ -158,7 +163,8 @@ async def record_answer(request: Request, data: dict, background_tasks: Backgrou
             rating=rating_val
         )
         db.add(db_answer)
-        await db.flush()
+        # No flush needed: nothing below depends on the answer's generated id,
+        # and autoflush covers the goal-count query when it runs.
 
         # --- FSRS v6 Spaced Repetition Mastery Levels ---
         practice_mode = data.get("practice_mode", "mcq")  # mcq, typing, listening
@@ -188,7 +194,6 @@ async def record_answer(request: Request, data: dict, background_tasks: Backgrou
                     due=datetime.utcnow()
                 )
                 db.add(mastery)
-                await db.flush()
             else:
                 is_originally_new = (mastery.last_review is None)
     
@@ -321,7 +326,6 @@ async def record_answer(request: Request, data: dict, background_tasks: Backgrou
                 db.add(mastery)
             else:
                 mastery.last_answered = datetime.utcnow()
-            await db.flush()
 
             mastery_update_info = {
                 "is_skimmed": True,
@@ -355,29 +359,30 @@ async def record_answer(request: Request, data: dict, background_tasks: Backgrou
             else:
                 p_stats.wrong_count = (p_stats.wrong_count or 0) + 1
             p_stats.total_time_spent = (p_stats.total_time_spent or 0.0) + float(time_spent)
-            await db.flush()
             mastery_update_info = None
 
         
         # --- Goal Progress Tracking Logic ---
         from app.modules.deck.models import UserDeckGoal, UserDailyProgress, Flashcard, UserAnswer, DeckAttempt
-        goal_res = await db.execute(
-            select(UserDeckGoal).filter(
-                UserDeckGoal.user_id == user_id, 
-                UserDeckGoal.deck_id == card.deck_id, 
+        # Goal + today's progress in a single outer-join query.
+        goal_row = (await db.execute(
+            select(UserDeckGoal, UserDailyProgress)
+            .outerjoin(
+                UserDailyProgress,
+                and_(
+                    UserDailyProgress.goal_id == UserDeckGoal.id,
+                    UserDailyProgress.date == today_str,
+                ),
+            )
+            .filter(
+                UserDeckGoal.user_id == user_id,
+                UserDeckGoal.deck_id == card.deck_id,
                 UserDeckGoal.status == "active"
             )
-        )
-        goal = goal_res.scalar_one_or_none()
+            .limit(1)
+        )).first()
+        goal, progress = goal_row if goal_row else (None, None)
         if goal:
-
-            prog_res = await db.execute(
-                select(UserDailyProgress).filter(
-                    UserDailyProgress.goal_id == goal.id,
-                    UserDailyProgress.date == today_str
-                )
-            )
-            progress = prog_res.scalar_one_or_none()
             if not progress:
                 # Count other new cards studied today for this deck to avoid mismatch
                 try:
@@ -469,7 +474,6 @@ async def record_answer(request: Request, data: dict, background_tasks: Backgrou
                     "is_new_question": is_new_card
                 }
         # Defer commit to the end of the function for a single transaction
-        await db.flush()
 
     # --- Gamification Logic & Achievements Check ---
     session_streak = int(data.get("session_streak", 0))
@@ -530,19 +534,25 @@ async def record_answer(request: Request, data: dict, background_tasks: Backgrou
         current_level = bonus_res["current_level"]
 
     if has_leveled_up:
-        await NotificationInterface.send(
-            db, user_id, 
-            "LEVEL UP! 🚀", 
-            f"Congratulations! You reached level {current_level}!",
-            "level_up"
-        )
+        # Background with its own session: NotificationInterface.send commits,
+        # which previously committed the whole answer transaction mid-flight.
+        async def _send_level_up_notification(uid=user_id, level=current_level):
+            from app.core.db import SessionLocal
+            async with SessionLocal() as bg_db:
+                await NotificationInterface.send(
+                    bg_db, uid,
+                    "LEVEL UP! 🚀",
+                    f"Congratulations! You reached level {level}!",
+                    "level_up"
+                )
+        background_tasks.add_task(_send_level_up_notification)
 
     # --- Achievements Check (throttled to avoid SQLite lock contention) ---
     should_check_badges = (
         is_first_ever
         or (goal_update_info is not None and goal_update_info.get("just_completed"))
         or (mastery_update_info is not None and mastery_update_info.get("level_up"))
-        or ((attempt.total_cards or 0) % 5 == 0)
+        or (attempt is not None and (attempt.total_cards or 0) % 5 == 0)
     )
     if should_check_badges:
         from app.modules.deck.routes.background_tasks import check_badges_async
@@ -556,27 +566,24 @@ async def record_answer(request: Request, data: dict, background_tasks: Backgrou
     
     # Check if deck is 100% mastered (Lazy check: only if card just reached level 5)
     deck_mastered = False
-    if mastery_update_info and mastery_update_info.get("new_level") == 5 and mastery_update_info.get("old_level") != 5:
-        card_res = await db.execute(
-            select(Flashcard.deck_id).where(Flashcard.id == card_id)
-        )
-        deck_id_val = card_res.scalar()
-        if deck_id_val:
-            total_c_res = await db.execute(
-                select(func.count(Flashcard.id)).where(Flashcard.deck_id == deck_id_val)
+    if mastery_update_info and mastery_update_info.get("new_level") == 5 and mastery_update_info.get("old_level") != 5 and card:
+        # One aggregate query (deck id already known from the card projection).
+        total_c, mastered_c = (await db.execute(
+            select(
+                func.count(Flashcard.id),
+                func.coalesce(func.sum(case((UserCardMastery.id.isnot(None), 1), else_=0)), 0),
             )
-            total_c = total_c_res.scalar() or 0
-            
-            mastered_c_res = await db.execute(
-                select(func.count(UserCardMastery.id)).join(Flashcard).where(
-                    Flashcard.deck_id == deck_id_val,
+            .outerjoin(
+                UserCardMastery,
+                and_(
+                    UserCardMastery.card_id == Flashcard.id,
                     UserCardMastery.user_id == user_id,
-                    UserCardMastery.box_level == 5
-                )
+                    UserCardMastery.box_level == 5,
+                ),
             )
-            mastered_c = mastered_c_res.scalar() or 0
-            if total_c > 0 and mastered_c == total_c:
-                deck_mastered = True
+            .where(Flashcard.deck_id == card.deck_id)
+        )).one()
+        deck_mastered = bool(total_c and mastered_c == total_c)
             
     await db.commit()
 

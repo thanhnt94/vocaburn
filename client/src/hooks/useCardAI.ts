@@ -76,41 +76,56 @@ export function useCardAI({
         const poll = setInterval(async () => {
           attempts++
           try {
-            const quizRes = await axios.get(`/api/v1/deck/${deckId}/play-data?t=${Date.now()}`)
-            const updatedQ = quizRes.data.questions?.find((q: any) => q.id === currentQuestion.id)
-            if (updatedQ) {
-              let updatedVal = null
-              if (field === 'explanation') updatedVal = updatedQ.ai_explanation
-              else if (field === 'hint') updatedVal = updatedQ.hint
-              else if (field === 'mnemonic') updatedVal = updatedQ.mnemonic
-              else updatedVal = updatedQ.others?.ai_responses?.[field] || updatedQ.others?.[field]
+            // Lightweight per-card contract:
+            // GET /api/v1/deck/{deckId}/cards/{cardId}/ai-field?field={field}
+            // -> { ready, field, value/content/ai_explanation/hint/mnemonic }
+            const fieldRes = await axios.get(
+              `/api/v1/deck/${deckId}/cards/${currentQuestion.id}/ai-field`,
+              { params: { field } }
+            )
+            const data = fieldRes.data || {}
+            const updatedVal =
+              data.value ??
+              data.content ??
+              (field === 'explanation' ? data.ai_explanation : undefined) ??
+              (field === 'hint' ? data.hint : undefined) ??
+              (field === 'mnemonic' ? data.mnemonic : undefined) ??
+              data[field] ??
+              data.others?.ai_responses?.[field] ??
+              data.others?.[field] ??
+              null
+            const isReady = data.ready !== undefined ? Boolean(data.ready) : Boolean(updatedVal)
 
-              if (updatedVal) {
-                setSession((prev: any) => {
-                  if (!prev?.questions) return prev
-                  const newQs = [...prev.questions]
-                  const targetIdx = newQs.findIndex(q => q.id === updatedQ.id)
-                  if (targetIdx !== -1) {
-                    if (field === 'explanation') newQs[targetIdx].ai_explanation = updatedVal
-                    else if (field === 'hint') newQs[targetIdx].hint = updatedVal
-                    else if (field === 'mnemonic') newQs[targetIdx].mnemonic = updatedVal
-                    else {
-                      if (!newQs[targetIdx].others) newQs[targetIdx].others = {}
-                      if (!newQs[targetIdx].others.ai_responses) newQs[targetIdx].others.ai_responses = {}
-                      newQs[targetIdx].others.ai_responses[field] = updatedVal
-                      newQs[targetIdx].others[field] = updatedVal
-                    }
+            if (isReady && updatedVal) {
+              setSession((prev: any) => {
+                if (!prev?.questions) return prev
+                const targetIdx = prev.questions.findIndex((q: any) => q.id === currentQuestion.id)
+                if (targetIdx === -1) return prev
+                const newQs = [...prev.questions]
+                const target = { ...newQs[targetIdx] }
+                if (field === 'explanation') target.ai_explanation = updatedVal
+                else if (field === 'hint') target.hint = updatedVal
+                else if (field === 'mnemonic') target.mnemonic = updatedVal
+                else {
+                  target.others = {
+                    ...(target.others || {}),
+                    [field]: updatedVal,
+                    ai_responses: {
+                      ...(target.others?.ai_responses || {}),
+                      [field]: updatedVal,
+                    },
                   }
-                  return { ...prev, questions: newQs }
-                })
-                setIsAskingAI(false)
-                clearInterval(poll)
-              }
+                }
+                newQs[targetIdx] = target
+                return { ...prev, questions: newQs }
+              })
+              setIsAskingAI(false)
+              clearInterval(poll)
             }
           } catch (e) {
-            console.error("Error polling play-data for AI explanation:", e)
+            console.error("Error polling AI field:", e)
           }
-          
+
           if (attempts >= maxAttempts) {
             clearInterval(poll)
             setIsAskingAI(false)

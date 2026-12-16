@@ -6,14 +6,12 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, func, case, or_
 from sqlalchemy.orm import selectinload
-from fsrs import Scheduler
 
 from app.core.db import get_db
 from app.modules.auth.services.auth_service import AuthService
 from app.modules.deck.models import Folder, FolderDeck, FlashcardDeck, Flashcard, UserCardMastery
 from app.modules.deck.routes.play import resolve_play_cards
 from app.modules.deck.utils import fix_static_urls
-from app.modules.deck.services.fsrs_service import estimate_intervals, build_fsrs_card
 from app.modules.deck.services.mcq_engine import MCQEngine
 
 router = APIRouter(prefix="/folders", tags=["Folders"])
@@ -444,66 +442,40 @@ async def get_folder_play_data(
     request: Request,
     mode: Optional[str] = None,
     shuffle: Optional[bool] = False,
+    limit: Optional[int] = Query(None, ge=1),
+    offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(get_db)
 ):
     """
     Combined study data across all member decks of a folder.
     Supports FSRS, Flip, Review, New, MCQ, Typing, Listening with full shuffle support.
+    Optional limit/offset select a batch after mode filtering/shuffling;
+    omitting limit preserves the previous full-folder response.
     """
     user_id = AuthService.get_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
 
-    stmt = (
-        select(Folder)
-        .where(Folder.id == folder_id)
-        .options(selectinload(Folder.folder_decks))
-    )
-    res = await db.execute(stmt)
-    folder = res.scalar_one_or_none()
+    folder = (await db.execute(select(
+        Folder.id,
+        Folder.user_id,
+        Folder.title,
+        Folder.description,
+        Folder.cover_image,
+        Folder.is_public,
+    ).where(Folder.id == folder_id))).one_or_none()
     if not folder:
         raise HTTPException(status_code=404, detail="Folder not found")
-
     if folder.user_id != user_id and not folder.is_public:
         raise HTTPException(status_code=403, detail="Access denied")
 
-    deck_ids = [fd.deck_id for fd in folder.folder_decks]
-    if not deck_ids:
-        return {
-            "id": f"folder_{folder.id}",
-            "folder_id": folder.id,
-            "title": folder.title,
-            "description": folder.description,
-            "cover_image": fix_static_urls(folder.cover_image),
-            "is_folder": True,
-            "total_decks": 0,
-            "cards": [],
-            "questions": [],
-            "user_total_xp": 0,
-            "user_today_xp": 0,
-            "user_today_time": 0,
-            "user_all_time_time": 0
-        }
+    deck_ids = list((await db.execute(
+        select(FolderDeck.deck_id)
+        .where(FolderDeck.folder_id == folder_id)
+        .order_by(FolderDeck.order_index.asc(), FolderDeck.id.asc())
+    )).scalars().all())
 
-    # Query all decks and cards
-    decks_stmt = (
-        select(FlashcardDeck)
-        .where(FlashcardDeck.id.in_(deck_ids))
-        .options(selectinload(FlashcardDeck.cards))
-    )
-    decks_res = await db.execute(decks_stmt)
-    decks = decks_res.scalars().all()
-    deck_map = {d.id: d for d in decks}
-
-    # Pool all cards across all member decks in folder_decks sequence
-    all_cards = []
-    for d_id in deck_ids:
-        deck_obj = deck_map.get(d_id)
-        if deck_obj and deck_obj.cards:
-            for card in deck_obj.cards:
-                all_cards.append(card)
-
-    if not all_cards:
+    def _empty_folder():
         return {
             "id": f"folder_{folder.id}",
             "folder_id": folder.id,
@@ -517,72 +489,123 @@ async def get_folder_play_data(
             "user_total_xp": 0,
             "user_today_xp": 0,
             "user_today_time": 0,
-            "user_all_time_time": 0
+            "user_all_time_time": 0,
         }
 
-    # Fetch UserCardMastery for all cards
-    card_ids = [c.id for c in all_cards]
-    mastery_stmt = select(UserCardMastery).where(
-        UserCardMastery.user_id == user_id,
-        UserCardMastery.card_id.in_(card_ids)
-    )
-    mastery_res = await db.execute(mastery_stmt)
-    mastery_map = {m.card_id: m for m in mastery_res.scalars().all()}
+    if not deck_ids:
+        return _empty_folder()
 
-    # Fetch user stats
-    today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    from app.modules.gamification.models import XPTransaction
-    from app.modules.deck.models import UserAnswer, DeckAttempt
-    xp_stmt = select(func.sum(XPTransaction.amount)).where(
-        XPTransaction.user_id == user_id,
-        XPTransaction.created_at >= today_start
-    )
-    user_today_xp = (await db.execute(xp_stmt)).scalar() or 0
-
-    total_xp_stmt = select(func.sum(XPTransaction.amount)).where(XPTransaction.user_id == user_id)
-    user_total_xp = (await db.execute(total_xp_stmt)).scalar() or 0
-
-    time_stmt = (
-        select(func.sum(UserAnswer.active_time))
-        .join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id)
-        .where(
-            DeckAttempt.user_id == user_id,
-            UserAnswer.created_at >= today_start
+    # Phase 1: card IDs + mastery state only.  This preserves folder deck
+    # order (including a deck listed twice) without hydrating Flashcard ORM
+    # objects or reading back/others for cards outside the selected batch.
+    id_rows = (await db.execute(
+        select(Flashcard.id, Flashcard.deck_id)
+        .where(Flashcard.deck_id.in_(deck_ids))
+        .order_by(
+            Flashcard.deck_id.asc(),
+            func.coalesce(Flashcard.order_num, 2147483647).asc(),
+            Flashcard.id.asc(),
         )
-    )
-    user_today_time = (await db.execute(time_stmt)).scalar() or 0.0
+    )).all()
+    ids_by_deck = {}
+    for row in id_rows:
+        ids_by_deck.setdefault(row.deck_id, []).append(row.id)
+    ordered_entries = []  # (original_index, card_id, deck_id)
+    original_index = 0
+    for deck_id in deck_ids:
+        for card_id in ids_by_deck.get(deck_id, []):
+            original_index += 1
+            ordered_entries.append((original_index, card_id, deck_id))
+    if not ordered_entries:
+        return _empty_folder()
 
-    now_utc = datetime.utcnow().replace(tzinfo=timezone.utc)
-    default_new_intervals = {1: "1m", 2: "5m", 3: "10m", 4: "4d"}
-    scheduler = None
+    unique_card_ids = list(dict.fromkeys(card_id for _, card_id, _ in ordered_entries))
+    mastery_rows = (await db.execute(select(
+        UserCardMastery.card_id,
+        UserCardMastery.state,
+        UserCardMastery.stability,
+        UserCardMastery.last_review,
+        UserCardMastery.box_level,
+        UserCardMastery.due,
+        UserCardMastery.is_ignored,
+        UserCardMastery.is_starred,
+    ).where(
+        UserCardMastery.user_id == user_id,
+        UserCardMastery.card_id.in_(unique_card_ids),
+    ))).all()
+    mastery_map = {m.card_id: m for m in mastery_rows}
 
-    cards_list = []
-    for i, c in enumerate(all_cards):
-        m = mastery_map.get(c.id)
-        state_val = m.state if m else 0
-        box_lvl = m.box_level if m else 1
-        is_ign = m.is_ignored if m else False
-        is_star = m.is_starred if m else False
-        due_str = m.due.isoformat() if (m and m.due) else None
-
-        # Filter out ignored cards
-        if is_ign:
+    selected_entries = []
+    for entry in ordered_entries:
+        mastery = mastery_map.get(entry[1])
+        if mastery and mastery.is_ignored:
             continue
+        state_val = mastery.state if mastery else 0
+        if mode == "new" and state_val != 0:
+            continue
+        if mode == "review" and state_val not in (1, 2, 3):
+            continue
+        selected_entries.append(entry)
 
-        # FSRS intervals estimation
-        is_new = (m is None) or (state_val == 0 and (not m.last_review))
-        if is_new:
+    is_practice = mode in ("mcq", "typing", "listening")
+    if shuffle or is_practice:
+        random.shuffle(selected_entries)
+    total_matching = len(selected_entries)
+    if limit is not None:
+        selected_entries = selected_entries[offset:offset + limit]
+
+    # Phase 2: heavy columns only for selected cards.
+    selected_ids = list(dict.fromkeys(card_id for _, card_id, _ in selected_entries))
+    card_rows_by_id = {}
+    if selected_ids:
+        card_rows = (await db.execute(select(
+            Flashcard.id,
+            Flashcard.deck_id,
+            Flashcard.content,
+            Flashcard.back,
+            Flashcard.front_audio_content,
+            Flashcard.back_audio_content,
+            Flashcard.front_audio_url,
+            Flashcard.back_audio_url,
+            Flashcard.front_img,
+            Flashcard.back_img,
+            Flashcard.others,
+        ).where(Flashcard.id.in_(selected_ids)))).all()
+        card_rows_by_id = {row.id: row for row in card_rows}
+
+    def _prune_others(others):
+        if not isinstance(others, dict):
+            return others
+        pruned = {
+            k: v for k, v in others.items()
+            if not k.startswith('_') and v is not None and v != ""
+        }
+        return pruned or None
+
+    default_new_intervals = {1: "1m", 2: "5m", 3: "10m", 4: "4d"}
+    cards_list = []
+    for entry_index, card_id, entry_deck_id in selected_entries:
+        c = card_rows_by_id.get(card_id)
+        if c is None:
+            continue
+        m = mastery_map.get(card_id)
+        state_val = m.state if m else 0
+        is_new = (m is None) or (state_val == 0 and not m.last_review)
+        if is_new or not (m.stability and m.stability > 0):
             intervals = default_new_intervals
         else:
-            if scheduler is None:
-                scheduler = Scheduler(enable_fuzzing=False)
-            fsrs_card = build_fsrs_card(m, now_utc)
-            intervals = estimate_intervals(scheduler, fsrs_card, now_utc)
-
+            # Cheap approximation already used by play-data; avoids running
+            # the FSRS scheduler four times for every learned folder card.
+            intervals = {
+                1: "10m",
+                2: f"{max(1, round(m.stability * 1.2))}d",
+                3: f"{max(2, round(m.stability * 2.5))}d",
+                4: f"{max(4, round(m.stability * 4.0))}d",
+            }
         cards_list.append({
             "id": c.id,
-            "deck_id": c.deck_id,
-            "original_index": i + 1,
+            "deck_id": entry_deck_id,
+            "original_index": entry_index,
             "content": c.content,
             "front": c.content,
             "back": c.back,
@@ -595,35 +618,39 @@ async def get_folder_play_data(
             "back_img": c.back_img,
             "image": fix_static_urls(c.back_img),
             "audio": fix_static_urls(c.front_audio_url),
-            "others": fix_static_urls(c.others),
+            "others": fix_static_urls(_prune_others(c.others)),
             "state": state_val,
-            "box_level": box_lvl,
-            "due": due_str,
-            "is_starred": is_star,
-            "intervals": intervals
+            "box_level": m.box_level if m else 1,
+            "due": m.due.isoformat() if (m and m.due) else None,
+            "is_starred": m.is_starred if m else False,
+            "intervals": intervals,
         })
 
-    # Resolve static URLs
     await resolve_play_cards(cards_list, db)
 
-    # Mode filtering
-    if mode == "new":
-        cards_list = [c for c in cards_list if c.get("state") == 0]
-    elif mode == "review":
-        cards_list = [c for c in cards_list if c.get("state") in (1, 2, 3)]
-
-    is_practice = mode in ("mcq", "typing", "listening")
-
-    # Shuffle cards / practice exercises if requested or in practice mode
-    if shuffle or is_practice:
-        random.shuffle(cards_list)
-
-    # If practice mode, generate multi-choice distractors across folder vocabulary pool
     questions_list = cards_list
     if is_practice:
         questions_list = MCQEngine.generate_distractors_for_cards(cards_list, num_choices=4)
 
-    return {
+    today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    from app.modules.gamification.models import XPTransaction
+    from app.modules.deck.models import UserAnswer, DeckAttempt
+    xp_row = (await db.execute(select(
+        func.coalesce(func.sum(case(
+            (XPTransaction.created_at >= today_start, XPTransaction.amount), else_=0
+        )), 0).label("today_xp"),
+        func.coalesce(func.sum(XPTransaction.amount), 0).label("total_xp"),
+    ).where(XPTransaction.user_id == user_id))).one()
+    user_today_time = (await db.execute(
+        select(func.sum(UserAnswer.active_time))
+        .join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id)
+        .where(
+            DeckAttempt.user_id == user_id,
+            UserAnswer.created_at >= today_start,
+        )
+    )).scalar() or 0.0
+
+    response = {
         "id": f"folder_{folder.id}",
         "folder_id": folder.id,
         "title": folder.title,
@@ -633,8 +660,17 @@ async def get_folder_play_data(
         "total_decks": len(deck_ids),
         "cards": cards_list,
         "questions": questions_list,
-        "user_total_xp": user_total_xp,
-        "user_today_xp": user_today_xp,
+        "user_total_xp": xp_row.total_xp or 0,
+        "user_today_xp": xp_row.today_xp or 0,
         "user_today_time": round(user_today_time, 1),
-        "user_all_time_time": 0
+        "user_all_time_time": 0,
     }
+    if limit is not None:
+        response["pagination"] = {
+            "total": total_matching,
+            "offset": offset,
+            "limit": limit,
+            "has_more": offset + len(cards_list) < total_matching,
+            "next_offset": offset + len(cards_list) if offset + len(cards_list) < total_matching else None,
+        }
+    return response

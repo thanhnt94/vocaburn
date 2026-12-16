@@ -24,6 +24,7 @@ import { speakWithEdgeTTS, playCorrectSound } from '@/lib/audio'
 import { MarkdownComponents } from '@/lib/markdown'
 import { SessionLoadingScreen } from '@/components/flashcard'
 import { getCardColumnValue } from '@/components/flashcard/Flashcard3DCard'
+import { scheduleIdlePrefetch } from '@/lib/playBatchPrefetch'
 
 export type MaskStrategy = 'random' | 'hide_right' | 'hide_left' | 'hide_both'
 export type SelfCheckStatus = 'neutral' | 'remembered' | 'forgotten'
@@ -94,13 +95,17 @@ export default function ColumnPracticePlay() {
     const fetchDeck = async () => {
       try {
         setIsLoading(true)
-        const res = await axios.get(`/api/v1/deck/${id}/play-data`)
+        // Column drill needs every column value, so lightweight/pruned
+        // play-data is not safe here. Load the first 100 cards for a fast
+        // first render, then complete the deck in idle background batches
+        // so search, sub-lessons and "All" converge on the full deck.
+        const res = await axios.get(`/api/v1/deck/${id}/play-data?limit=100&offset=0&order=sequential`)
         if (!isMounted) return
         const data = res.data || {}
         const fetchedCards: CardItem[] = data.cards || data.questions || []
         setRawCards(fetchedCards)
 
-        const title = data.deck?.title || 'Vocabulary Deck'
+        const title = data.title || data.deck?.title || 'Vocabulary Deck'
         setDeckTitle(title)
 
         // Detect all available columns
@@ -244,6 +249,45 @@ export default function ColumnPracticePlay() {
           }
         })
         setSubLessons(Array.from(detectedUnits))
+
+        let nextOffset = data.pagination?.has_more ? data.pagination.next_offset : null
+        const loadRemainingBatches = () => {
+          if (!isMounted || nextOffset === null || nextOffset === undefined) return
+          scheduleIdlePrefetch(async () => {
+            if (!isMounted || nextOffset === null || nextOffset === undefined) return
+            try {
+              const batchRes = await axios.get(
+                `/api/v1/deck/${id}/play-data?limit=250&offset=${nextOffset}&order=sequential`
+              )
+              if (!isMounted) return
+              const batchCards: CardItem[] = batchRes.data?.cards || batchRes.data?.questions || []
+              if (batchCards.length > 0) {
+                setRawCards(prev => {
+                  const existingIds = new Set(prev.map(card => card.id))
+                  const fresh = batchCards.filter(card => !existingIds.has(card.id))
+                  return fresh.length > 0 ? [...prev, ...fresh] : prev
+                })
+                setSubLessons(prev => {
+                  const units = new Set(prev)
+                  batchCards.forEach(card => {
+                    const unitVal = card.others?.[subCol] || (card as any)[subCol]
+                    if (unitVal && String(unitVal).trim()) units.add(String(unitVal).trim())
+                  })
+                  return Array.from(units)
+                })
+              }
+              nextOffset = batchRes.data?.pagination?.has_more
+                ? batchRes.data.pagination.next_offset
+                : null
+              if (nextOffset !== null && nextOffset !== undefined && batchCards.length > 0) {
+                loadRemainingBatches()
+              }
+            } catch (batchErr) {
+              console.warn('Failed to prefetch remaining column-drill cards:', batchErr)
+            }
+          }, 1200)
+        }
+        loadRemainingBatches()
 
       } catch (err) {
         console.error('Failed to load deck data for column drill:', err)

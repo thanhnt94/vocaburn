@@ -12,6 +12,7 @@ import { resolveMediaUrl } from '@/components/common/MediaUrlInput'
 import axios from 'axios'
 import { normalizePlayCards, mergePlayStateIntoCards, filterCardsBySubLesson } from '@/lib/cardNormalizer'
 import { getCachedDeck, setCachedDeck } from '@/lib/deckCache'
+import { scheduleIdlePrefetch } from '@/lib/playBatchPrefetch'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
@@ -229,9 +230,16 @@ export default function PracticePlay() {
   const paginationRef = useRef<{ total: number; offset: number; limit: number; has_more: boolean; next_offset: number } | null>(null)
   const isFetchingNextBatchRef = useRef<boolean>(false)
   const practiceSeedRef = useRef<number>(Math.floor(Math.random() * 1000000))
+  const playBatchContextRef = useRef<any>(null)
+  const fullDeckCacheMetaRef = useRef<any>(null)
+  const sessionQuestionsRef = useRef<any[]>([])
   const practiceCardCacheRef = useRef<Record<number, any>>({})
   const [loadingProgress, setLoadingProgress] = useState(0)
   const [loadingStatus, setLoadingStatus] = useState('Connecting to server...')
+
+  useEffect(() => {
+    sessionQuestionsRef.current = session?.questions || []
+  }, [session?.questions])
 
   useEffect(() => {
     setShowAbsoluteFirst(false)
@@ -1111,11 +1119,14 @@ export default function PracticePlay() {
     userValue,
     leaderboardMsg,
     getUnitName
-  } = useLeaderboard()
+  } = useLeaderboard(isStatsOpen || isSessionSummaryOpen)
 
-  // Lazy-load Daily Comparison stats only when the Stats drawer is actually opened
+  // Summary-only stats are fetched when Stats/Summary opens, never as a
+  // background refresh while answering practice questions.
+  const statsPanelWasOpenRef = useRef(false)
   useEffect(() => {
-    if (isStatsOpen && dailyComparisonData === null && !isDailyComparisonLoading) {
+    const isOpen = isStatsOpen || isSessionSummaryOpen
+    if (isOpen && !statsPanelWasOpenRef.current && !isDailyComparisonLoading) {
       setIsDailyComparisonLoading(true);
       axios.get('/api/v1/stats/daily-comparison').then(res => {
         setDailyComparisonData(res.data?.days || []);
@@ -1126,7 +1137,8 @@ export default function PracticePlay() {
         setIsDailyComparisonLoading(false);
       });
     }
-  }, [isStatsOpen, dailyComparisonData, isDailyComparisonLoading]);
+    statsPanelWasOpenRef.current = isOpen
+  }, [isStatsOpen, isSessionSummaryOpen, isDailyComparisonLoading]);
 
   const isDueInFuture = useMemo(() => {
     if (!currentQuestion || !currentQuestion.fsrs || !currentQuestion.fsrs.due) return false;
@@ -1380,32 +1392,60 @@ export default function PracticePlay() {
 
     isFetchingNextBatchRef.current = true
     try {
-      const modeParam = `?mode=${practiceSubMode}`
-      const subParam = (subCol && subVal !== null) ? `&sub_col=${encodeURIComponent(subCol)}&sub_val=${encodeURIComponent(subVal)}` : ''
-      const scopeParam = (cardScope && cardScope !== 'all') ? `&scope=${encodeURIComponent(cardScope)}` : ''
-      const orderParam = randomEnabled ? `&order=random&seed=${practiceSeedRef.current}` : '&order=sequential'
-      const res = await axios.get(
-        `/api/v1/deck/${id}/play-data${modeParam}&limit=30&offset=${p.next_offset}${subParam}${scopeParam}${orderParam}&include_distractors=true`
-      )
+      const ctx = playBatchContextRef.current || {}
+      const params = new URLSearchParams({
+        mode: ctx.mode || practiceSubMode,
+        limit: '30',
+        offset: String(p.next_offset),
+        order: ctx.order || (randomEnabled ? 'random' : 'sequential'),
+        include_distractors: 'true',
+      })
+      if ((ctx.order || (randomEnabled ? 'random' : 'sequential')) === 'random') {
+        params.set('seed', String(ctx.seed ?? practiceSeedRef.current))
+      }
+      if (ctx.scope && ctx.scope !== 'all') params.set('scope', ctx.scope)
+      if (ctx.subCol && ctx.subVal !== null && ctx.subVal !== undefined) {
+        params.set('sub_col', ctx.subCol)
+        params.set('sub_val', ctx.subVal)
+      }
+      const res = await axios.get(`/api/v1/deck/${id}/play-data?${params.toString()}`)
       if (res.data?.questions && res.data.questions.length > 0) {
         const newQuestions = normalizePlayCards(res.data.questions)
         paginationRef.current = res.data.pagination
 
+        const existingIds = new Set(sessionQuestionsRef.current.map((q: any) => q.id))
+        const fresh = newQuestions.filter((q: any) => !existingIds.has(q.id))
+        const combined = fresh.length > 0
+          ? [...sessionQuestionsRef.current, ...fresh]
+          : sessionQuestionsRef.current
+        sessionQuestionsRef.current = combined
+
         setSession((prev: any) => {
           if (!prev) return prev
-          const existingIds = new Set((prev.questions || []).map((q: any) => q.id))
-          const fresh = newQuestions.filter((q: any) => !existingIds.has(q.id))
+          const prevIds = new Set((prev.questions || []).map((q: any) => q.id))
+          const prevFresh = newQuestions.filter((q: any) => !prevIds.has(q.id))
+          const poolIds = new Set((prev.distractor_pool || []).map((q: any) => q.id))
+          const freshPool = (res.data.distractor_pool || []).filter((dp: any) => !poolIds.has(dp.id))
+          if (prevFresh.length === 0 && freshPool.length === 0) return prev
           return {
             ...prev,
-            questions: [...(prev.questions || []), ...fresh],
-            distractor_pool: [
-              ...(prev.distractor_pool || []),
-              ...(res.data.distractor_pool || []).filter(
-                (dp: any) => !(prev.distractor_pool || []).some((old: any) => old.id === dp.id)
-              )
-            ]
+            questions: [...(prev.questions || []), ...prevFresh],
+            distractor_pool: [...(prev.distractor_pool || []), ...freshPool]
           }
         })
+
+        const meta = fullDeckCacheMetaRef.current
+        const expectedTotal = res.data.pagination?.total || res.data.total_cards || meta?.data?.pagination?.total || meta?.data?.total_cards
+        if (meta && !res.data.pagination?.has_more && (!expectedTotal || combined.length >= expectedTotal)) {
+          setCachedDeck({
+            key: meta.key,
+            deck_id: meta.deck_id,
+            content_version: meta.content_version,
+            cached_at: Date.now(),
+            data: { ...meta.data, questions: combined, pagination: res.data.pagination || null },
+          })
+          fullDeckCacheMetaRef.current = null
+        }
       } else {
         if (paginationRef.current) paginationRef.current.has_more = false
       }
@@ -1414,17 +1454,28 @@ export default function PracticePlay() {
     } finally {
       isFetchingNextBatchRef.current = false
     }
-  }, [id, practiceSubMode, subCol, subVal, cardScope, randomEnabled])
+  }, [id, practiceSubMode, randomEnabled])
 
   useEffect(() => {
     if (!session?.questions || !paginationRef.current?.has_more || isFetchingNextBatchRef.current) return
-    const unansweredCount = session.questions.filter((_: any, i: number) => practiceAnswers[i] === undefined).length
+    const answeredCount = Object.keys(practiceAnswers).length
+    const unansweredCount = Math.max(0, session.questions.length - answeredCount)
     const isNearEnd = currentIndex >= session.questions.length - 6
 
     if (isNearEnd || unansweredCount <= 8) {
       prefetchNextPracticeBatch()
     }
   }, [currentIndex, session?.questions?.length, practiceAnswers, prefetchNextPracticeBatch])
+
+  // Gentle background completion after the first practice card is visible.
+  useEffect(() => {
+    if (!session?.questions?.length || !paginationRef.current?.has_more) return
+    return scheduleIdlePrefetch(() => {
+      if (paginationRef.current?.has_more && !isFetchingNextBatchRef.current) {
+        prefetchNextPracticeBatch()
+      }
+    }, 1500)
+  }, [session?.questions?.length, prefetchNextPracticeBatch])
 
   const fetchSession = async (activeTab = mainTab, subMode: string = practiceSubMode, targetScope?: string, forceRandom?: boolean) => {
     try {
@@ -1472,16 +1523,22 @@ export default function PracticePlay() {
         }
       }
 
-      let orderParam = ''
-      if (initialRandomCheck === true) {
-        orderParam = `&order=random&seed=${practiceSeedRef.current}`
-      } else if (initialRandomCheck === false && (urlOrder === 'sequential' || urlRandom === 'false' || urlRandom === '0')) {
-        orderParam = '&order=sequential'
+      const batchOrder = (initialRandomCheck ?? randomEnabled) ? 'random' : 'sequential'
+      const orderParam = batchOrder === 'random'
+        ? `&order=random&seed=${practiceSeedRef.current}`
+        : '&order=sequential'
+      playBatchContextRef.current = {
+        mode: subMode,
+        scope: effectiveScope,
+        subCol,
+        subVal,
+        order: batchOrder,
+        seed: practiceSeedRef.current,
       }
 
-      if (isPractice && !isFolder && !isRoadmapTestMode && id !== 'quick') {
+      if (!isFolder && !isRoadmapTestMode && id !== 'quick') {
         const delimiter = playDataUrl.includes('?') ? '&' : '?'
-        playDataUrl += `${delimiter}${orderParam ? orderParam.replace(/^&/, '') : ''}&include_distractors=true`
+        playDataUrl += `${delimiter}limit=30&offset=0${orderParam}${isPractice ? '&include_distractors=true' : ''}`
       }
 
       let currentProgress = 5
@@ -1596,6 +1653,14 @@ export default function PracticePlay() {
       setLoadingStatus('Ready! Launching practice session...')
       const quizRes = results[0]
 
+      fullDeckCacheMetaRef.current = (!servedFromCache && canWriteFullPracticeCache && quizRes?.data?.content_version)
+        ? {
+            key: practiceCacheKey,
+            deck_id: String(id),
+            content_version: quizRes.data.content_version,
+            data: { ...quizRes.data },
+          }
+        : null
       if (!servedFromCache && canWriteFullPracticeCache && quizRes?.data?.content_version && Array.isArray(quizRes.data?.questions) && quizRes.data.questions.length > 0 && !quizRes.data?.pagination?.has_more) {
         setCachedDeck({
           key: practiceCacheKey,
@@ -1638,7 +1703,9 @@ export default function PracticePlay() {
       }
 
       let questions = normalizePlayCards(quizRes.data.questions || [])
-      if (isEffectiveRandom && questions.length > 1) {
+      // Partial batches already use the server's stable random seed/order;
+      // shuffling only the first batch would break batch continuity.
+      if (isEffectiveRandom && !quizRes.data.pagination?.has_more && questions.length > 1) {
         // True Fisher-Yates shuffle on client so entire deck is randomized
         questions = [...questions]
         for (let i = questions.length - 1; i > 0; i--) {
@@ -2322,20 +2389,6 @@ export default function PracticePlay() {
           setGoalToast(prev => prev ? { ...prev, visible: false } : null)
         }, 4500)
 
-        // Also re-fetch leaderboard in background to keep stats Completely dynamic and live!
-        axios.get('/api/v1/stats/leaderboard', { params: { time_filter: leaderboardTimeFilter } })
-          .then(lbRes => {
-            setLeaderboardData(lbRes.data)
-          })
-          .catch(e => console.error("Failed to load leaderboard in background", e))
-
-        axios.get('/api/v1/stats/daily-comparison')
-          .then(dcRes => {
-            setDailyComparisonData(dcRes.data?.days || [])
-            setDailyComparisonAvg(dcRes.data?.all_time_avg || null)
-          })
-          .catch(e => console.error("Failed to load daily comparison in background", e))
-
         if (goalUpdate.is_target_met) {
           if (correct && goalUpdate.done_today > goalUpdate.daily_target) {
             triggerCelebrationSparkles({ isBonus: true, intensity: 'normal' })
@@ -2498,19 +2551,6 @@ export default function PracticePlay() {
         setTimeout(() => setGoalToast(null), 4000);
       }
 
-      // Also re-fetch leaderboard in background to keep stats Completely dynamic and live!
-      axios.get('/api/v1/stats/leaderboard', { params: { time_filter: leaderboardTimeFilter } })
-        .then(lbRes => {
-          setLeaderboardData(lbRes.data)
-        })
-        .catch(e => console.error("Failed to load leaderboard in background", e))
-
-      axios.get('/api/v1/stats/daily-comparison')
-        .then(dcRes => {
-          setDailyComparisonData(dcRes.data.days || [])
-        })
-        .catch(e => console.error("Failed to load daily comparison in background", e))
-      
     } catch (e) {
       console.error("Failed to record answer", e);
     }
@@ -2732,18 +2772,6 @@ export default function PracticePlay() {
         setTimeout(() => setGoalToast(null), 4000);
       }
 
-      // Also re-fetch leaderboard in background to keep stats Completely dynamic and live!
-      axios.get('/api/v1/stats/leaderboard', { params: { time_filter: leaderboardTimeFilter } })
-        .then(lbRes => {
-          setLeaderboardData(lbRes.data)
-        })
-        .catch(e => console.error("Failed to load leaderboard in background", e))
-
-      axios.get('/api/v1/stats/daily-comparison')
-        .then(dcRes => {
-          setDailyComparisonData(dcRes.data.days || [])
-        })
-        .catch(e => console.error("Failed to load daily comparison in background", e))
     } catch (e) {
       console.error(e);
     }
@@ -3388,38 +3416,50 @@ export default function PracticePlay() {
         aiPollRef.current = setInterval(async () => {
           attempts++
           try {
-            // Append cache buster to completely bypass browser and proxy caching
-            const quizRes = await axios.get(`/api/v1/deck/${id}/play-data?t=${Date.now()}`)
-            const updatedQ = quizRes.data.questions?.find((q: any) => q.id === currentQuestion.id)
-            if (updatedQ) {
-              let updatedVal = null
-              if (field === 'explanation') updatedVal = updatedQ.ai_explanation
-              else if (field === 'hint') updatedVal = updatedQ.hint
-              else if (field === 'mnemonic') updatedVal = updatedQ.mnemonic
-              else updatedVal = updatedQ.others?.ai_responses?.[field] || updatedQ.others?.[field]
+            const fieldRes = await axios.get(
+              `/api/v1/deck/${id}/cards/${currentQuestion.id}/ai-field`,
+              { params: { field } }
+            )
+            const data = fieldRes.data || {}
+            const updatedVal =
+              data.value ??
+              data.content ??
+              (field === 'explanation' ? data.ai_explanation : undefined) ??
+              (field === 'hint' ? data.hint : undefined) ??
+              (field === 'mnemonic' ? data.mnemonic : undefined) ??
+              data[field] ??
+              data.others?.ai_responses?.[field] ??
+              data.others?.[field] ??
+              null
+            const isReady = data.ready !== undefined ? Boolean(data.ready) : Boolean(updatedVal)
 
-              if (updatedVal) {
-                setSession((prev: any) => {
-                  const newQs = [...prev.questions]
-                  const targetIdx = newQs.findIndex(q => q.id === updatedQ.id)
-                  if (targetIdx !== -1) {
-                    if (field === 'explanation') newQs[targetIdx].ai_explanation = updatedVal
-                    else if (field === 'hint') newQs[targetIdx].hint = updatedVal
-                    else if (field === 'mnemonic') newQs[targetIdx].mnemonic = updatedVal
-                    else {
-                      if (!newQs[targetIdx].others) newQs[targetIdx].others = {}
-                      if (!newQs[targetIdx].others.ai_responses) newQs[targetIdx].others.ai_responses = {}
-                      newQs[targetIdx].others.ai_responses[field] = updatedVal
-                      newQs[targetIdx].others[field] = updatedVal
-                    }
+            if (isReady && updatedVal) {
+              setSession((prev: any) => {
+                if (!prev?.questions) return prev
+                const targetIdx = prev.questions.findIndex((q: any) => q.id === currentQuestion.id)
+                if (targetIdx === -1) return prev
+                const newQs = [...prev.questions]
+                const target = { ...newQs[targetIdx] }
+                if (field === 'explanation') target.ai_explanation = updatedVal
+                else if (field === 'hint') target.hint = updatedVal
+                else if (field === 'mnemonic') target.mnemonic = updatedVal
+                else {
+                  target.others = {
+                    ...(target.others || {}),
+                    [field]: updatedVal,
+                    ai_responses: {
+                      ...(target.others?.ai_responses || {}),
+                      [field]: updatedVal,
+                    },
                   }
-                  return { ...prev, questions: newQs }
-                })
-                setIsAskingAI(false)
-                if (aiPollRef.current) {
-                  clearInterval(aiPollRef.current)
-                  aiPollRef.current = null
                 }
+                newQs[targetIdx] = target
+                return { ...prev, questions: newQs }
+              })
+              setIsAskingAI(false)
+              if (aiPollRef.current) {
+                clearInterval(aiPollRef.current)
+                aiPollRef.current = null
               }
             }
           } catch (e) { }
@@ -3670,18 +3710,16 @@ export default function PracticePlay() {
       // Update local state in session questions
       setSession((prev: any) => {
         if (!prev?.questions) return prev
-        const newQs = prev.questions.map((q: any) => {
-          if (q.id === targetId) {
-            return {
-              ...q,
-              ...payload,
-              front: payload.content,
-              back: payload.explanation,
-              options: updatedOptions
-            }
-          }
-          return q
-        })
+        const targetIdx = prev.questions.findIndex((q: any) => q.id === targetId)
+        if (targetIdx === -1) return prev
+        const newQs = [...prev.questions]
+        newQs[targetIdx] = {
+          ...newQs[targetIdx],
+          ...payload,
+          front: payload.content,
+          back: payload.explanation,
+          options: updatedOptions
+        }
         return { ...prev, questions: newQs }
       })
 

@@ -1,6 +1,8 @@
+import copy
 import logging
 import json
 import random
+import time
 from datetime import datetime, timezone, date, timedelta
 from typing import Optional, List
 
@@ -24,13 +26,23 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=['Roadmap'])
 
+# Short per-user caches for Home aggregate endpoints that overlap with
+# dashboard/data. 20s bounds staleness after study/mutation.
+_ROADMAP_DECKS_CACHE: dict[int, tuple[float, dict]] = {}
+_GLOBAL_SUMMARY_CACHE: dict[int, tuple[float, dict]] = {}
+_AGGREGATE_CACHE_TTL = 20.0
+
 
 
 
 @router.get("/roadmap/decks")
 async def get_roadmap_decks(request: Request, db: AsyncSession = Depends(get_db)):
     user_id = AuthService.get_user_id(request)
-    
+    if user_id:
+        cached = _ROADMAP_DECKS_CACHE.get(user_id)
+        if cached and (time.monotonic() - cached[0]) < _AGGREGATE_CACHE_TTL:
+            return copy.deepcopy(cached[1])
+
     # STRICT: Only show decks where user has EXPLICITLY set roadmap_active=True in their UserDeckSettings
     user_setts_res = await db.execute(
         select(UserDeckSettings).where(UserDeckSettings.user_id == user_id)
@@ -62,7 +74,7 @@ async def get_roadmap_decks(request: Request, db: AsyncSession = Depends(get_db)
         day_end = day_start + timedelta(days=1) - timedelta(microseconds=1)
         now_naive = now_utc.replace(tzinfo=None)
 
-        from app.modules.deck.services.deck_resolver import get_deck_card_ids, is_slave_deck
+        from app.modules.deck.services.deck_resolver import get_slave_card_ids_map, is_slave_deck
         regular_active_ids = [d.id for d in decks if not is_slave_deck(d)]
         slave_active_decks = [d for d in decks if is_slave_deck(d)]
 
@@ -207,20 +219,9 @@ async def get_roadmap_decks(request: Request, db: AsyncSession = Depends(get_db)
             previewed_map = {row[0]: row[1] for row in previewed_res.all()}
 
         if slave_active_decks:
-            from app.modules.deck.models import DeckCardLink
-            from app.modules.deck.services.deck_resolver import is_static_slave
-            static_slaves = [sd for sd in slave_active_decks if is_static_slave(sd)]
-            dynamic_slaves = [sd for sd in slave_active_decks if not is_static_slave(sd)]
-            slave_cids_map: dict[int, set[int]] = {sd.id: set() for sd in slave_active_decks}
-            if static_slaves:
-                s_links = (await db.execute(
-                    select(DeckCardLink.deck_id, DeckCardLink.card_id)
-                    .where(DeckCardLink.deck_id.in_([sd.id for sd in static_slaves]))
-                )).all()
-                for d_id, c_id in s_links:
-                    slave_cids_map[d_id].add(c_id)
-            for ds in dynamic_slaves:
-                slave_cids_map[ds.id] = set(await get_deck_card_ids(db, ds))
+            # Bulk resolve: static links in one query; dynamic slaves grouped
+            # by identical master+filter definition.
+            slave_cids_map = await get_slave_card_ids_map(db, slave_active_decks)
 
             all_slave_cids = set().union(*slave_cids_map.values())
             if all_slave_cids:
@@ -357,7 +358,12 @@ async def get_roadmap_decks(request: Request, db: AsyncSession = Depends(get_db)
                 "status": status
             })
 
-    return {"decks": active_roadmaps}
+    payload = {"decks": active_roadmaps}
+    if user_id:
+        if len(_ROADMAP_DECKS_CACHE) >= 256:
+            _ROADMAP_DECKS_CACHE.clear()
+        _ROADMAP_DECKS_CACHE[user_id] = (time.monotonic(), copy.deepcopy(payload))
+    return payload
 
 
 @router.post("/{deck_id}/toggle-freeze")
@@ -417,6 +423,9 @@ async def get_global_focus_summary(request: Request, db: AsyncSession = Depends(
     user_id = AuthService.get_user_id(request)
     if not user_id:
         raise HTTPException(status_code=401, detail="Authentication required")
+    cached = _GLOBAL_SUMMARY_CACHE.get(user_id)
+    if cached and (time.monotonic() - cached[0]) < _AGGREGATE_CACHE_TTL:
+        return copy.deepcopy(cached[1])
 
     from app.modules.deck.models import FlashcardDeck, Flashcard, UserCardMastery, UserDeckSettings, UserAnswer, DeckAttempt
 
@@ -426,9 +435,10 @@ async def get_global_focus_summary(request: Request, db: AsyncSession = Depends(
 
     # 1. Fetch user deck settings to separate frozen from active
     sett_res = await db.execute(
-        select(UserDeckSettings).where(UserDeckSettings.user_id == user_id)
+        select(UserDeckSettings.deck_id, UserDeckSettings.settings)
+        .where(UserDeckSettings.user_id == user_id)
     )
-    all_setts = sett_res.scalars().all()
+    all_setts = sett_res.all()
     frozen_deck_ids = set()
     roadmap_active_deck_ids = set()
 
@@ -526,12 +536,16 @@ async def get_global_focus_summary(request: Request, db: AsyncSession = Depends(
             "due_count": r.due_count
         })
 
-    return {
+    payload = {
         "total_due": total_due,
         "active_decks_count": len(decks_summary),
         "frozen_decks_count": len(frozen_deck_ids),
         "decks": decks_summary
     }
+    if len(_GLOBAL_SUMMARY_CACHE) >= 256:
+        _GLOBAL_SUMMARY_CACHE.clear()
+    _GLOBAL_SUMMARY_CACHE[user_id] = (time.monotonic(), copy.deepcopy(payload))
+    return payload
 
 
 @router.get("/global-focus/play-data")
@@ -554,9 +568,10 @@ async def get_global_focus_play_data(
 
     # 1. Fetch user deck settings to separate frozen from active
     sett_res = await db.execute(
-        select(UserDeckSettings).where(UserDeckSettings.user_id == user_id)
+        select(UserDeckSettings.deck_id, UserDeckSettings.settings)
+        .where(UserDeckSettings.user_id == user_id)
     )
-    all_setts = sett_res.scalars().all()
+    all_setts = sett_res.all()
     frozen_deck_ids = set()
     roadmap_active_deck_ids = set()
     for s in all_setts:
@@ -614,7 +629,26 @@ async def get_global_focus_play_data(
      .group_by(UserAnswer.card_id).subquery()
 
     cards_query = (
-        select(Flashcard, FlashcardDeck.title.label("deck_title"), UserCardMastery)
+        select(
+            Flashcard.id.label("card_id"),
+            Flashcard.deck_id.label("card_deck_id"),
+            Flashcard.content,
+            Flashcard.back,
+            Flashcard.front_audio_url,
+            Flashcard.back_audio_url,
+            Flashcard.front_img,
+            Flashcard.back_img,
+            Flashcard.others,
+            FlashcardDeck.title.label("deck_title"),
+            UserCardMastery.state,
+            UserCardMastery.stability,
+            UserCardMastery.difficulty,
+            UserCardMastery.due,
+            UserCardMastery.step,
+            UserCardMastery.box_level,
+            UserCardMastery.is_starred,
+            UserCardMastery.is_ignored,
+        )
         .join(FlashcardDeck, Flashcard.deck_id == FlashcardDeck.id)
         .join(UserCardMastery, Flashcard.id == UserCardMastery.card_id)
         .outerjoin(min_answer_sub, UserCardMastery.card_id == min_answer_sub.c.card_id)
@@ -645,32 +679,37 @@ async def get_global_focus_play_data(
     rows = res.all()
 
     questions = []
-    for (card, deck_title, mastery) in rows:
-        c_dict = {
-            "id": card.id,
-            "deck_id": card.deck_id,
-            "deck_title": deck_title,
-            "content": card.content,
-            "front": card.content,
-            "back": card.back,
-            "explanation": card.back,
-            "image": card.back_img,
-            "audio": card.front_audio_url,
-            "front_audio_url": card.front_audio_url,
-            "back_audio_url": card.back_audio_url,
-            "front_img": card.front_img,
-            "back_img": card.back_img,
-            "others": card.others,
-            "state": mastery.state,
-            "stability": mastery.stability,
-            "difficulty": mastery.difficulty,
-            "due": mastery.due.isoformat() if mastery.due else None,
-            "step": mastery.step,
-            "box_level": mastery.box_level,
-            "is_starred": mastery.is_starred,
-            "is_ignored": mastery.is_ignored
-        }
-        questions.append(c_dict)
+    for row in rows:
+        others = row.others
+        if isinstance(others, dict):
+            others = {
+                k: v for k, v in others.items()
+                if not k.startswith('_') and v is not None and v != ""
+            } or None
+        questions.append({
+            "id": row.card_id,
+            "deck_id": row.card_deck_id,
+            "deck_title": row.deck_title,
+            "content": row.content,
+            "front": row.content,
+            "back": row.back,
+            "explanation": row.back,
+            "image": row.back_img,
+            "audio": row.front_audio_url,
+            "front_audio_url": row.front_audio_url,
+            "back_audio_url": row.back_audio_url,
+            "front_img": row.front_img,
+            "back_img": row.back_img,
+            "others": others,
+            "state": row.state,
+            "stability": row.stability,
+            "difficulty": row.difficulty,
+            "due": row.due.isoformat() if row.due else None,
+            "step": row.step,
+            "box_level": row.box_level,
+            "is_starred": row.is_starred,
+            "is_ignored": row.is_ignored,
+        })
 
     # Automatically shuffle cards across active decks so they are thoroughly blended
     random.shuffle(questions)

@@ -3,7 +3,7 @@ from typing import Optional
 import logging
 from fastapi.responses import RedirectResponse, JSONResponse, FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete, func, Integer, String, or_, and_, case, not_
+from sqlalchemy import select, delete, func, Integer, String, or_, and_, case, not_, cast, true
 from sqlalchemy.orm import selectinload
 from app.core.db import get_db
 from app.modules.auth.services.auth_service import AuthService
@@ -52,42 +52,74 @@ async def get_deck_columns_overview(deck_id: int, db: AsyncSession = Depends(get
         return JSONResponse(status_code=404, content={"error": "Deck not found"})
         
     from app.modules.deck.models import Flashcard
-    from app.modules.deck.services.deck_resolver import build_deck_cards_where
-    res = await db.execute(select(Flashcard).where(build_deck_cards_where(deck)))
-    cards = res.scalars().all()
-    total_cards = len(cards)
-    
+    from app.modules.deck.services.deck_resolver import build_deck_cards_where, _json_path
+    deck_where = build_deck_cards_where(deck)
+
+    # SQL aggregates instead of hydrating every Flashcard ORM row (incl. the
+    # large back/others blobs) just to count non-empty columns.
+    def _nonempty(expr):
+        return func.trim(func.coalesce(cast(expr, String), "")) != ""
+
+    def _count_if(cond):
+        return func.coalesce(func.sum(case((cond, 1), else_=0)), 0)
+
+    def _others(key):
+        return func.json_extract(Flashcard.others, _json_path(key))
+
+    agg_row = (await db.execute(
+        select(
+            func.count(Flashcard.id),
+            _count_if(_nonempty(Flashcard.content)),
+            _count_if(_nonempty(Flashcard.back)),
+            _count_if(or_(_nonempty(Flashcard.front_audio_content), _nonempty(_others("front_audio_content")))),
+            _count_if(or_(_nonempty(Flashcard.back_audio_content), _nonempty(_others("back_audio_content")))),
+            _count_if(or_(_nonempty(Flashcard.front_audio_url), _nonempty(func.coalesce(_others("front_audio_url"), _others("audio"))))),
+            _count_if(or_(_nonempty(Flashcard.back_audio_url), _nonempty(_others("back_audio_url")))),
+            _count_if(or_(_nonempty(Flashcard.front_img), _nonempty(func.coalesce(_others("front_img"), _others("image"))))),
+            _count_if(or_(_nonempty(Flashcard.back_img), _nonempty(_others("back_img")))),
+        ).where(deck_where)
+    )).one()
+    total_cards = int(agg_row[0] or 0)
     col_counts = {
-        "front": sum(1 for c in cards if c.front and str(c.front).strip()),
-        "back": sum(1 for c in cards if c.back and str(c.back).strip()),
-        "front_audio_content": sum(1 for c in cards if (getattr(c, "front_audio_content", None) and str(c.front_audio_content).strip()) or (isinstance(c.others, dict) and c.others.get("front_audio_content") and str(c.others.get("front_audio_content")).strip())),
-        "back_audio_content": sum(1 for c in cards if (getattr(c, "back_audio_content", None) and str(c.back_audio_content).strip()) or (isinstance(c.others, dict) and c.others.get("back_audio_content") and str(c.others.get("back_audio_content")).strip())),
-        "front_audio_url": sum(1 for c in cards if (getattr(c, "front_audio_url", None) and str(c.front_audio_url).strip()) or (isinstance(c.others, dict) and (c.others.get("front_audio_url") or c.others.get("audio")) and str(c.others.get("front_audio_url") or c.others.get("audio")).strip())),
-        "back_audio_url": sum(1 for c in cards if (getattr(c, "back_audio_url", None) and str(c.back_audio_url).strip()) or (isinstance(c.others, dict) and c.others.get("back_audio_url") and str(c.others.get("back_audio_url")).strip())),
-        "front_img": sum(1 for c in cards if (getattr(c, "front_img", None) and str(c.front_img).strip()) or (isinstance(c.others, dict) and (c.others.get("front_img") or c.others.get("image")) and str(c.others.get("front_img") or c.others.get("image")).strip())),
-        "back_img": sum(1 for c in cards if (getattr(c, "back_img", None) and str(c.back_img).strip()) or (isinstance(c.others, dict) and c.others.get("back_img") and str(c.others.get("back_img")).strip())),
+        "front": int(agg_row[1] or 0),
+        "back": int(agg_row[2] or 0),
+        "front_audio_content": int(agg_row[3] or 0),
+        "back_audio_content": int(agg_row[4] or 0),
+        "front_audio_url": int(agg_row[5] or 0),
+        "back_audio_url": int(agg_row[6] or 0),
+        "front_img": int(agg_row[7] or 0),
+        "back_img": int(agg_row[8] or 0),
     }
     
     from app.modules.deck.utils import clean_col_name
     system_cols = {"front", "back", "front_audio_url", "back_audio_url", "front_audio_content", "back_audio_content", "front_img", "back_img", "audio", "image"}
     dynamic_cols = set()
     
-    for c in cards:
-        if c.others and isinstance(c.others, dict):
-            for k, v in c.others.items():
-                k_clean = clean_col_name(k)
-                if (
-                    k_clean 
-                    and not k_clean.startswith("_") 
-                    and not k_clean.startswith("[") 
-                    and k_clean not in ("id", "item_id", "order_in_container", "other_content", "content", "explanation")
-                    and k_clean not in system_cols
-                ):
-                    dynamic_cols.add(k_clean)
-                    if k_clean not in col_counts:
-                        col_counts[k_clean] = 0
-                    if v is not None and str(v).strip():
-                        col_counts[k_clean] += 1
+    # Dynamic columns: let SQLite expand `others` with json_each and group by
+    # key, so only one row per distinct column reaches Python.
+    cards_sq = select(Flashcard.others.label("others")).where(deck_where).subquery()
+    je = func.json_each(cards_sq.c.others).table_valued("key", "value", name="je")
+    dynamic_rows = (await db.execute(
+        select(
+            je.c.key,
+            func.coalesce(func.sum(case((_nonempty(je.c.value), 1), else_=0)), 0),
+        )
+        .select_from(cards_sq.join(je, true()))
+        .group_by(je.c.key)
+    )).all()
+    for k, nonempty_count in dynamic_rows:
+        if not isinstance(k, str):
+            continue
+        k_clean = clean_col_name(k)
+        if (
+            k_clean
+            and not k_clean.startswith("_")
+            and not k_clean.startswith("[")
+            and k_clean not in ("id", "item_id", "order_in_container", "other_content", "content", "explanation")
+            and k_clean not in system_cols
+        ):
+            dynamic_cols.add(k_clean)
+            col_counts[k_clean] = col_counts.get(k_clean, 0) + int(nonempty_count or 0)
                         
     custom_cols = [clean_col_name(c) for c in deck.practice_settings.get("custom_columns", [])] if (deck.practice_settings and isinstance(deck.practice_settings, dict)) else []
     # Keep only custom_cols that actually exist in dynamic_cols

@@ -1,5 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update, case, and_, or_
 from .models import UserDailyStats
 from datetime import datetime, date, timedelta
 from typing import Optional
@@ -28,41 +28,45 @@ class StatsInterface:
             local_dt = now_local.date()
             
         today = datetime.combine(local_dt, datetime.min.time())
-        
-        result = await db.execute(
-            select(UserDailyStats).where(
-                UserDailyStats.user_id == user_id,
-                UserDailyStats.date == today
-            )
+
+        # Atomic increment of today's row. There is no unique constraint on
+        # (user_id, date), so target a single row id and insert only when the
+        # update matched nothing.
+        correct_delta = 1 if is_correct else 0
+        attempted_expr = func.coalesce(UserDailyStats.questions_attempted, 0) + 1
+        correct_expr = func.coalesce(UserDailyStats.correct_answers, 0) + correct_delta
+        target_id = (
+            select(UserDailyStats.id)
+            .where(UserDailyStats.user_id == user_id, UserDailyStats.date == today)
+            .order_by(UserDailyStats.id.asc())
+            .limit(1)
+            .scalar_subquery()
         )
-        stats = result.scalar_one_or_none()
-        
-        if not stats:
+        stats = (await db.execute(
+            update(UserDailyStats)
+            .where(UserDailyStats.id == target_id)
+            .values(
+                questions_attempted=attempted_expr,
+                correct_answers=correct_expr,
+                total_time_seconds=func.coalesce(UserDailyStats.total_time_seconds, 0) + time_spent,
+                accuracy=correct_expr * 100.0 / attempted_expr,
+                is_active=True,
+            )
+            .returning(UserDailyStats)
+        )).scalars().first()
+
+        if stats is None:
             stats = UserDailyStats(
                 user_id=user_id,
                 date=today,
-                questions_attempted=0,
-                correct_answers=0,
-                total_time_seconds=0,
-                accuracy=0.0,
+                questions_attempted=1,
+                correct_answers=correct_delta,
+                total_time_seconds=time_spent,
+                accuracy=correct_delta * 100.0,
                 is_active=True
             )
             db.add(stats)
-        else:
-            stats.is_active = True
-        
-        stats.questions_attempted = (stats.questions_attempted or 0) + 1
-        if is_correct:
-            stats.correct_answers = (stats.correct_answers or 0) + 1
-        else:
-            stats.correct_answers = stats.correct_answers or 0
-        
-        stats.total_time_seconds = (stats.total_time_seconds or 0) + time_spent
-        
-        correct_cnt = stats.correct_answers or 0
-        attempted_cnt = stats.questions_attempted or 1
-        stats.accuracy = (correct_cnt / attempted_cnt) * 100
-        
+
         if commit:
             await db.commit()
         else:
@@ -92,28 +96,33 @@ class StatsInterface:
             local_dt = now_local.date()
             
         today = datetime.combine(local_dt, datetime.min.time())
-        
-        result = await db.execute(
-            select(UserDailyStats).where(
-                UserDailyStats.user_id == user_id,
-                UserDailyStats.date == today
-            )
+
+        correct_delta = 1 if is_correct else 0
+        attempted_expr = func.max(0, func.coalesce(UserDailyStats.questions_attempted, 0) - 1)
+        correct_expr = func.max(0, func.coalesce(UserDailyStats.correct_answers, 0) - correct_delta)
+        target_id = (
+            select(UserDailyStats.id)
+            .where(UserDailyStats.user_id == user_id, UserDailyStats.date == today)
+            .order_by(UserDailyStats.id.asc())
+            .limit(1)
+            .scalar_subquery()
         )
-        stats = result.scalar_one_or_none()
-        if stats:
-            stats.questions_attempted = max(0, (stats.questions_attempted or 0) - 1)
-            if is_correct:
-                stats.correct_answers = max(0, (stats.correct_answers or 0) - 1)
-            stats.total_time_seconds = max(0, (stats.total_time_seconds or 0) - time_spent)
-            if stats.questions_attempted == 0 and not stats.is_frozen:
-                stats.is_active = False
-            
-            correct_cnt = stats.correct_answers or 0
-            attempted_cnt = stats.questions_attempted or 0
-            if attempted_cnt > 0:
-                stats.accuracy = (correct_cnt / attempted_cnt) * 100
-            else:
-                stats.accuracy = 0.0
+        stats = (await db.execute(
+            update(UserDailyStats)
+            .where(UserDailyStats.id == target_id)
+            .values(
+                questions_attempted=attempted_expr,
+                correct_answers=correct_expr,
+                total_time_seconds=func.max(0, func.coalesce(UserDailyStats.total_time_seconds, 0) - time_spent),
+                accuracy=case((attempted_expr > 0, correct_expr * 100.0 / attempted_expr), else_=0.0),
+                is_active=case(
+                    (and_(attempted_expr == 0, or_(UserDailyStats.is_frozen == False, UserDailyStats.is_frozen.is_(None))), False),
+                    else_=UserDailyStats.is_active,
+                ),
+            )
+            .returning(UserDailyStats)
+        )).scalars().first()
+        if stats is not None:
             if commit:
                 await db.commit()
             else:

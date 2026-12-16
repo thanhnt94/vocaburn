@@ -1,5 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, func, or_
+from sqlalchemy import select, and_, func, or_, update, Integer
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from .models import UserGamification, UserDailyActivity, XPTransaction
 from datetime import datetime, timedelta, date
 from typing import Optional
@@ -10,56 +11,68 @@ class GamificationInterface:
         if amount <= 0:
             return {"level_up": False, "current_level": 1, "current_xp": 0}
             
-        result = await db.execute(select(UserGamification).where(UserGamification.user_id == user_id))
-        user_stats = result.scalar_one_or_none()
-        if not user_stats:
-            user_stats = UserGamification(user_id=user_id, xp=0, level=1)
-            db.add(user_stats)
-        
-        user_stats.xp += amount
-        # Simple level up logic: each level is 1000 XP
-        new_level = (user_stats.xp // 1000) + 1
-        level_up = new_level > user_stats.level
-        user_stats.level = new_level
-        
+        # Atomic upsert on the user_id primary key: one statement instead of
+        # select-then-insert/update, and safe under concurrent answers.
+        stmt = sqlite_insert(UserGamification).values(
+            user_id=user_id, xp=amount, level=(amount // 1000) + 1
+        ).on_conflict_do_update(
+            index_elements=[UserGamification.user_id],
+            set_={
+                "xp": func.coalesce(UserGamification.xp, 0) + amount,
+                # SQLite integer division: level = xp/1000 + 1
+                "level": func.cast((func.coalesce(UserGamification.xp, 0) + amount) / 1000, Integer) + 1,
+            },
+        ).returning(UserGamification.xp, UserGamification.level)
+        new_xp, new_level = (await db.execute(stmt)).one()
+        old_level = ((new_xp - amount) // 1000) + 1
+        level_up = new_level > old_level
+
         # Log transaction
         tx = XPTransaction(user_id=user_id, amount=amount, source=source)
         db.add(tx)
-        
+
         if commit:
             await db.commit()
         else:
             await db.flush()
-        return {"level_up": level_up, "current_level": user_stats.level, "current_xp": user_stats.xp}
+        return {"level_up": level_up, "current_level": new_level, "current_xp": new_xp}
 
     @staticmethod
     async def revert_xp(db: AsyncSession, user_id: int, amount: int, source: str = "unknown", commit: bool = True):
         if amount <= 0:
             return {"level_down": False, "current_level": 1, "current_xp": 0}
             
-        result = await db.execute(select(UserGamification).where(UserGamification.user_id == user_id))
-        user_stats = result.scalar_one_or_none()
-        if user_stats:
-            user_stats.xp = max(0, user_stats.xp - amount)
-            new_level = (user_stats.xp // 1000) + 1
-            level_down = new_level < user_stats.level
-            user_stats.level = new_level
-            
-            # Delete the transaction if we find one
+        # Atomic decrement (clamped at 0) with level recomputed in SQL.
+        new_xp_expr = func.max(0, func.coalesce(UserGamification.xp, 0) - amount)
+        stmt = (
+            update(UserGamification)
+            .where(UserGamification.user_id == user_id)
+            .values(xp=new_xp_expr, level=func.cast(new_xp_expr / 1000, Integer) + 1)
+            .returning(UserGamification.xp, UserGamification.level)
+        )
+        row = (await db.execute(stmt)).first()
+        if row:
+            new_xp, new_level = row
+            old_level = ((new_xp + amount) // 1000) + 1
+            level_down = new_level < old_level
+
+            # Delete the most recent matching transaction, if any (limit 1
+            # instead of loading every matching transaction).
             tx_res = await db.execute(
                 select(XPTransaction)
                 .where(XPTransaction.user_id == user_id, XPTransaction.amount == amount, XPTransaction.source == source)
                 .order_by(XPTransaction.id.desc())
+                .limit(1)
             )
             tx = tx_res.scalars().first()
             if tx:
                 await db.delete(tx)
-                
+
             if commit:
                 await db.commit()
             else:
                 await db.flush()
-            return {"level_down": level_down, "current_level": user_stats.level, "current_xp": user_stats.xp}
+            return {"level_down": level_down, "current_level": new_level, "current_xp": new_xp}
         return {"level_down": False, "current_level": 1, "current_xp": 0}
 
     @staticmethod
@@ -70,6 +83,8 @@ class GamificationInterface:
         active_dates = set()
 
         # 1. Fetch dates from UserDailyStats where questions were actually attempted or day was frozen
+        # Only the most recent active days can affect the current streak;
+        # cap the scan instead of loading the user's entire history.
         stats_stmt = select(UserDailyStats.date).where(
             and_(
                 UserDailyStats.user_id == user_id,
@@ -78,7 +93,7 @@ class GamificationInterface:
                     UserDailyStats.is_frozen == True
                 )
             )
-        )
+        ).order_by(UserDailyStats.date.desc()).limit(1000)
         stats_res = await db.execute(stats_stmt)
         for row in stats_res.all():
             val = row[0]
@@ -96,6 +111,8 @@ class GamificationInterface:
             .join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id)
             .where(DeckAttempt.user_id == user_id)
             .group_by(func.date(UserAnswer.created_at, shift_str))
+            .order_by(func.date(UserAnswer.created_at, shift_str).desc())
+            .limit(1000)
         )
         ans_res = await db.execute(ans_stmt)
         for row in ans_res.all():

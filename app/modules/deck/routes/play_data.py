@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 from app.modules.auth.services.auth_service import AuthService
 from app.modules.auth.services.user_settings_service import UserSettingsService
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete, func, Integer, or_, desc, case, literal, String, cast
+from sqlalchemy import select, delete, func, Integer, or_, and_, desc, case, literal, String, cast
 from sqlalchemy.orm import selectinload
 from app.core.db import get_db
 from app.modules.deck.services.excel_service import ExcelDeckService
@@ -33,12 +33,32 @@ import re
 import os
 import asyncio
 from datetime import datetime, timezone, date, timedelta
+from types import SimpleNamespace
 
 def format_utc_iso(dt):
     if not dt:
         return None
     s = dt.isoformat()
     return s if (s.endswith("Z") or "+" in s) else f"{s}Z"
+
+def _prune_card_others(others_dict, needed_keys=None):
+    """Drop private/empty JSON fields; optionally keep only configured columns."""
+    if not others_dict or not isinstance(others_dict, dict):
+        return others_dict
+    pruned = {}
+    for k, v in others_dict.items():
+        if k.startswith('_') or v is None or v == "":
+            continue
+        if needed_keys is not None:
+            kl = k.lower()
+            if k not in needed_keys and not any(tok in kl for tok in ("audio", "sound", "img", "image", "pic")):
+                continue
+        pruned[k] = v
+    return pruned or None
+
+# Backwards-compatible name used by lightweight/quick responses.
+def clean_card_others(others_dict, needed_keys=None):
+    return _prune_card_others(others_dict, needed_keys)
 
 router = APIRouter(tags=["Deck Play"])
 
@@ -206,188 +226,211 @@ def migrate_practice_settings(settings: Optional[dict]) -> dict:
 @router.get("/quick-play-data")
 async def get_quick_play_data(request: Request, db: AsyncSession = Depends(get_db)):
     user_id = AuthService.get_user_id(request)
-    
-    # 1. Fetch all decks connected to this user
-    from app.modules.deck.models import FlashcardDeck, DeckCollaborator, DeckAttempt
-    
+
+    from app.modules.deck.models import (
+        Flashcard, FlashcardDeck, DeckCollaborator, DeckAttempt,
+        DeckCardLink, UserCardMastery, UserAnswer,
+    )
+    from app.modules.deck.services.deck_resolver import (
+        build_deck_cards_where, is_slave_deck, is_static_slave, is_dynamic_slave,
+    )
+
     attempt_sub = select(DeckAttempt.deck_id).where(DeckAttempt.user_id == user_id).scalar_subquery()
     collab_sub = select(DeckCollaborator.deck_id).where(DeckCollaborator.user_id == user_id).scalar_subquery()
-    
-    deck_stmt = select(FlashcardDeck).where(
-        or_(
+    deck_cols = (
+        FlashcardDeck.id,
+        FlashcardDeck.deck_type,
+        FlashcardDeck.master_deck_id,
+        FlashcardDeck.slave_filter_json,
+    )
+    decks = (await db.execute(
+        select(*deck_cols).where(or_(
             FlashcardDeck.creator_id == user_id,
             FlashcardDeck.id.in_(attempt_sub),
-            FlashcardDeck.id.in_(collab_sub)
-        )
-    )
-    deck_res = await db.execute(deck_stmt)
-    decks = deck_res.scalars().all()
-    
+            FlashcardDeck.id.in_(collab_sub),
+        ))
+    )).all()
     if not decks:
-        # Load active public decks if user has no decks
-        public_deck_stmt = select(FlashcardDeck).where(FlashcardDeck.is_public == True).limit(5)
-        public_deck_res = await db.execute(public_deck_stmt)
-        decks = public_deck_res.scalars().all()
-        
-    deck_ids = [d.id for d in decks]
-    if not deck_ids:
-        return {
-            "id": 0,
-            "title": "Học Nhanh (Quick Play)",
-            "description": "Tự động ôn tập các thẻ đến hạn và học mới ngẫu nhiên từ tất cả các bộ bài của bạn.",
-            "cards": [],
-            "questions": [],
-            "user_total_xp": 0,
-            "user_today_xp": 0,
-            "user_today_time": 0,
-            "user_all_time_time": 0
-        }
-        
-    # 2. Fetch all cards of these decks (resolving both standard/master and slave decks in bulk)
-    from app.modules.deck.models import Flashcard, FlashcardDeck, DeckCardLink
-    from app.modules.deck.services.deck_resolver import get_deck_cards, is_slave_deck, is_static_slave, is_dynamic_slave
-    deck_objs = (await db.execute(select(FlashcardDeck).where(FlashcardDeck.id.in_(deck_ids)))).scalars().all()
-    reg_ids = [d.id for d in deck_objs if not is_slave_deck(d)]
-    static_slave_ids = [d.id for d in deck_objs if is_static_slave(d)]
-    dynamic_slaves = [d for d in deck_objs if is_dynamic_slave(d)]
-    cards = []
-    if reg_ids:
-        card_res = await db.execute(select(Flashcard).where(Flashcard.deck_id.in_(reg_ids)))
-        cards.extend(card_res.scalars().all())
+        decks = (await db.execute(
+            select(*deck_cols).where(FlashcardDeck.is_public == True).limit(5)
+        )).all()
+
+    empty_response = {
+        "id": 0,
+        "title": "Học Nhanh (Quick Play)",
+        "description": "Tự động ôn tập các thẻ đến hạn và học mới ngẫu nhiên từ tất cả các bộ bài của bạn.",
+        "cards": [],
+        "questions": [],
+        "user_total_xp": 0,
+        "user_today_xp": 0,
+        "user_today_time": 0,
+        "user_all_time_time": 0,
+    }
+    if not decks:
+        return empty_response
+
+    # Build one candidate predicate instead of materialising every card.
+    # Regular decks, static-slave links and dynamic-slave JSON filters are
+    # all expressed in SQL; DISTINCT below also preserves master/slave dedupe.
+    candidate_clauses = []
+    regular_ids = [d.id for d in decks if not is_slave_deck(d)]
+    static_slave_ids = [d.id for d in decks if is_static_slave(d)]
+    if regular_ids:
+        candidate_clauses.append(Flashcard.deck_id.in_(regular_ids))
     if static_slave_ids:
-        linked_res = await db.execute(
-            select(Flashcard)
-            .join(DeckCardLink, DeckCardLink.card_id == Flashcard.id)
-            .where(DeckCardLink.deck_id.in_(static_slave_ids))
-        )
-        cards.extend(linked_res.scalars().all())
-    for sd in dynamic_slaves:
-        cards.extend(await get_deck_cards(db, sd))
-    # Deduplicate by card.id in case both master and slave are active
-    seen_cids = set()
-    unique_cards = []
-    for c in cards:
-        if c.id not in seen_cids:
-            seen_cids.add(c.id)
-            unique_cards.append(c)
-    cards = unique_cards
-    
-    if not cards:
-        return {
-            "id": 0,
-            "title": "Học Nhanh (Quick Play)",
-            "description": "Tự động ôn tập các thẻ đến hạn và học mới ngẫu nhiên từ tất cả các bộ bài của bạn.",
-            "cards": [],
-            "questions": [],
-            "user_total_xp": 0,
-            "user_today_xp": 0,
-            "user_today_time": 0,
-            "user_all_time_time": 0
-        }
-        
-    # 3. Load user card mastery
-    from app.modules.deck.models import UserCardMastery
-    mastery_stmt = select(UserCardMastery).where(
+        candidate_clauses.append(Flashcard.id.in_(
+            select(DeckCardLink.card_id).where(DeckCardLink.deck_id.in_(static_slave_ids))
+        ))
+    for deck in decks:
+        if is_dynamic_slave(deck):
+            candidate_clauses.append(build_deck_cards_where(deck))
+    if not candidate_clauses:
+        return empty_response
+    candidate_where = or_(*candidate_clauses)
+
+    has_card = (await db.execute(
+        select(Flashcard.id).where(candidate_where).limit(1)
+    )).scalar_one_or_none()
+    if has_card is None:
+        return empty_response
+
+    now_utc_naive = datetime.utcnow()
+    mastery_join = and_(
+        UserCardMastery.card_id == Flashcard.id,
         UserCardMastery.user_id == user_id,
-        UserCardMastery.card_id.in_([c.id for c in cards])
     )
-    mastery_res = await db.execute(mastery_stmt)
-    mastery_records = {m.card_id: m for m in mastery_res.scalars().all()}
-    
-    # 4. Group into due and new
-    now_utc = datetime.utcnow().replace(tzinfo=timezone.utc)
-    due_cards = []
-    new_cards = []
-    
-    for c in cards:
-        m = mastery_records.get(c.id)
-        if m:
-            if m.is_ignored:
-                continue
-            if m.state == 0 and m.last_review is None:
-                new_cards.append(c)
-            else:
-                m_due = m.due.replace(tzinfo=timezone.utc) if m.due else now_utc
-                if m_due <= now_utc:
-                    due_cards.append((c, m))
-        else:
-            new_cards.append(c)
-            
-    import random
-    selected_items = []
-    if due_cards:
-        random.shuffle(due_cards)
-        selected_items = due_cards[:100]
-    else:
-        random.shuffle(new_cards)
-        selected_items = [(c, None) for c in new_cards[:30]]
-        
-    # 5. Fetch review times
-    from app.modules.deck.models import UserAnswer
-    selected_card_ids = [item[0].id for item in selected_items]
-    
-    review_times_stmt = select(
-        UserAnswer.card_id,
-        func.min(UserAnswer.created_at),
-        func.max(UserAnswer.created_at)
-    ).join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id)\
-     .where(
-         DeckAttempt.user_id == user_id,
-         UserAnswer.card_id.in_(selected_card_ids)
-     ).group_by(UserAnswer.card_id)
-     
-    review_times_res = await db.execute(review_times_stmt)
-    review_times_map = {row[0]: (row[1], row[2]) for row in review_times_res.all()}
-    
-    # 6. Fetch XP directly — no streak update cascade on card load
-    from app.modules.gamification.models import UserGamification
-    user_xp_res = await db.execute(select(UserGamification.xp).where(UserGamification.user_id == user_id))
-    user_total_xp = user_xp_res.scalar() or 0
-    
-    from app.modules.gamification.models import XPTransaction
+    not_ignored = or_(
+        UserCardMastery.is_ignored == False,
+        UserCardMastery.is_ignored.is_(None),
+    )
+
+    # Due first (max 100), exactly as before.  Only IDs are selected here;
+    # heavy card columns are fetched after the random SQL limit.
+    selected_ids = list((await db.execute(
+        select(Flashcard.id)
+        .join(UserCardMastery, mastery_join)
+        .where(
+            candidate_where,
+            not_ignored,
+            or_(UserCardMastery.state != 0, UserCardMastery.last_review.isnot(None)),
+            or_(UserCardMastery.due.is_(None), UserCardMastery.due <= now_utc_naive),
+        )
+        .distinct()
+        .order_by(func.random())
+        .limit(100)
+    )).scalars().all())
+
+    if not selected_ids:
+        selected_ids = list((await db.execute(
+            select(Flashcard.id)
+            .outerjoin(UserCardMastery, mastery_join)
+            .where(
+                candidate_where,
+                not_ignored,
+                or_(
+                    UserCardMastery.id.is_(None),
+                    and_(UserCardMastery.state == 0, UserCardMastery.last_review.is_(None)),
+                ),
+            )
+            .distinct()
+            .order_by(func.random())
+            .limit(30)
+        )).scalars().all())
+
+    selected_cards = {}
+    mastery_records = {}
+    review_times_map = {}
+    if selected_ids:
+        card_rows = (await db.execute(select(
+            Flashcard.id,
+            Flashcard.content,
+            Flashcard.back,
+            Flashcard.front_audio_content,
+            Flashcard.back_audio_content,
+            Flashcard.front_audio_url,
+            Flashcard.back_audio_url,
+            Flashcard.front_img,
+            Flashcard.back_img,
+            Flashcard.others,
+            Flashcard.formulas,
+        ).where(Flashcard.id.in_(selected_ids)))).all()
+        selected_cards = {c.id: c for c in card_rows}
+
+        mastery_rows = (await db.execute(select(
+            UserCardMastery.card_id,
+            UserCardMastery.state,
+            UserCardMastery.stability,
+            UserCardMastery.difficulty,
+            UserCardMastery.due,
+            UserCardMastery.last_review,
+            UserCardMastery.box_level,
+            UserCardMastery.is_ignored,
+            UserCardMastery.is_starred,
+        ).where(
+            UserCardMastery.user_id == user_id,
+            UserCardMastery.card_id.in_(selected_ids),
+        ))).all()
+        mastery_records = {m.card_id: m for m in mastery_rows}
+
+        review_times_res = await db.execute(
+            select(
+                UserAnswer.card_id,
+                func.min(UserAnswer.created_at),
+                func.max(UserAnswer.created_at),
+            )
+            .join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id)
+            .where(
+                DeckAttempt.user_id == user_id,
+                UserAnswer.card_id.in_(selected_ids),
+            )
+            .group_by(UserAnswer.card_id)
+        )
+        review_times_map = {row[0]: (row[1], row[2]) for row in review_times_res.all()}
+
+    from app.modules.gamification.models import UserGamification, XPTransaction
     today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
-    today_xp_stmt = select(func.sum(XPTransaction.amount)).where(
-        XPTransaction.user_id == user_id,
-        XPTransaction.created_at >= today_start
-    )
-    today_time_stmt = select(func.sum(UserAnswer.active_time)).join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id).where(
-        DeckAttempt.user_id == user_id,
-        UserAnswer.created_at >= today_start
-    )
-    
-    today_xp_res = await db.execute(today_xp_stmt)
-    today_time_res = await db.execute(today_time_stmt)
-    
-    user_today_xp = today_xp_res.scalar() or 0
-    user_today_time = today_time_res.scalar() or 0
-    user_all_time_time = user_today_time  # All-time deferred to dashboard
-    
+    user_total_xp = (await db.execute(
+        select(UserGamification.xp).where(UserGamification.user_id == user_id)
+    )).scalar() or 0
+    user_today_xp = (await db.execute(
+        select(func.sum(XPTransaction.amount)).where(
+            XPTransaction.user_id == user_id,
+            XPTransaction.created_at >= today_start,
+        )
+    )).scalar() or 0
+    user_today_time = (await db.execute(
+        select(func.sum(UserAnswer.active_time))
+        .join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id)
+        .where(
+            DeckAttempt.user_id == user_id,
+            UserAnswer.created_at >= today_start,
+        )
+    )).scalar() or 0
+
     default_new_intervals = {1: "1m", 2: "5m", 3: "10m", 4: "4d"}
-    
     cards_list = []
-    for c, m in selected_items:
+    for card_id in selected_ids:
+        c = selected_cards.get(card_id)
+        if c is None:
+            continue
+        m = mastery_records.get(card_id)
         m_state = m.state if m else 0
         m_stability = m.stability if m else None
         m_difficulty = m.difficulty if m else None
         m_due = m.due if m else datetime.utcnow()
         m_last_review = m.last_review if m else None
         m_box_level = m.box_level if m else 1
-        
         is_new = (m is None) or (m_state == 0 and m_last_review is None)
-        if is_new:
+        if is_new or not (m_stability and m_stability > 0):
             intervals = default_new_intervals
-        elif m_stability and m_stability > 0:
-            hard_days = max(1, round(m_stability * 1.2))
-            good_days = max(2, round(m_stability * 2.5))
-            easy_days = max(4, round(m_stability * 4.0))
-            intervals = {1: "10m", 2: f"{hard_days}d", 3: f"{good_days}d", 4: f"{easy_days}d"}
         else:
-            intervals = default_new_intervals
-            
+            intervals = {
+                1: "10m",
+                2: f"{max(1, round(m_stability * 1.2))}d",
+                3: f"{max(2, round(m_stability * 2.5))}d",
+                4: f"{max(4, round(m_stability * 4.0))}d",
+            }
         r_times = review_times_map.get(c.id)
-        first_learned = r_times[0] if r_times else None
-        last_reviewed = r_times[1] if r_times else None
-        
         cards_list.append({
             "id": c.id,
             "content": c.content,
@@ -399,7 +442,7 @@ async def get_quick_play_data(request: Request, db: AsyncSession = Depends(get_d
             "back_audio_url": c.back_audio_url,
             "front_img": c.front_img,
             "back_img": c.back_img,
-            "stats": getattr(c, 'stats', None),
+            "stats": None,
             "box_level": m_box_level,
             "is_ignored": m.is_ignored if m else False,
             "is_starred": m.is_starred if m else False,
@@ -409,17 +452,17 @@ async def get_quick_play_data(request: Request, db: AsyncSession = Depends(get_d
                 "difficulty": m_difficulty,
                 "due": format_utc_iso(m_due),
                 "last_review": format_utc_iso(m_last_review),
-                "first_learned": format_utc_iso(first_learned),
-                "last_reviewed": format_utc_iso(last_reviewed),
-                "intervals": intervals
+                "first_learned": format_utc_iso(r_times[0]) if r_times else None,
+                "last_reviewed": format_utc_iso(r_times[1]) if r_times else None,
+                "intervals": intervals,
             },
             "options": [],
             "image": fix_static_urls(c.back_img),
             "audio": fix_static_urls(c.front_audio_url),
             "others": fix_static_urls(clean_card_others(c.others)),
-            "formulas": getattr(c, "formulas", None)
+            "formulas": getattr(c, "formulas", None),
         })
-        
+
     await resolve_play_cards(cards_list, db)
     return {
         "id": 0,
@@ -433,10 +476,10 @@ async def get_quick_play_data(request: Request, db: AsyncSession = Depends(get_d
         "user_total_xp": user_total_xp,
         "user_today_xp": user_today_xp,
         "user_today_time": user_today_time,
-        "user_all_time_time": user_all_time_time,
+        "user_all_time_time": user_today_time,
         "practice_needs_setup": False,
         "practice_disabled": False,
-        "questions": cards_list
+        "questions": cards_list,
     }
 
 @router.get("/{deck_id}/play-data")
@@ -523,7 +566,7 @@ async def get_deck_play_data(
         Flashcard.formulas,
     )
 
-    # SQL-level sub-lesson pushdown when filtering a sub-lesson: build lightweight ID->index map first (~5ms)
+    # SQL-level sub-lesson pushdown when filtering a sub-lesson.
     sub_filter_clause = None
     if valid_sub_col and valid_sub_val is not None:
         if valid_sub_col in ("question_type", "front_audio_content", "back_audio_content", "front_audio_url", "back_audio_url", "front_img", "back_img"):
@@ -537,74 +580,65 @@ async def get_deck_play_data(
             clean_sub = valid_sub_val.strip() if hasattr(valid_sub_val, "strip") else str(valid_sub_val or "").strip()
             sub_filter_clause = (expr == clean_sub)
 
-    if is_static_slave(deck):
-        if sub_filter_clause is not None:
-            idx_rows = (await db.execute(
+    def _ordered_id_stmt(where_clauses):
+        if is_static_slave(deck):
+            return (
                 select(Flashcard.id)
                 .join(DeckCardLink, DeckCardLink.card_id == Flashcard.id)
-                .where(DeckCardLink.deck_id == deck_id)
+                .where(DeckCardLink.deck_id == deck_id, *where_clauses)
                 .order_by(func.coalesce(DeckCardLink.order_num, 2147483647).asc(), DeckCardLink.id.asc())
-            )).all()
-            card_original_index_map = {r[0]: idx + 1 for idx, r in enumerate(idx_rows)}
-        card_stmt = (
-            select(*card_cols)
-            .join(DeckCardLink, DeckCardLink.card_id == Flashcard.id)
-            .where(DeckCardLink.deck_id == deck_id, *([sub_filter_clause] if sub_filter_clause is not None else []))
-            .order_by(func.coalesce(DeckCardLink.order_num, 2147483647).asc(), DeckCardLink.id.asc())
-        )
-    else:
-        base_where = build_deck_cards_where(deck)
-        if sub_filter_clause is not None:
-            idx_rows = (await db.execute(
-                select(Flashcard.id)
-                .where(base_where)
-                .order_by(func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc())
-            )).all()
-            card_original_index_map = {r[0]: idx + 1 for idx, r in enumerate(idx_rows)}
-        card_stmt = (
-            select(*card_cols)
-            .where(base_where, *([sub_filter_clause] if sub_filter_clause is not None else []))
+            )
+        return (
+            select(Flashcard.id)
+            .where(build_deck_cards_where(deck), *where_clauses)
             .order_by(func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc())
         )
-    card_res = await db.execute(card_stmt)
-    deck_cards = list(card_res.all())
-    if sub_filter_clause is None:
-        card_original_index_map = {c.id: idx + 1 for idx, c in enumerate(deck_cards)}
+
+    # Phase 1: IDs only.  Scope/order/count/pagination and the distractor
+    # universe are resolved from this lightweight list; back/others/formulas
+    # are not read for cards outside the selected batch.
+    all_card_ids = list((await db.execute(_ordered_id_stmt([]))).scalars().all())
+    card_original_index_map = {card_id: idx + 1 for idx, card_id in enumerate(all_card_ids)}
+    if sub_filter_clause is not None:
+        filtered_card_ids = list((await db.execute(
+            _ordered_id_stmt([sub_filter_clause])
+        )).scalars().all())
+    else:
+        filtered_card_ids = list(all_card_ids)
+    deck_cards = [SimpleNamespace(id=card_id) for card_id in filtered_card_ids]
+
+    async def _fetch_card_rows(card_ids):
+        """Fetch heavy columns only for selected IDs, preserving input order."""
+        if not card_ids:
+            return []
+        rows = (await db.execute(
+            select(*card_cols).where(Flashcard.id.in_(card_ids))
+        )).all()
+        rows_by_id = {row.id: row for row in rows}
+        return [rows_by_id[card_id] for card_id in card_ids if card_id in rows_by_id]
 
     is_collaborator = False
     is_admin = False
     if user_id:
-        collab_res = await db.execute(
-            select(DeckCollaborator).where(
+        auth_row = (await db.execute(select(
+            select(DeckCollaborator.user_id).where(
                 DeckCollaborator.deck_id == deck_id,
-                DeckCollaborator.user_id == user_id
-            )
-        )
-        is_collaborator = collab_res.scalar() is not None
-        user_res = await db.execute(select(UserDB.role).where(UserDB.id == user_id))
-        user_role = user_res.scalar_one_or_none()
-        is_admin = (user_role == "admin")
+                DeckCollaborator.user_id == user_id,
+            ).scalar_subquery().label("collaborator_id"),
+            select(UserDB.role).where(UserDB.id == user_id).scalar_subquery().label("role"),
+        ))).one()
+        is_collaborator = auth_row.collaborator_id is not None
+        is_admin = auth_row.role == "admin"
 
     if not deck.is_public and deck.creator_id != user_id and user_id != 1 and not is_collaborator and not is_admin:
         return JSONResponse(status_code=403, content={"error": "This is a private deck"})
 
-    # valid_sub_col / valid_sub_val already parsed above before SQL query
-
     if lightweight:
-        source_cards = deck_cards
-        if valid_sub_col and valid_sub_val is not None:
-            def matches_sub_light(c):
-                val = ""
-                if c.others and isinstance(c.others, dict):
-                    val = str(c.others.get(valid_sub_col, "") or "").strip()
-                elif hasattr(c, valid_sub_col):
-                    val = str(getattr(c, valid_sub_col) or "").strip()
-                if valid_sub_val == "__empty__":
-                    return not val
-                clean_sub = valid_sub_val.strip() if hasattr(valid_sub_val, "strip") else str(valid_sub_val or "").strip()
-                return val == clean_sub
-            source_cards = [c for c in source_cards if matches_sub_light(c)]
-
+        selected_light_ids = list(filtered_card_ids)
+        if limit and limit > 0:
+            start_offset = max(0, offset or 0)
+            selected_light_ids = selected_light_ids[start_offset:start_offset + limit]
+        source_cards = await _fetch_card_rows(selected_light_ids)
         cards_list = [{
             "id": c.id,
             "original_index": card_original_index_map.get(c.id, i + 1),
@@ -622,7 +656,7 @@ async def get_deck_play_data(
             "others": fix_static_urls(clean_card_others(c.others)),
             "formulas": getattr(c, "formulas", None)
         } for i, c in enumerate(source_cards)]
-        
+
         await resolve_play_cards(cards_list, db)
         return {
             "id": deck.id,
@@ -634,7 +668,7 @@ async def get_deck_play_data(
             "instruction": deck.instruction,
             "category_id": deck.category_id,
             "creator_id": deck.creator_id,
-                "questions": cards_list,
+            "questions": cards_list,
             "sub_group": {
                 "column": valid_sub_col,
                 "value": valid_sub_val,
@@ -652,12 +686,13 @@ async def get_deck_play_data(
 
     if user_id:
         # Only fetch user deck settings — critical for card filtering/display
-        user_sett_stmt = select(UserDeckSettings).where(
-            UserDeckSettings.user_id == user_id,
-            UserDeckSettings.deck_id == deck_id
-        ).order_by(UserDeckSettings.id.desc()).limit(1)
-        user_sett_res = await db.execute(user_sett_stmt)
-        user_sett = user_sett_res.scalar_one_or_none()
+        user_settings_value = (await db.execute(
+            select(UserDeckSettings.settings).where(
+                UserDeckSettings.user_id == user_id,
+                UserDeckSettings.deck_id == deck_id
+            ).order_by(UserDeckSettings.id.desc()).limit(1)
+        )).scalar_one_or_none()
+        user_sett = SimpleNamespace(settings=user_settings_value) if user_settings_value is not None else None
 
         # XP/time stats are deferred — frontend uses Zustand store values
         # and refreshes them lazily from /api/v1/gamification/stats
@@ -665,19 +700,7 @@ async def get_deck_play_data(
         user_xp_res = await db.execute(user_xp_stmt)
         user_total_xp = user_xp_res.scalar() or 0
 
-    source_cards = deck_cards
-    if valid_sub_col and valid_sub_val is not None:
-        def matches_sub(c):
-            val = ""
-            if c.others and isinstance(c.others, dict):
-                val = str(c.others.get(valid_sub_col, "") or "").strip()
-            elif hasattr(c, valid_sub_col):
-                val = str(getattr(c, valid_sub_col) or "").strip()
-            if valid_sub_val == "__empty__":
-                return not val
-            clean_sub = valid_sub_val.strip() if hasattr(valid_sub_val, "strip") else str(valid_sub_val or "").strip()
-            return val == clean_sub
-        source_cards = [c for c in source_cards if matches_sub(c)]
+    source_cards = list(deck_cards)
 
     # 3. Fetch Mastery records and Practice stats in 1 indexed query
     mastery_records = {}
@@ -685,12 +708,26 @@ async def get_deck_play_data(
     if user_id and source_cards:
         scope_cards_base = list(source_cards)
         card_ids_set = {c.id for c in source_cards}
-        mastery_stmt = select(UserCardMastery).where(
+        mastery_stmt = select(
+            UserCardMastery.card_id,
+            UserCardMastery.state,
+            UserCardMastery.step,
+            UserCardMastery.stability,
+            UserCardMastery.difficulty,
+            UserCardMastery.due,
+            UserCardMastery.last_review,
+            UserCardMastery.box_level,
+            literal(0).label("lapses"),
+            UserCardMastery.is_ignored,
+            UserCardMastery.is_starred,
+            UserCardMastery.consecutive_correct,
+            UserCardMastery.last_answered,
+        ).where(
             UserCardMastery.user_id == user_id,
             UserCardMastery.card_id.in_(card_ids_set)
         )
         mastery_res = await db.execute(mastery_stmt)
-        mastery_records = {m.card_id: m for m in mastery_res.scalars().all()}
+        mastery_records = {m.card_id: m for m in mastery_res.all()}
 
         # Query cards already drilled in hybrid mode (drill_correct >= 1)
         drilled_card_ids = set()
@@ -886,35 +923,27 @@ async def get_deck_play_data(
         _collect_config_columns(study_resolved.get("effective_study_settings"), needed_others_keys)
 
     def clean_card_others(others_dict):
-        if not others_dict or not isinstance(others_dict, dict):
-            return others_dict
-        pruned = {}
-        for k, v in others_dict.items():
-            if k.startswith('_') or v is None or v == "":
-                continue
-            kl = k.lower()
-            if k in needed_others_keys or any(tok in kl for tok in ("audio", "sound", "img", "image", "pic")):
-                pruned[k] = v
-        return pruned or None
+        return _prune_card_others(others_dict, needed_others_keys)
 
-    # Generate lightweight distractor pool across entire deck if practice, hybrid, or requested
+    # Generate lightweight distractor pool across entire deck if practice, hybrid, or requested.
+    # Sampling is done on IDs; only the <=150 sampled rows load back/others.
     distractor_pool = []
     if is_practice or mode in ("mcq", "listening", "hybrid", "drill") or include_distractors:
         import random
-        if sub_filter_clause is not None and 'idx_rows' in locals() and len(idx_rows) > len(deck_cards):
-            all_ids = [r[0] for r in idx_rows]
-            sample_ids = random.sample(all_ids, min(len(all_ids), 150))
-            d_stmt = select(
+        sample_ids = (
+            random.sample(all_card_ids, min(len(all_card_ids), 150))
+            if len(all_card_ids) > 150 else list(all_card_ids)
+        )
+        sampled_cands = []
+        if sample_ids:
+            sampled_rows = (await db.execute(select(
                 Flashcard.id,
                 Flashcard.content,
                 literal(None).label("back") if skip_back_blob else Flashcard.back,
                 Flashcard.others,
-            ).where(Flashcard.id.in_(sample_ids))
-            sampled_cands = (await db.execute(d_stmt)).all()
-        else:
-            all_deck_cards = deck_cards
-            sample_size = min(len(all_deck_cards), 150)
-            sampled_cands = random.sample(all_deck_cards, sample_size) if len(all_deck_cards) > sample_size else all_deck_cards
+            ).where(Flashcard.id.in_(sample_ids)))).all()
+            sampled_by_id = {row.id: row for row in sampled_rows}
+            sampled_cands = [sampled_by_id[cid] for cid in sample_ids if cid in sampled_by_id]
         for sc in sampled_cands:
             sc_others = clean_card_others(sc.others) if isinstance(sc.others, dict) else {}
             distractor_pool.append({
@@ -953,7 +982,7 @@ async def get_deck_play_data(
             random.shuffle(source_cards)
 
         # If multiple cards exist, ensure card at index 0 is not the deck's card #1
-        if len(source_cards) > 1 and len(deck_cards) > 0 and source_cards[0].id == deck_cards[0].id:
+        if len(source_cards) > 1 and len(all_card_ids) > 0 and source_cards[0].id == all_card_ids[0]:
             swap_idx = random.randint(1, len(source_cards) - 1)
             source_cards[0], source_cards[swap_idx] = source_cards[swap_idx], source_cards[0]
 
@@ -979,14 +1008,21 @@ async def get_deck_play_data(
         source_cards = source_cards[start_offset : start_offset + limit]
 
     active_card_ids = [c.id for c in source_cards]
+    source_cards = await _fetch_card_rows(active_card_ids)
     card_ans_stats = {}
     if active_card_ids and user_id:
-        p_stats_stmt = select(UserPracticeStats).where(
+        p_stats_stmt = select(
+            UserPracticeStats.card_id,
+            UserPracticeStats.practice_mode,
+            UserPracticeStats.correct_count,
+            UserPracticeStats.wrong_count,
+            UserPracticeStats.last_practiced,
+        ).where(
             UserPracticeStats.user_id == user_id,
             UserPracticeStats.card_id.in_(active_card_ids)
         )
         p_stats_res = await db.execute(p_stats_stmt)
-        for ps in p_stats_res.scalars().all():
+        for ps in p_stats_res.all():
             if ps.card_id not in practice_records:
                 practice_records[ps.card_id] = []
             practice_records[ps.card_id].append(ps)
@@ -1283,23 +1319,30 @@ async def get_deck_play_state(
     from app.modules.auth.models import User as UserDB
     from app.modules.gamification.models import UserGamification
 
-    deck = (await db.execute(select(FlashcardDeck).where(FlashcardDeck.id == deck_id))).scalar_one_or_none()
+    deck = (await db.execute(select(
+        FlashcardDeck.id,
+        FlashcardDeck.is_public,
+        FlashcardDeck.creator_id,
+        FlashcardDeck.practice_settings,
+        FlashcardDeck.deck_type,
+        FlashcardDeck.master_deck_id,
+        FlashcardDeck.slave_filter_json,
+    ).where(FlashcardDeck.id == deck_id))).one_or_none()
     if not deck:
         return JSONResponse(status_code=404, content={"error": "Deck not found"})
 
     is_collaborator = False
     is_admin = False
     if user_id and (not deck.is_public or deck.creator_id != user_id):
-        collab_res = await db.execute(
+        auth_row = (await db.execute(select(
             select(DeckCollaborator.user_id).where(
                 DeckCollaborator.deck_id == deck_id,
-                DeckCollaborator.user_id == user_id
-            )
-        )
-        is_collaborator = collab_res.scalar() is not None
-        if not deck.is_public and deck.creator_id != user_id and user_id != 1 and not is_collaborator:
-            user_role = (await db.execute(select(UserDB.role).where(UserDB.id == user_id))).scalar_one_or_none()
-            is_admin = (user_role == "admin")
+                DeckCollaborator.user_id == user_id,
+            ).scalar_subquery().label("collaborator_id"),
+            select(UserDB.role).where(UserDB.id == user_id).scalar_subquery().label("role"),
+        ))).one()
+        is_collaborator = auth_row.collaborator_id is not None
+        is_admin = auth_row.role == "admin"
 
     if not deck.is_public and deck.creator_id != user_id and user_id != 1 and not is_collaborator and not is_admin:
         return JSONResponse(status_code=403, content={"error": "This is a private deck"})
@@ -1310,32 +1353,55 @@ async def get_deck_play_state(
     user_total_xp = 0
     mastery_map = {}
     if user_id:
-        user_sett = (await db.execute(
-            select(UserDeckSettings).where(
+        settings_xp_row = (await db.execute(select(
+            select(UserDeckSettings.settings).where(
                 UserDeckSettings.user_id == user_id,
-                UserDeckSettings.deck_id == deck_id
-            ).order_by(UserDeckSettings.id.desc()).limit(1)
-        )).scalar_one_or_none()
-        user_total_xp = (await db.execute(
-            select(UserGamification.xp).where(UserGamification.user_id == user_id)
-        )).scalar() or 0
+                UserDeckSettings.deck_id == deck_id,
+            ).order_by(UserDeckSettings.id.desc()).limit(1).scalar_subquery().label("settings"),
+            select(UserGamification.xp).where(
+                UserGamification.user_id == user_id
+            ).scalar_subquery().label("xp"),
+        ))).one()
+        user_sett = (
+            SimpleNamespace(settings=settings_xp_row.settings)
+            if settings_xp_row.settings is not None else None
+        )
+        user_total_xp = settings_xp_row.xp or 0
 
         from app.modules.deck.services.deck_resolver import build_deck_cards_where
         deck_card_where = build_deck_cards_where(deck)
         m_rows = (await db.execute(
-            select(UserCardMastery).join(Flashcard, UserCardMastery.card_id == Flashcard.id).where(
+            select(
+                UserCardMastery.card_id,
+                UserCardMastery.state,
+                UserCardMastery.stability,
+                UserCardMastery.difficulty,
+                UserCardMastery.due,
+                UserCardMastery.last_review,
+                UserCardMastery.box_level,
+                UserCardMastery.is_ignored,
+                UserCardMastery.is_starred,
+                UserCardMastery.consecutive_correct,
+                UserCardMastery.last_answered,
+            ).join(Flashcard, UserCardMastery.card_id == Flashcard.id).where(
                 UserCardMastery.user_id == user_id,
                 deck_card_where
             )
-        )).scalars().all()
+        )).all()
         mastery_records = {m.card_id: m for m in m_rows}
 
         p_rows = (await db.execute(
-            select(UserPracticeStats).join(Flashcard, UserPracticeStats.card_id == Flashcard.id).where(
+            select(
+                UserPracticeStats.card_id,
+                UserPracticeStats.practice_mode,
+                UserPracticeStats.correct_count,
+                UserPracticeStats.wrong_count,
+                UserPracticeStats.last_practiced,
+            ).join(Flashcard, UserPracticeStats.card_id == Flashcard.id).where(
                 UserPracticeStats.user_id == user_id,
                 deck_card_where
             )
-        )).scalars().all()
+        )).all()
         practice_records = {}
         for ps in p_rows:
             practice_records.setdefault(ps.card_id, []).append(ps)
@@ -1349,9 +1415,12 @@ async def get_deck_play_state(
                     UserAnswer.rating.isnot(None),
                     DeckAttempt.mode.in_(["play", "fsrs", "sequential", "random", "review", "new", "flip", "speed_skim", "skim", "mastery"])
                 ), 1), else_=0)).label("card_study_answers")
-            ).join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id).where(
+            ).join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id)
+            .join(Flashcard, UserAnswer.card_id == Flashcard.id)
+            .where(
                 DeckAttempt.user_id == user_id,
-                DeckAttempt.deck_id == deck_id
+                DeckAttempt.deck_id == deck_id,
+                deck_card_where,
             ).group_by(UserAnswer.card_id)
         )
         card_ans_stats = {

@@ -1,3 +1,6 @@
+import copy
+import time
+
 from sqlalchemy import func, Integer, select, case, or_, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -7,9 +10,14 @@ from app.modules.deck.services.deck_resolver import (
     get_deck_cards,
     get_deck_card_ids,
     get_deck_card_counts_map,
+    get_slave_progress_map,
     is_slave_deck,
     is_static_slave,
 )
+
+# Short per-user cache for today-review aggregates (overlaps dashboard/Home).
+_TODAY_REVIEW_CACHE: dict[tuple[int, int], tuple[float, dict]] = {}
+_TODAY_REVIEW_CACHE_TTL = 20.0
 
 class DeckService:
     @staticmethod
@@ -238,6 +246,11 @@ class DeckService:
                 "estimated_minutes": 0
             }
 
+        cache_key = (user_id, tz_offset)
+        cached = _TODAY_REVIEW_CACHE.get(cache_key)
+        if cached and (time.monotonic() - cached[0]) < _TODAY_REVIEW_CACHE_TTL:
+            return copy.deepcopy(cached[1])
+
         # 1. Get interacted deck ids (not archived)
         interaction_res = await db.execute(
             select(DeckAttempt.deck_id).where(
@@ -337,43 +350,14 @@ class DeckService:
                 learned_map[did] = cnt
 
         if slave_decks_list:
-            from app.modules.deck.models import DeckCardLink
-            from app.modules.deck.services.deck_resolver import is_static_slave, get_deck_card_ids
-            static_slaves = [sd for sd in slave_decks_list if is_static_slave(sd)]
-            dynamic_slaves = [sd for sd in slave_decks_list if not is_static_slave(sd)]
-            slave_cids_map: dict[int, set[int]] = {sd.id: set() for sd in slave_decks_list}
-            if static_slaves:
-                s_link_rows = (await db.execute(
-                    select(DeckCardLink.deck_id, DeckCardLink.card_id)
-                    .where(DeckCardLink.deck_id.in_([sd.id for sd in static_slaves]))
-                )).all()
-                for d_id, c_id in s_link_rows:
-                    slave_cids_map[d_id].add(c_id)
-            for ds in dynamic_slaves:
-                slave_cids_map[ds.id] = set(await get_deck_card_ids(db, ds))
-
-            all_slave_cids = set().union(*slave_cids_map.values())
-            slave_due_cids: set[int] = set()
-            slave_learned_cids: set[int] = set()
-            if all_slave_cids:
-                m_rows = (await db.execute(
-                    select(UserCardMastery.card_id, UserCardMastery.due)
-                    .where(
-                        UserCardMastery.card_id.in_(all_slave_cids),
-                        UserCardMastery.user_id == user_id,
-                        or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
-                    )
-                )).all()
-                for cid, due_dt in m_rows:
-                    slave_learned_cids.add(cid)
-                    if due_dt is not None and due_dt <= now_utc:
-                        slave_due_cids.add(cid)
-
-            for s_deck in slave_decks_list:
-                s_cids = slave_cids_map.get(s_deck.id, set())
-                total_cards_map[s_deck.id] = len(s_cids)
-                due_reviews_map[s_deck.id] = sum(1 for cid in s_cids if cid in slave_due_cids)
-                learned_map[s_deck.id] = sum(1 for cid in s_cids if cid in slave_learned_cids)
+            # Bulk resolve IDs + one mastery query for the union (see resolver).
+            progress_map = await get_slave_progress_map(
+                db, slave_decks_list, user_id, due_before=now_utc
+            )
+            for deck_id, prog in progress_map.items():
+                total_cards_map[deck_id] = prog["total"]
+                due_reviews_map[deck_id] = prog["due"]
+                learned_map[deck_id] = prog["learned"]
         
         decks_summary = []
         total_due_review = 0
@@ -431,12 +415,16 @@ class DeckService:
         due_cards_count = total_due_review + total_due_new
         streak_at_risk = not has_activity_today and (due_cards_count > 0 or len(active_goals) > 0)
         
-        return {
+        payload = {
             "due_cards_count": due_cards_count,
             "decks_summary": decks_summary,
             "streak_at_risk": streak_at_risk,
             "estimated_minutes": estimated_minutes
         }
+        if len(_TODAY_REVIEW_CACHE) >= 256:
+            _TODAY_REVIEW_CACHE.clear()
+        _TODAY_REVIEW_CACHE[cache_key] = (time.monotonic(), copy.deepcopy(payload))
+        return payload
 
     @staticmethod
     async def create_slave_deck(

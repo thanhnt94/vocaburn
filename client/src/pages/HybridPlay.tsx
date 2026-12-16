@@ -5,6 +5,7 @@ import confetti from 'canvas-confetti'
 import axios from 'axios'
 import { normalizePlayCards, mergePlayStateIntoCards, filterCardsBySubLesson } from '@/lib/cardNormalizer'
 import { getCachedDeck, setCachedDeck } from '@/lib/deckCache'
+import { scheduleIdlePrefetch } from '@/lib/playBatchPrefetch'
 import {
   RotateCcw,
   RotateCw,
@@ -237,6 +238,14 @@ export default function HybridPlay() {
   const drillCursorRef = useRef<number>(-1)
   const paginationRef = useRef<{ total: number; offset: number; limit: number; has_more: boolean; next_offset: number | null } | null>(null)
   const isFetchingNextBatchRef = useRef<boolean>(false)
+  const hybridSeedRef = useRef<number>(Math.floor(Math.random() * 1000000))
+  const playBatchContextRef = useRef<any>(null)
+  const fullDeckCacheMetaRef = useRef<any>(null)
+  const rawQuestionsRef = useRef<Question[]>([])
+
+  useEffect(() => {
+    rawQuestionsRef.current = rawQuestions
+  }, [rawQuestions])
 
   // ── Session Statistics ──
   const [sessionXP, setSessionXP] = useState(0)
@@ -444,52 +453,72 @@ export default function HybridPlay() {
         setLoadingProgress(15)
         setLoadingStatus('Connecting to server...')
 
-        const scopeParam = urlScope && urlScope !== 'all' ? `&scope=${encodeURIComponent(urlScope)}` : ''
         const subParam = urlSubCol && urlSubVal ? `&sub_col=${encodeURIComponent(urlSubCol)}&sub_val=${encodeURIComponent(urlSubVal)}` : ''
         const canReadHybridCache = (!urlScope || urlScope === 'all') && Boolean(id)
-        const canWriteHybridCache = canReadHybridCache && !urlSubCol
         const hybridCacheKey = `v1:deck:${id}:practice`
+        hybridSeedRef.current = Math.floor(Math.random() * 1000000)
+        fullDeckCacheMetaRef.current = null
 
         let quizRes: any = null
         let settingsRes: any = null
         let servedFromCache = false
 
-        if (canReadHybridCache) {
-          const cached = await getCachedDeck(hybridCacheKey)
-          if (!isMounted) return
-          if (cached && cached.content_version && Array.isArray(cached.data?.questions) && cached.data.questions.length > 0) {
-            try {
-              setLoadingProgress(40)
-              setLoadingStatus('Syncing study progress...')
-              const [stateRes, settRes] = await Promise.all([
-                axios.get(`/api/v1/deck/${id}/play-state`),
-                axios.get(`/api/v1/deck/${id}/practice-settings`).catch(() => ({ data: {} }))
-              ])
-              if (!isMounted) return
-              if (stateRes.data?.content_version && stateRes.data.content_version === cached.content_version) {
-                let mergedQuestions = mergePlayStateIntoCards(cached.data.questions, stateRes.data.mastery_map || {})
-                if (urlSubCol && urlSubVal) {
-                  mergedQuestions = filterCardsBySubLesson(mergedQuestions, urlSubCol, urlSubVal)
-                }
-                quizRes = {
-                  data: {
-                    ...cached.data,
-                    ...stateRes.data,
-                    questions: mergedQuestions,
-                  }
-                }
-                settingsRes = settRes
-                servedFromCache = true
+        // Settings are small and determine the correct scope/order for the
+        // first batch. Fetch them alongside the IndexedDB cache lookup so
+        // the first 25 cards already match the learner's Hybrid settings.
+        const [cached, settRes] = await Promise.all([
+          canReadHybridCache ? getCachedDeck(hybridCacheKey) : Promise.resolve(null),
+          axios.get(`/api/v1/deck/${id}/practice-settings`).catch(() => ({ data: {} })),
+        ])
+        if (!isMounted) return
+        settingsRes = settRes
+
+        const settingsCreator = settingsRes.data?.creator_settings || {}
+        const settingsUser = settingsRes.data?.user_settings || {}
+        const settingsHybrid = settingsUser?.hybrid || settingsCreator?.hybrid || {}
+        const initialScope = (urlScope || settingsHybrid.scope || DEFAULT_HYBRID_SETTINGS.scope) as HybridScope
+        const initialOrder = (urlOrder || settingsHybrid.order || DEFAULT_HYBRID_SETTINGS.order) as HybridOrder
+        const canWriteHybridCache = canReadHybridCache && !urlSubCol && initialScope === 'all'
+        playBatchContextRef.current = {
+          scope: initialScope,
+          subCol: urlSubCol,
+          subVal: urlSubVal,
+          order: initialOrder,
+          seed: hybridSeedRef.current,
+        }
+
+        if (cached && cached.content_version && Array.isArray(cached.data?.questions) && cached.data.questions.length > 0) {
+          try {
+            setLoadingProgress(40)
+            setLoadingStatus('Syncing study progress...')
+            const stateRes = await axios.get(`/api/v1/deck/${id}/play-state`)
+            if (!isMounted) return
+            if (stateRes.data?.content_version && stateRes.data.content_version === cached.content_version) {
+              let mergedQuestions = mergePlayStateIntoCards(cached.data.questions, stateRes.data.mastery_map || {})
+              if (urlSubCol && urlSubVal) {
+                mergedQuestions = filterCardsBySubLesson(mergedQuestions, urlSubCol, urlSubVal)
               }
-            } catch {
-              // Fall back to full /play-data fetch
+              quizRes = {
+                data: {
+                  ...cached.data,
+                  ...stateRes.data,
+                  questions: mergedQuestions,
+                }
+              }
+              servedFromCache = true
             }
+          } catch {
+            // Fall back to first-batch /play-data fetch
           }
         }
 
         if (!servedFromCache) {
+          const scopeParam = initialScope !== 'all' ? `&scope=${encodeURIComponent(initialScope)}` : ''
+          const orderParam = initialOrder === 'random'
+            ? `&order=random&seed=${hybridSeedRef.current}`
+            : '&order=sequential'
           const fetched = await Promise.all([
-            axios.get(`/api/v1/deck/${id}/play-data?mode=hybrid${scopeParam}${subParam}&include_distractors=true`, {
+            axios.get(`/api/v1/deck/${id}/play-data?mode=hybrid&limit=25&offset=0${scopeParam}${subParam}${orderParam}&include_distractors=true`, {
               onDownloadProgress: (progressEvent) => {
                 if (progressEvent.total) {
                   const pct = Math.min(95, Math.round((progressEvent.loaded * 100) / progressEvent.total))
@@ -504,13 +533,19 @@ export default function HybridPlay() {
                   setLoadingStatus(`Loading cards (${kb} KB)...`)
                 }
               }
-            }),
-            axios.get(`/api/v1/deck/${id}/practice-settings`).catch(() => ({ data: {} }))
+            })
           ])
           if (!isMounted) return
           quizRes = fetched[0]
-          settingsRes = fetched[1]
 
+          fullDeckCacheMetaRef.current = (canWriteHybridCache && quizRes?.data?.content_version)
+            ? {
+                key: hybridCacheKey,
+                deck_id: String(id),
+                content_version: quizRes.data.content_version,
+                data: { ...quizRes.data },
+              }
+            : null
           if (canWriteHybridCache && quizRes?.data?.content_version && Array.isArray(quizRes.data?.questions) && quizRes.data.questions.length > 0 && !quizRes.data?.pagination?.has_more) {
             setCachedDeck({
               key: hybridCacheKey,
@@ -634,8 +669,9 @@ export default function HybridPlay() {
         }
 
         if (finalQuestions.length === 0) {
-          // Fresh order
-          if (mergedSettings.order === 'random') {
+          // Fresh order. Partial batches already follow the server's stable
+          // random seed/order, so do not reshuffle only the first batch.
+          if (mergedSettings.order === 'random' && !quizRes.data.pagination?.has_more) {
             const copy = [...initialFiltered]
             for (let i = copy.length - 1; i > 0; i--) {
               const j = Math.floor(Math.random() * (i + 1));
@@ -645,15 +681,20 @@ export default function HybridPlay() {
             initialBatchIdx = 0
           } else {
             finalQuestions = initialFiltered
-            // Smart Sequential Cursor: position at first unmastered card batch
-            const smartIdx = findSmartSequentialIndex(finalQuestions, mergedSettings.required_correct, preMastered)
-            const targetBatchIdx = Math.floor(smartIdx / bSize)
-            const maxBatches = Math.ceil(finalQuestions.length / bSize)
-            initialBatchIdx = targetBatchIdx < maxBatches ? targetBatchIdx : 0
+            if (mergedSettings.order === 'random') {
+              initialBatchIdx = 0
+            } else {
+              // Smart Sequential Cursor: position at first unmastered card batch
+              const smartIdx = findSmartSequentialIndex(finalQuestions, mergedSettings.required_correct, preMastered)
+              const targetBatchIdx = Math.floor(smartIdx / bSize)
+              const maxBatches = Math.ceil(finalQuestions.length / bSize)
+              initialBatchIdx = targetBatchIdx < maxBatches ? targetBatchIdx : 0
+            }
           }
 
-          // Persist initial session progress to backend for seamless reload support
-          axios.post(`/api/v1/deck/${id}/practice-settings`, {
+          // Persist initial session progress only for a complete deck;
+          // a partial card_ids list would overwrite the saved full sequence.
+          if (!quizRes.data.pagination?.has_more) axios.post(`/api/v1/deck/${id}/practice-settings`, {
             is_creator: false,
             settings: {
               hybrid_progress: {
@@ -745,38 +786,65 @@ export default function HybridPlay() {
 
     isFetchingNextBatchRef.current = true
     try {
-      const scopeParam = hybridSettings.scope ? `&scope=${hybridSettings.scope}` : ''
-      const subParam = urlSubCol && urlSubVal ? `&sub_col=${encodeURIComponent(urlSubCol)}&sub_val=${encodeURIComponent(urlSubVal)}` : ''
-      const res = await axios.get(
-        `/api/v1/deck/${id}/play-data?mode=hybrid&limit=25&offset=${p.next_offset}${scopeParam}${subParam}&include_distractors=true`
-      )
+      const ctx = playBatchContextRef.current || {}
+      const params = new URLSearchParams({
+        mode: 'hybrid',
+        limit: '25',
+        offset: String(p.next_offset),
+        order: ctx.order || hybridSettings.order || 'sequential',
+        include_distractors: 'true',
+      })
+      if ((ctx.order || hybridSettings.order) === 'random') {
+        params.set('seed', String(ctx.seed ?? hybridSeedRef.current))
+      }
+      const batchScope = ctx.scope || hybridSettings.scope
+      if (batchScope && batchScope !== 'all') params.set('scope', batchScope)
+      if (ctx.subCol && ctx.subVal) {
+        params.set('sub_col', ctx.subCol)
+        params.set('sub_val', ctx.subVal)
+      }
+      const res = await axios.get(`/api/v1/deck/${id}/play-data?${params.toString()}`)
       if (res.data?.questions && res.data.questions.length > 0) {
         const newQuestions: Question[] = normalizePlayCards(res.data.questions)
         paginationRef.current = res.data.pagination
 
-        setRawQuestions(prev => {
-          const existingIds = new Set(prev.map(q => q.id))
-          const fresh = newQuestions.filter(q => !existingIds.has(q.id))
-          return [...prev, ...fresh]
-        })
+        const existingRawIds = new Set(rawQuestionsRef.current.map(q => q.id))
+        const freshRaw = newQuestions.filter(q => !existingRawIds.has(q.id))
+        const combinedRaw = freshRaw.length > 0
+          ? [...rawQuestionsRef.current, ...freshRaw]
+          : rawQuestionsRef.current
+        rawQuestionsRef.current = combinedRaw
+        setRawQuestions(combinedRaw)
 
         setScopedQuestions(prev => {
           const existingIds = new Set(prev.map(q => q.id))
           const fresh = newQuestions.filter(q => !existingIds.has(q.id))
           const scopedFresh = filterCardsByScope(fresh, hybridSettings.scope, hybridSettings.required_correct, masteredCardIds)
-          return [...prev, ...scopedFresh]
+          return scopedFresh.length > 0 ? [...prev, ...scopedFresh] : prev
         })
 
         if (res.data.distractor_pool?.length > 0) {
-          setSession((prev: any) => ({
-            ...prev,
-            distractor_pool: [
-              ...(prev?.distractor_pool || []),
-              ...res.data.distractor_pool.filter(
-                (dp: any) => !(prev?.distractor_pool || []).some((old: any) => old.id === dp.id)
-              )
-            ]
-          }))
+          setSession((prev: any) => {
+            if (!prev) return prev
+            const poolIds = new Set((prev.distractor_pool || []).map((q: any) => q.id))
+            const freshPool = res.data.distractor_pool.filter((dp: any) => !poolIds.has(dp.id))
+            return freshPool.length > 0
+              ? { ...prev, distractor_pool: [...(prev.distractor_pool || []), ...freshPool] }
+              : prev
+          })
+        }
+
+        const meta = fullDeckCacheMetaRef.current
+        const expectedTotal = res.data.pagination?.total || res.data.total_cards || meta?.data?.pagination?.total || meta?.data?.total_cards
+        if (meta && !res.data.pagination?.has_more && (!expectedTotal || combinedRaw.length >= expectedTotal)) {
+          setCachedDeck({
+            key: meta.key,
+            deck_id: meta.deck_id,
+            content_version: meta.content_version,
+            cached_at: Date.now(),
+            data: { ...meta.data, questions: combinedRaw, pagination: res.data.pagination || null },
+          })
+          fullDeckCacheMetaRef.current = null
         }
       } else {
         if (paginationRef.current) {
@@ -788,7 +856,7 @@ export default function HybridPlay() {
     } finally {
       isFetchingNextBatchRef.current = false
     }
-  }, [id, hybridSettings.scope])
+  }, [id, hybridSettings.scope, hybridSettings.order, hybridSettings.required_correct, masteredCardIds])
 
   // Prefetch next batch when approaching end of loaded batches
   useEffect(() => {
@@ -798,6 +866,16 @@ export default function HybridPlay() {
       }
     }
   }, [currentBatchIndex, batches.length, prefetchNextHybridBatch])
+
+  // Gentle background completion after the first Hybrid batch is visible.
+  useEffect(() => {
+    if (!rawQuestions.length || !paginationRef.current?.has_more) return
+    return scheduleIdlePrefetch(() => {
+      if (paginationRef.current?.has_more && !isFetchingNextBatchRef.current) {
+        prefetchNextHybridBatch()
+      }
+    }, 1500)
+  }, [rawQuestions.length, prefetchNextHybridBatch])
 
   const handleTogglePairIndex = useCallback((idx: number) => {
     const current = selectedPairIndices
@@ -943,8 +1021,20 @@ export default function HybridPlay() {
         try {
           const scopeParam = newScope !== 'all' ? `&scope=${encodeURIComponent(newScope)}` : ''
           const subParam = urlSubCol && urlSubVal ? `&sub_col=${encodeURIComponent(urlSubCol)}&sub_val=${encodeURIComponent(urlSubVal)}` : ''
+          hybridSeedRef.current = Math.floor(Math.random() * 1000000)
+          playBatchContextRef.current = {
+            scope: newScope,
+            subCol: urlSubCol,
+            subVal: urlSubVal,
+            order: updated.order,
+            seed: hybridSeedRef.current,
+          }
+          fullDeckCacheMetaRef.current = null
+          const orderParam = updated.order === 'random'
+            ? `&order=random&seed=${hybridSeedRef.current}`
+            : '&order=sequential'
           const res = await axios.get(
-            `/api/v1/deck/${id}/play-data?mode=hybrid${scopeParam}${subParam}&include_distractors=true`
+            `/api/v1/deck/${id}/play-data?mode=hybrid&limit=25&offset=0${scopeParam}${subParam}${orderParam}&include_distractors=true`
           )
           const questions: Question[] = normalizePlayCards(res.data.questions || res.data.cards || [])
           paginationRef.current = res.data.pagination || null
@@ -971,7 +1061,7 @@ export default function HybridPlay() {
             // Apply fresh cards if local was empty
             let newQuestions = filtered
             let newBatchIdx = 0
-            if (updated.order === 'random') {
+            if (updated.order === 'random' && !res.data.pagination?.has_more) {
               const copy = [...filtered]
               for (let i = copy.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));

@@ -14,6 +14,7 @@ import { parseBBCodeToHtml } from '@/lib/text'
 import { compileGrammarBackFormula } from '@/lib/grammar-formula'
 import { normalizePlayCards, mergePlayStateIntoCards, filterCardsBySubLesson } from '@/lib/cardNormalizer'
 import { getCachedDeck, setCachedDeck, invalidateDeckCache } from '@/lib/deckCache'
+import { scheduleIdlePrefetch } from '@/lib/playBatchPrefetch'
 import {
   parseUTCDate,
         getCardBoxId,
@@ -799,7 +800,9 @@ export default function FlashcardPlay() {
 
   const paginationRef = useRef<{ total: number; offset: number; limit: number; has_more: boolean; next_offset: number } | null>(null);
   const isFetchingNextBatchRef = useRef<boolean>(false);
-  const lastBackgroundStatsFetchRef = useRef<number>(0);
+  const playBatchSeedRef = useRef<number>(Math.floor(Math.random() * 1000000));
+  const playBatchContextRef = useRef<any>(null);
+  const fullDeckCacheMetaRef = useRef<any>(null);
   const sessionQuestionsRef = useRef<any[]>([]);
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [loadingStatus, setLoadingStatus] = useState('Connecting to server...');
@@ -848,8 +851,13 @@ export default function FlashcardPlay() {
     }
     if (!session?.questions) return { all: 0, review: 0, new: 0 };
     const all = session.total_cards || session.questions.length;
-    const review = session.questions.filter((q: any) => !q.is_ignored && isCardReview(q)).length;
-    const newCount = session.questions.filter((q: any) => !q.is_ignored && isCardNew(q)).length;
+    let review = 0
+    let newCount = 0
+    for (const q of session.questions) {
+      if (q.is_ignored) continue
+      if (isCardReview(q)) review += 1
+      else if (isCardNew(q)) newCount += 1
+    }
     return { all, review, new: newCount };
   }, [session?.scope_counts, session?.total_cards, session?.questions, isCardReview, isCardNew]);
 
@@ -1126,7 +1134,23 @@ export default function FlashcardPlay() {
     userValue,
     leaderboardMsg,
     getUnitName
-  } = useLeaderboard(Boolean(session && currentIndex >= 0))
+  } = useLeaderboard(isStatsOpen || isSessionSummaryOpen)
+
+  // Leaderboard/daily comparison are summary-only data; do not refresh them
+  // in the background while the learner is answering cards.
+  const statsPanelWasOpenRef = useRef(false)
+  useEffect(() => {
+    const isOpen = isStatsOpen || isSessionSummaryOpen
+    if (isOpen && !statsPanelWasOpenRef.current) {
+      axios.get('/api/v1/stats/daily-comparison')
+        .then(dcRes => {
+          setDailyComparisonData(dcRes.data?.days || [])
+          setDailyComparisonAvg(dcRes.data?.all_time_avg || null)
+        })
+        .catch(e => console.error("Failed to load daily comparison", e))
+    }
+    statsPanelWasOpenRef.current = isOpen
+  }, [isStatsOpen, isSessionSummaryOpen])
 
 
 
@@ -1407,26 +1431,40 @@ export default function FlashcardPlay() {
         fetchUrl += `${delimiter}sub_col=${encodeURIComponent(subCol)}&sub_val=${encodeURIComponent(subVal)}`
       }
 
-      // Full deck loading for complete coverage & true randomness (scope/limit applied client-side so full deck is always cached)
-      if (!isPractice && !isFolder && !isGlobalFocus && id !== 'quick') {
+      // First paint only needs the first batch. Remaining batches are
+      // prefetched gently in the background (see effect below), so map,
+      // search and completion still converge on the full deck without
+      // blocking the first card on a multi-MB download. A valid full-deck
+      // IndexedDB cache, when present, is still used instead.
+      const isRegularDeck = !isFolder && !isGlobalFocus && id !== 'quick'
+      playBatchSeedRef.current = Math.floor(Math.random() * 1000000)
+      const batchOrder = isRandom ? 'random' : 'sequential'
+      playBatchContextRef.current = {
+        mode: isPractice ? subMode : rawMode,
+        scope: urlScope,
+        subCol,
+        subVal,
+        order: batchOrder,
+        seed: playBatchSeedRef.current,
+        includeDistractors: isPractice,
+      }
+      if (isRegularDeck) {
         const delimiter = fetchUrl.includes('?') ? '&' : '?'
-        const extraParams: string[] = []
-        if (subCol && urlScope && urlScope !== 'all') {
+        const extraParams: string[] = ['limit=50', 'offset=0']
+        if (urlScope && urlScope !== 'all') {
           extraParams.push(`scope=${encodeURIComponent(urlScope)}`)
         }
-        if (rawMode) {
+        if (!isPractice && rawMode) {
           extraParams.push(`mode=${encodeURIComponent(rawMode)}`)
         }
-        const initialOrderParam = currentSearchParams.get('order') || (isRandom ? 'random' : undefined);
-        if (initialOrderParam) {
-          extraParams.push(`order=${encodeURIComponent(initialOrderParam)}`)
+        extraParams.push(`order=${batchOrder}`)
+        if (batchOrder === 'random') {
+          extraParams.push(`seed=${playBatchSeedRef.current}`)
         }
-        if (extraParams.length > 0) {
-          fetchUrl += `${delimiter}${extraParams.join('&')}`
+        if (isPractice) {
+          extraParams.push('include_distractors=true')
         }
-      } else if (isPractice && !isFolder && !isGlobalFocus && id !== 'quick') {
-        const delimiter = fetchUrl.includes('?') ? '&' : '?'
-        fetchUrl += `${delimiter}include_distractors=true`
+        fetchUrl += `${delimiter}${extraParams.join('&')}`
       }
 
       let currentProgress = 5;
@@ -1441,7 +1479,11 @@ export default function FlashcardPlay() {
       const urlMode = (rawUrlMode === 'speed_skim' || rawUrlMode === 'flip') ? 'skim' : rawUrlMode;
       const effectiveMode = urlMode || rawMode || activeMode || userSettings?.quiz_learning_mode || 'fsrs';
 
-      const nextCardPromise = (isSpecialDeck || isPractice)
+      // The first batch (or full cache) already contains enough FSRS state
+      // to choose the starting card locally. Roadmap is the exception: the
+      // active pipeline step is not known reliably on the client here, so
+      // keep the server decision for that mode only.
+      const nextCardPromise = (isSpecialDeck || isPractice || effectiveMode !== 'roadmap')
         ? Promise.resolve({ data: null })
         : axios.post(`/api/v1/deck/${id}/next-card`, {
             mode: effectiveMode,
@@ -1545,7 +1587,18 @@ export default function FlashcardPlay() {
       paginationRef.current = quizRes.data?.pagination || null;
       let questions = normalizePlayCards(quizRes.data.questions || quizRes.data.cards || []);
 
-      if (!servedFromCache && canWriteFullDeckCache && quizRes.data?.content_version && questions.length > 0) {
+      const hasMoreBatches = Boolean(quizRes.data?.pagination?.has_more)
+      // Never write a partial/filtered batch into the full-deck cache. When
+      // background prefetch completes, prefetchNextBatch writes the cache.
+      fullDeckCacheMetaRef.current = (!servedFromCache && canWriteFullDeckCache && urlScope === 'all' && quizRes.data?.content_version)
+        ? {
+            key: fullCacheKey,
+            deck_id: String(id),
+            content_version: quizRes.data.content_version,
+            data: { ...quizRes.data },
+          }
+        : null
+      if (!servedFromCache && canWriteFullDeckCache && urlScope === 'all' && !hasMoreBatches && quizRes.data?.content_version && questions.length > 0) {
         setCachedDeck({
           key: fullCacheKey,
           deck_id: String(id),
@@ -1600,7 +1653,12 @@ export default function FlashcardPlay() {
         return copy
       }
 
-      if (isGlobalFocus) {
+      if (hasMoreBatches) {
+        // Trust the server's global scope/order/seed for partial data.
+        // Client-side filtering/shuffling is only valid once the full deck
+        // (or full cache) is present; otherwise later batches could be
+        // duplicated, skipped, or ordered ahead of higher-priority cards.
+      } else if (isGlobalFocus) {
         // Daily Focus Queue: thoroughly shuffle cards across all active decks
         questions = shuffleCards(questions)
       } else if (urlScope === 'new') {
@@ -1658,11 +1716,10 @@ export default function FlashcardPlay() {
       }
 
       // CRITICAL DIRECTIVE: If Random order is active, NEVER start from Card #1 (original_index === 1)!
-      if (effectiveRandom && questions.length > 1) {
-        const activeGroupCount = isFsrsMode && questions.filter((q: any) => isCardReview(q)).length > 1
-          ? questions.filter((q: any) => isCardReview(q)).length
-          : questions.length;
-        if (questions[0]?.original_index === 1 && activeGroupCount > 1) {
+      if (effectiveRandom && questions.length > 1 && questions[0]?.original_index === 1) {
+        const dueCount = isFsrsMode ? questions.reduce((count: number, q: any) => count + (isCardReview(q) ? 1 : 0), 0) : 0
+        const activeGroupCount = dueCount > 1 ? dueCount : questions.length;
+        if (activeGroupCount > 1) {
           const swapIdx = Math.floor(Math.random() * (activeGroupCount - 1)) + 1;
           [questions[0], questions[swapIdx]] = [questions[swapIdx], questions[0]];
         }
@@ -1709,6 +1766,46 @@ export default function FlashcardPlay() {
         } else if (nextCardRes.data.next_index !== undefined && nextCardRes.data.next_index >= 0 && nextCardRes.data.next_index < questions.length) {
           curIdx = nextCardRes.data.next_index;
         }
+      } else if (!isPractice) {
+        // Local start-card selection from the first batch/full cache. This
+        // preserves FSRS due-before-new and completion behavior without a
+        // separate next-card request. It relies on play-data returning a
+        // globally ordered first batch for the requested mode/scope/seed.
+        const localStart = pickNextCardLocal({
+          questions,
+          mode: effectiveMode,
+          scope: (urlScope === 'due' ? 'review' : urlScope) as 'all' | 'review' | 'new',
+          answeredIndexes: [],
+          answeredIds: [],
+          currentIndex: -1,
+          randomEnabled: effectiveRandom,
+          roadmapStatus: null,
+        })
+        if (localStart?.is_all_completed || localStart?.next_index === -1) {
+          completionData = {
+            ...localStart,
+            total_cards: quizRes.data.total_cards || quizRes.data.pagination?.total || questions.length,
+          }
+          curIdx = 0
+        } else if (localStart?.next_index !== undefined && localStart.next_index >= 0) {
+          curIdx = localStart.next_index
+        } else if (effectiveMode === 'review') {
+          const learnedIdx = questions.findIndex((q: any) => !q.is_ignored && Boolean(q.fsrs?.last_review || (q.fsrs?.state !== undefined && q.fsrs.state > 0)))
+          curIdx = learnedIdx >= 0 ? learnedIdx : 0
+        } else if (effectiveMode === 'new') {
+          const newIdx = questions.findIndex((q: any) => isCardNew(q))
+          if (newIdx >= 0) {
+            curIdx = newIdx
+          } else if (!hasMoreBatches) {
+            completionData = {
+              is_all_completed: true,
+              next_index: -1,
+              total_cards: quizRes.data.total_cards || questions.length,
+              learned_cards: questions.length,
+              message: 'All cards in this deck have been learned!',
+            }
+          }
+        }
       }
 
       // Batch all initial states together so React renders directly at the correct target card in a single tick
@@ -1741,34 +1838,59 @@ export default function FlashcardPlay() {
 
     isFetchingNextBatchRef.current = true;
     try {
-      const searchParams = new URLSearchParams(window.location.search);
-      const urlScope = searchParams.get('scope') || searchParams.get('filter') || cardScope || 'all';
-      const rawMode = searchParams.get('mode') || activeMode || 'fsrs';
-      const modeParam = rawMode ? `&mode=${encodeURIComponent(rawMode)}` : '';
-      const scopeParam = (urlScope && urlScope !== 'all') ? `&scope=${encodeURIComponent(urlScope)}` : '';
-      const subParam = (subCol && subVal !== null) ? `&sub_col=${encodeURIComponent(subCol)}&sub_val=${encodeURIComponent(subVal)}` : '';
+      const ctx = playBatchContextRef.current || {}
+      const params = new URLSearchParams({
+        limit: '50',
+        offset: String(p.next_offset),
+      })
+      if (ctx.mode) params.set('mode', ctx.mode)
+      if (ctx.scope && ctx.scope !== 'all') params.set('scope', ctx.scope)
+      if (ctx.subCol && ctx.subVal !== null && ctx.subVal !== undefined) {
+        params.set('sub_col', ctx.subCol)
+        params.set('sub_val', ctx.subVal)
+      }
+      params.set('order', ctx.order || 'sequential')
+      if ((ctx.order || 'sequential') === 'random') params.set('seed', String(ctx.seed ?? playBatchSeedRef.current))
+      if (ctx.includeDistractors) params.set('include_distractors', 'true')
 
-      const res = await axios.get(
-        `/api/v1/deck/${id}/play-data?limit=50&offset=${p.next_offset}${modeParam}${scopeParam}${subParam}`
-      );
+      const res = await axios.get(`/api/v1/deck/${id}/play-data?${params.toString()}`);
       if (res.data?.questions && res.data.questions.length > 0) {
-        const newQuestions = res.data.questions;
-        newQuestions.forEach((q: any) => { if (!q.explanation && q.back) q.explanation = q.back; });
+        const newQuestions = normalizePlayCards(res.data.questions);
         paginationRef.current = res.data.pagination || null;
 
-        let combined = sessionQuestionsRef.current;
+        const existingIds = new Set(sessionQuestionsRef.current.map((q: any) => q.id));
+        const fresh = newQuestions.filter((q: any) => !existingIds.has(q.id));
+        const combined = fresh.length > 0
+          ? [...sessionQuestionsRef.current, ...fresh]
+          : sessionQuestionsRef.current;
+        sessionQuestionsRef.current = combined;
+
         setSession((prev: any) => {
           if (!prev) return prev;
-          const existingIds = new Set((prev.questions || []).map((q: any) => q.id));
-          const fresh = newQuestions.filter((q: any) => !existingIds.has(q.id));
-          if (fresh.length === 0) return prev;
-          combined = [...(prev.questions || []), ...fresh];
+          const prevIds = new Set((prev.questions || []).map((q: any) => q.id));
+          const prevFresh = newQuestions.filter((q: any) => !prevIds.has(q.id));
+          const poolIds = new Set((prev.distractor_pool || []).map((q: any) => q.id));
+          const freshPool = (res.data.distractor_pool || []).filter((q: any) => !poolIds.has(q.id));
+          if (prevFresh.length === 0 && freshPool.length === 0) return prev;
           return {
             ...prev,
-            questions: combined
+            questions: [...(prev.questions || []), ...prevFresh],
+            distractor_pool: [...(prev.distractor_pool || []), ...freshPool],
           };
         });
-        sessionQuestionsRef.current = combined;
+
+        const meta = fullDeckCacheMetaRef.current
+        const expectedTotal = res.data.pagination?.total || res.data.total_cards || meta?.data?.pagination?.total || meta?.data?.total_cards
+        if (meta && !res.data.pagination?.has_more && (!expectedTotal || combined.length >= expectedTotal)) {
+          setCachedDeck({
+            key: meta.key,
+            deck_id: meta.deck_id,
+            content_version: meta.content_version,
+            cached_at: Date.now(),
+            data: { ...meta.data, questions: combined, pagination: res.data.pagination || null },
+          })
+          fullDeckCacheMetaRef.current = null
+        }
         return combined;
       } else {
         if (paginationRef.current) paginationRef.current.has_more = false;
@@ -1779,7 +1901,7 @@ export default function FlashcardPlay() {
       isFetchingNextBatchRef.current = false;
     }
     return sessionQuestionsRef.current;
-  }, [id, activeMode, cardScope, subCol, subVal]);
+  }, [id]);
 
   useEffect(() => {
     if (session?.questions && session.questions.length > 0 && currentIndex >= session.questions.length - 10) {
@@ -1788,6 +1910,17 @@ export default function FlashcardPlay() {
       }
     }
   }, [currentIndex, session?.questions?.length, prefetchNextBatch]);
+
+  // Gentle background completion after first paint. Each appended batch
+  // retriggers this effect, but the idle delay prevents a request burst.
+  useEffect(() => {
+    if (!session?.questions?.length || !paginationRef.current?.has_more) return
+    return scheduleIdlePrefetch(() => {
+      if (paginationRef.current?.has_more && !isFetchingNextBatchRef.current) {
+        prefetchNextBatch()
+      }
+    }, 1500)
+  }, [session?.questions?.length, prefetchNextBatch]);
 
 
   const fetchPracticeSettings = async () => {
@@ -2141,24 +2274,6 @@ export default function FlashcardPlay() {
           });
         }
       }
-      // Throttle background leaderboard & daily-comparison refreshes (max once per 30s)
-      const nowStatsMs = Date.now();
-      if (nowStatsMs - lastBackgroundStatsFetchRef.current >= 30000) {
-        lastBackgroundStatsFetchRef.current = nowStatsMs;
-        axios.get('/api/v1/stats/leaderboard', { params: { time_filter: leaderboardTimeFilter } })
-          .then(lbRes => {
-            setLeaderboardData(lbRes.data)
-          })
-          .catch(e => console.error("Failed to load leaderboard in background", e))
-
-        axios.get('/api/v1/stats/daily-comparison')
-          .then(dcRes => {
-            setDailyComparisonData(dcRes.data?.days || [])
-            setDailyComparisonAvg(dcRes.data?.all_time_avg || null)
-          })
-          .catch(e => console.error("Failed to load daily comparison in background", e))
-      }
-
       // Spaced Repetition Mastery Level Up
       const masteryUpdate = res.data.mastery_update
       if (masteryUpdate) {
@@ -2835,16 +2950,16 @@ export default function FlashcardPlay() {
       const currentCardId = currentQuestion?.id;
 
       const canPickLocally = Boolean(
-        !paginationRef.current?.has_more &&
         session?.questions?.length &&
         id &&
         id !== 'global-focus' &&
         id !== 'quick' &&
         !String(id).startsWith('folder_')
       );
-      const localNextData = canPickLocally
+      let localQuestions = session?.questions || questions
+      let localNextData = canPickLocally
         ? pickNextCardLocal({
-            questions: session.questions,
+            questions: localQuestions,
             mode: effectiveMode,
             scope: cardScope,
             stepType: activeStepType,
@@ -2856,6 +2971,47 @@ export default function FlashcardPlay() {
             roadmapStatus: rmStatus,
           })
         : null;
+
+      // A completion result from a partial deck is not trustworthy for
+      // skim/roadmap-style queues: later batches may contain eligible
+      // cards. Fetch batches only in that case, rather than calling
+      // next-card after every answer.
+      while (
+        localNextData?.is_all_completed &&
+        paginationRef.current?.has_more &&
+        effectiveMode !== 'fsrs'
+      ) {
+        const beforeLength = localQuestions.length
+        localQuestions = await prefetchNextBatch()
+        if (localQuestions.length === beforeLength) break
+        localNextData = pickNextCardLocal({
+          questions: localQuestions,
+          mode: effectiveMode,
+          scope: cardScope,
+          stepType: activeStepType,
+          answeredIndexes,
+          answeredIds,
+          currentIndex,
+          currentCardId,
+          randomEnabled: Boolean(randomEnabled),
+          roadmapStatus: rmStatus,
+        })
+      }
+
+      if (!localNextData && effectiveMode !== 'roadmap') {
+        const answeredSet = new Set(answeredIndexes)
+        let candidate = localQuestions.findIndex((q: any, idx: number) => idx > currentIndex && !q.is_ignored && !answeredSet.has(idx))
+        if (candidate === -1 && paginationRef.current?.has_more) {
+          localQuestions = await prefetchNextBatch()
+          candidate = localQuestions.findIndex((q: any, idx: number) => idx > currentIndex && !q.is_ignored && !answeredSet.has(idx))
+        }
+        if (candidate === -1) {
+          candidate = localQuestions.findIndex((q: any, idx: number) => idx !== currentIndex && !q.is_ignored && !answeredSet.has(idx))
+        }
+        if (candidate >= 0) {
+          localNextData = { next_index: candidate, card_id: localQuestions[candidate]?.id }
+        }
+      }
 
       const res = localNextData
         ? { data: localNextData }
@@ -3069,14 +3225,31 @@ export default function FlashcardPlay() {
       try {
         const answeredIds = answeredIndexes.map(idx => session.questions[idx]?.id).filter(Boolean);
         const currentCardId = currentQuestion?.id;
-        const res = await axios.post(`/api/v1/deck/${id}/next-card`, {
-          mode: mode,
-          answered_indexes: answeredIndexes,
-          answered_ids: answeredIds,
-          current_index: currentIndex,
-          current_card_id: currentCardId,
-          random_enabled: effectiveRandom
-        })
+        const localNext = mode !== 'roadmap'
+          ? pickNextCardLocal({
+              questions: session.questions,
+              mode,
+              scope: cardScope,
+              answeredIndexes,
+              answeredIds,
+              currentIndex,
+              currentCardId,
+              randomEnabled: effectiveRandom,
+              roadmapStatus: null,
+            })
+          : null
+        const res = localNext
+          ? { data: localNext }
+          : mode === 'roadmap'
+            ? await axios.post(`/api/v1/deck/${id}/next-card`, {
+                mode: mode,
+                answered_indexes: answeredIndexes,
+                answered_ids: answeredIds,
+                current_index: currentIndex,
+                current_card_id: currentCardId,
+                random_enabled: effectiveRandom
+              })
+            : { data: { next_index: currentIndex, card_id: currentCardId } }
         if (res.data) {
           if (res.data.is_all_completed || res.data.next_index === -1) {
             setFsrsCompletionData(res.data);
@@ -3308,18 +3481,16 @@ export default function FlashcardPlay() {
       // Update local state
       setSession((prev: any) => {
         if (!prev?.questions) return prev
-        const newQs = prev.questions.map((q: any) => {
-          if (q.id === targetId) {
-            return {
-              ...q,
-              ...payload,
-              front: payload.content,
-              back: payload.explanation,
-              options: updatedOptions
-            }
-          }
-          return q
-        })
+        const targetIdx = prev.questions.findIndex((q: any) => q.id === targetId)
+        if (targetIdx === -1) return prev
+        const newQs = [...prev.questions]
+        newQs[targetIdx] = {
+          ...newQs[targetIdx],
+          ...payload,
+          front: payload.content,
+          back: payload.explanation,
+          options: updatedOptions
+        }
         return { ...prev, questions: newQs }
       })
       

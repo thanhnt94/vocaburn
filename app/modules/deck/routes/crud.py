@@ -313,8 +313,11 @@ async def validate_deck(file: UploadFile = File(...)):
 async def get_deck_cards(deck_id: int, request: Request, page: int = 1, size: int = 50, limit: Optional[int] = None, search: str = "", db: AsyncSession = Depends(get_db)):
     if limit is not None:
         size = limit
+    page = max(1, int(page or 1))
+    size = min(200, max(1, int(size or 50)))
     from app.modules.deck.models import Flashcard
     from sqlalchemy import or_, and_, func, cast, String
+    from app.modules.deck.services.deck_resolver import _json_path
     
     sort_by = request.query_params.get("sort", "id_asc")
     filter_type = request.query_params.get("filter", "all")
@@ -327,60 +330,92 @@ async def get_deck_cards(deck_id: int, request: Request, page: int = 1, size: in
         return JSONResponse(status_code=404, content={"error": "Deck not found"})
 
     base_where = build_deck_cards_where(deck_obj)
-    query = select(Flashcard).where(base_where)
+    filters = [base_where]
+
+    def _others_expr(key):
+        return cast(func.json_extract(Flashcard.others, _json_path(key)), String)
+
     if search:
+        pattern = "%" + search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         if search_col == "front":
-            query = query.filter(Flashcard.content.ilike(f"%{search}%"))
+            filters.append(Flashcard.content.ilike(pattern, escape="\\"))
         elif search_col == "back":
-            query = query.filter(Flashcard.back.ilike(f"%{search}%"))
+            filters.append(Flashcard.back.ilike(pattern, escape="\\"))
         elif search_col == "all":
-            query = query.filter(or_(
-                Flashcard.content.ilike(f"%{search}%"),
-                Flashcard.back.ilike(f"%{search}%"),
-                cast(Flashcard.others, String).ilike(f"%{search}%")
+            # Search front/back plus the deck's known `others` columns via
+            # json_extract, instead of casting the whole JSON blob to text
+            # (full scan + huge string per row). Unknown ad-hoc keys are no
+            # longer matched by "all"; searching a named column still works.
+            ps = deck_obj.practice_settings if isinstance(deck_obj.practice_settings, dict) else {}
+            known_keys: list[str] = []
+            for src in (
+                ps.get("custom_columns"),
+                ps.get("category_columns"),
+                ps.get("insight_columns"),
+                ps.get("insights_columns"),
+                (ps.get("sub_lesson_grouping") or {}).get("category_columns") if isinstance(ps.get("sub_lesson_grouping"), dict) else None,
+            ):
+                if isinstance(src, list):
+                    known_keys.extend(str(k) for k in src if k)
+                elif isinstance(src, str) and src:
+                    known_keys.append(src)
+            if isinstance(ps.get("sub_lesson_grouping"), dict) and ps["sub_lesson_grouping"].get("column"):
+                known_keys.append(str(ps["sub_lesson_grouping"]["column"]))
+            known_keys = list(dict.fromkeys(known_keys))[:64]
+            filters.append(or_(
+                Flashcard.content.ilike(pattern, escape="\\"),
+                Flashcard.back.ilike(pattern, escape="\\"),
+                *[_others_expr(k).ilike(pattern, escape="\\") for k in known_keys],
             ))
         else:
             if search_col in ("front_audio_content", "back_audio_content", "front_audio_url", "back_audio_url", "front_img", "back_img"):
                 col_attr = getattr(Flashcard, search_col, None)
                 if col_attr is not None:
-                    query = query.filter(col_attr.ilike(f"%{search}%"))
+                    filters.append(col_attr.ilike(pattern, escape="\\"))
             else:
-                query = query.filter(cast(Flashcard.others[search_col], String).ilike(f"%{search}%"))
-        
+                filters.append(_others_expr(search_col).ilike(pattern, escape="\\"))
+
+    dup_sub = None
     if filter_type == "duplicate":
         dup_sub = select(Flashcard.content).where(base_where).group_by(Flashcard.content).having(func.count(Flashcard.id) > 1).subquery()
-        query = query.join(dup_sub, Flashcard.content == dup_sub.c.content)
     elif filter_type == "missing_column" and filter_col:
         if filter_col == "front":
-            query = query.filter(or_(Flashcard.content == None, Flashcard.content == ""))
+            filters.append(or_(Flashcard.content == None, Flashcard.content == ""))
         elif filter_col == "back":
-            query = query.filter(or_(Flashcard.back == None, Flashcard.back == ""))
+            filters.append(or_(Flashcard.back == None, Flashcard.back == ""))
         elif filter_col in ("front_audio_content", "back_audio_content", "front_audio_url", "back_audio_url", "front_img", "back_img"):
             col_attr = getattr(Flashcard, filter_col, None)
             if col_attr is not None:
-                query = query.filter(or_(col_attr == None, col_attr == ""))
+                filters.append(or_(col_attr == None, col_attr == ""))
         else:
-            query = query.filter(or_(
-                Flashcard.others[filter_col] == None,
-                cast(Flashcard.others[filter_col], String) == '""',
-                cast(Flashcard.others[filter_col], String) == ''
-            ))
+            expr = _others_expr(filter_col)
+            filters.append(or_(expr == None, func.trim(expr) == ""))
 
     sub_col = request.query_params.get("sub_col")
     sub_val = request.query_params.get("sub_val")
     if sub_col and sub_val is not None:
+        expr = _others_expr(sub_col)
         if sub_val == "__empty__":
-            query = query.filter(or_(
-                Flashcard.others[sub_col] == None,
-                cast(Flashcard.others[sub_col], String) == '""',
-                cast(Flashcard.others[sub_col], String) == ''
-            ))
+            filters.append(or_(expr == None, func.trim(expr) == ""))
         else:
-            query = query.filter(or_(
-                cast(Flashcard.others[sub_col], String) == f'"{sub_val}"',
-                cast(Flashcard.others[sub_col], String) == sub_val
-            ))
-            
+            filters.append(expr == sub_val)
+
+    # Count directly over the same filters (no subquery wrapping the full
+    # ordered/projected query).
+    count_query = select(func.count(Flashcard.id)).where(*filters)
+    if dup_sub is not None:
+        count_query = count_query.join(dup_sub, Flashcard.content == dup_sub.c.content)
+    total = (await db.execute(count_query)).scalar() or 0
+
+    # Paginated results with column projection (no ORM hydration).
+    query = select(
+        Flashcard.id, Flashcard.content, Flashcard.back,
+        Flashcard.front_audio_content, Flashcard.back_audio_content,
+        Flashcard.front_audio_url, Flashcard.back_audio_url,
+        Flashcard.front_img, Flashcard.back_img, Flashcard.others,
+    ).where(*filters)
+    if dup_sub is not None:
+        query = query.join(dup_sub, Flashcard.content == dup_sub.c.content)
     if sort_by == "az":
         query = query.order_by(Flashcard.content.asc())
     elif sort_by == "za":
@@ -389,34 +424,35 @@ async def get_deck_cards(deck_id: int, request: Request, page: int = 1, size: in
         query = query.order_by(Flashcard.id.desc())
     else:
         query = query.order_by(func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc())
-    
-    # Count total for pagination
-    count_res = await db.execute(select(func.count()).select_from(query.subquery()))
-    total = count_res.scalar()
-    
-    # Get paginated results
     query = query.offset((page - 1) * size).limit(size)
-    result = await db.execute(query)
-    cs = result.scalars().all()
+    cs = (await db.execute(query)).all()
     
-    # Fetch stats and mastery for these cards
-    from app.modules.deck.models import UserAnswer, UserCardMastery
+    # Fetch stats and mastery for these cards, scoped to the current user
+    # (previously stats aggregated every user's answers).
+    from app.modules.deck.models import UserAnswer, UserCardMastery, DeckAttempt
     user_id = AuthService.get_user_id(request)
     c_ids = [c.id for c in cs]
-    stats_query = select(
-        UserAnswer.card_id,
-        func.count(UserAnswer.id).label("total"),
-        func.sum(func.cast(UserAnswer.is_correct, Integer)).label("correct")
-    ).where(UserAnswer.card_id.in_(c_ids)).group_by(UserAnswer.card_id)
-    stats_res = await db.execute(stats_query)
-    stats_map = {r.card_id: {"total": r.total, "correct": r.correct, "wrong": r.total - r.correct} for r in stats_res}
-    
-    mastery_query = select(UserCardMastery).where(
-        UserCardMastery.user_id == user_id, 
-        UserCardMastery.card_id.in_(c_ids)
-    )
-    mastery_res = await db.execute(mastery_query)
-    mastery_map = {m.card_id: m.is_ignored for m in mastery_res.scalars().all()}
+    stats_map = {}
+    mastery_map = {}
+    if c_ids and user_id:
+        stats_query = select(
+            UserAnswer.card_id,
+            func.count(UserAnswer.id).label("total"),
+            func.coalesce(func.sum(func.cast(UserAnswer.is_correct, Integer)), 0).label("correct")
+        ).join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id).where(
+            DeckAttempt.user_id == user_id,
+            UserAnswer.card_id.in_(c_ids),
+        ).group_by(UserAnswer.card_id)
+        stats_res = await db.execute(stats_query)
+        stats_map = {r.card_id: {"total": r.total, "correct": r.correct, "wrong": r.total - r.correct} for r in stats_res}
+
+        mastery_res = await db.execute(
+            select(UserCardMastery.card_id, UserCardMastery.is_ignored).where(
+                UserCardMastery.user_id == user_id,
+                UserCardMastery.card_id.in_(c_ids),
+            )
+        )
+        mastery_map = {row.card_id: row.is_ignored for row in mastery_res.all()}
     
     from .media_resolver import get_sso_server_url, resolve_card_dict
     sso_url = await get_sso_server_url(db)

@@ -2,6 +2,8 @@ from fastapi import APIRouter, Request, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 import asyncio
+import copy
+import time
 from app.core.db import get_db
 from app.modules.auth.services.auth_service import AuthService
 from app.modules.stats.services.analytics_service import AnalyticsService
@@ -9,6 +11,14 @@ from app.modules.deck.services.deck_service import DeckService
 from app.modules.stats.interface import StatsInterface
 
 router = APIRouter(tags=["Stats"])
+
+# Short per-user cache: Home/Decks/Layout overlap on dashboard/data, and the
+# payload aggregates many tables. 20s bounds staleness after mutations while
+# collapsing duplicate aggregate work. Keyed by user so personalized data is
+# never shared across users.
+_DASHBOARD_CACHE: dict[tuple, tuple[float, dict]] = {}
+_DASHBOARD_CACHE_TTL = 20.0
+_DASHBOARD_CACHE_MAX = 256
 
 @router.get("/stats/detailed")
 async def get_detailed_stats(request: Request, db: AsyncSession = Depends(get_db)):
@@ -80,7 +90,18 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
         tz_offset = int(tz_offset)
     except (ValueError, TypeError):
         tz_offset = 0
-    
+
+    cache_key = (user_id_int, bool(only_created), tz_offset, getattr(user, "role", None))
+    cached = _DASHBOARD_CACHE.get(cache_key)
+    if cached and (time.monotonic() - cached[0]) < _DASHBOARD_CACHE_TTL:
+        return copy.deepcopy(cached[1])
+
+    def _store_dashboard_cache(payload: dict) -> dict:
+        if len(_DASHBOARD_CACHE) >= _DASHBOARD_CACHE_MAX:
+            _DASHBOARD_CACHE.clear()
+        _DASHBOARD_CACHE[cache_key] = (time.monotonic(), copy.deepcopy(payload))
+        return payload
+
     from sqlalchemy import func, case, or_
     from sqlalchemy.orm import selectinload
     from app.modules.deck.models import FlashcardDeck, DeckAttempt, Flashcard, UserAnswer, DeckCollaborator, UserCardMastery, UserDeckSettings
@@ -88,31 +109,16 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
     from app.modules.gamification.interface import GamificationInterface
     from app.modules.notification.interface import NotificationInterface
     from app.modules.deck.utils import check_has_practice_setup
-    from app.modules.deck.services.deck_resolver import get_deck_card_counts_map, get_deck_card_ids, is_slave_deck
+    from app.modules.deck.services.deck_resolver import get_slave_progress_map, is_slave_deck
 
     async def enrich_slave_and_hierarchy(decks_list, counts_map, mastery_map):
         slave_decks = [d for d in decks_list if is_slave_deck(d)]
-        for sd in slave_decks:
-            s_card_ids = await get_deck_card_ids(db, sd)
-            counts_map[sd.id] = len(s_card_ids)
-            if s_card_ids:
-                m_res = await db.execute(
-                    select(
-                        func.count(UserCardMastery.id),
-                        func.sum(case((UserCardMastery.box_level >= 4, 1), else_=0)),
-                    ).where(
-                        UserCardMastery.user_id == user_id_int,
-                        UserCardMastery.card_id.in_(s_card_ids),
-                        or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
-                    )
-                )
-                m_row = m_res.first()
-                mastery_map[sd.id] = {
-                    "learned": int((m_row[0] if m_row else 0) or 0),
-                    "mastered": int((m_row[1] if m_row else 0) or 0),
-                }
-            else:
-                mastery_map[sd.id] = {"learned": 0, "mastered": 0}
+        # Bulk: static links in one query, dynamic slaves grouped by
+        # definition, and one mastery query for the union of card IDs.
+        progress_map = await get_slave_progress_map(db, slave_decks, user_id_int)
+        for deck_id, prog in progress_map.items():
+            counts_map[deck_id] = prog["total"]
+            mastery_map[deck_id] = {"learned": prog["learned"], "mastered": prog["mastered"]}
 
         all_ids = {d.id for d in decks_list}
         master_ids = {d.master_deck_id for d in slave_decks if d.master_deck_id}
@@ -224,10 +230,10 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
                 "slave_filter_json": getattr(q, "slave_filter_json", None),
             }
             created_decks_data.append(deck_dict)
-        return {
+        return _store_dashboard_cache({
             "created_decks": created_decks_data,
             "created_quizzes": created_decks_data
-        }
+        })
 
     # Subquery for flashcard study timestamp from mastery
     subq_mastery = select(
@@ -420,7 +426,7 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
         q, count = row
         discover_decks_data.append(format_deck_item(q, count))
 
-    return {
+    return _store_dashboard_cache({
         "user": {
             "id": user.id,
             "username": user.username,
@@ -439,4 +445,4 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
         "stats_summary": stats_summary,
         "notifications": notifications,
         "unread_count": unread_count
-    }
+    })
