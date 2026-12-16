@@ -838,6 +838,10 @@ export default function LearningInsightsModal({
 
   // Copy feedback
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [showMoreInsights, setShowMoreInsights] = useState(false);
+  useEffect(() => {
+    setShowMoreInsights(false);
+  }, [card?.id]);
 
   // Reorder state
   const [isReorderOpen, setIsReorderOpen] = useState<boolean>(false);
@@ -1501,49 +1505,81 @@ export default function LearningInsightsModal({
                   <div className="py-12 text-center text-slate-400 italic text-xs">
                     No insight columns configured for this card.
                   </div>
-                ) : (
-                  displayTabs.map((tab) => {
-                    const meta = getBoxMeta(tab.title, tab.id);
+                ) : (() => {
+                  const isPrimaryInsight = (tab: any) => {
+                    const norm = `${tab.id || ''} ${tab.title || ''}`.toLowerCase().replace(/_/g, ' ');
                     return (
-                      <div 
-                        key={tab.id} 
-                        className={cn(
-                          "p-4 sm:p-5 rounded-2xl border text-left relative group transition-all shadow-xs",
-                          meta.bgClass,
-                          meta.borderClass
-                        )}
-                      >
-                        <div className="flex items-center justify-between mb-3 border-b border-slate-150/60 dark:border-slate-800/80 pb-2">
-                          <span className={cn(
-                            "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border font-black text-[11px] uppercase tracking-wider shadow-2xs",
-                            meta.badgeClass
-                          )}>
-                            {meta.label}
-                          </span>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleCopyText(tab.id, tab.content)}
-                              className="w-7 h-7 rounded-lg bg-white/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center justify-center transition-all active:scale-90"
-                              title="Copy text"
-                            >
-                              {copiedId === tab.id ? <Check className="w-3.5 h-3.5 text-emerald-500 stroke-[3]" /> : <Copy className="w-3.5 h-3.5" />}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handlePlayTabAudio(card?.id, tab.id, tab.content)}
-                              className="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-200/50 dark:border-indigo-800/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center transition-all active:scale-90"
-                              title="Play pronunciation"
-                            >
-                              <Volume2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                        {renderFormattedInsight(tab.content, tab.id, tab.title)}
-                      </div>
+                      norm.includes('nghĩa') ||
+                      norm.includes('meaning') ||
+                      norm.includes('tóm tắt') ||
+                      norm.includes('ví dụ') ||
+                      norm.includes('example') ||
+                      norm.includes('bối cảnh') ||
+                      norm.includes('ngữ cảnh')
                     );
-                  })
-                )}
+                  };
+                  const primaryTabs = displayTabs.filter(isPrimaryInsight);
+                  const extraTabs = displayTabs.filter((t) => !isPrimaryInsight(t));
+                  const visibleTabs =
+                    primaryTabs.length > 0 && !showMoreInsights
+                      ? primaryTabs
+                      : displayTabs;
+
+                  return (
+                    <>
+                      {visibleTabs.map((tab) => {
+                        const meta = getBoxMeta(tab.title, tab.id);
+                        return (
+                          <div 
+                            key={tab.id} 
+                            className={cn(
+                              "p-4 sm:p-5 rounded-2xl border text-left relative group transition-all shadow-xs",
+                              meta.bgClass,
+                              meta.borderClass
+                            )}
+                          >
+                            <div className="flex items-center justify-between mb-3 border-b border-slate-150/60 dark:border-slate-800/80 pb-2">
+                              <span className={cn(
+                                "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg border font-black text-[11px] uppercase tracking-wider shadow-2xs",
+                                meta.badgeClass
+                              )}>
+                                {meta.label}
+                              </span>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyText(tab.id, tab.content)}
+                                  className="w-7 h-7 rounded-lg bg-white/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center justify-center transition-all active:scale-90"
+                                  title="Copy text"
+                                >
+                                  {copiedId === tab.id ? <Check className="w-3.5 h-3.5 text-emerald-500 stroke-[3]" /> : <Copy className="w-3.5 h-3.5" />}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handlePlayTabAudio(card?.id, tab.id, tab.content)}
+                                  className="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900 border border-indigo-200/50 dark:border-indigo-800/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center transition-all active:scale-90"
+                                  title="Play pronunciation"
+                                >
+                                  <Volume2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                            {renderFormattedInsight(tab.content, tab.id, tab.title)}
+                          </div>
+                        );
+                      })}
+                      {primaryTabs.length > 0 && extraTabs.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowMoreInsights((prev) => !prev)}
+                          className="w-full py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-98"
+                        >
+                          {showMoreInsights ? 'Hide Details' : `Show More (${extraTabs.length})`}
+                        </button>
+                      )}
+                    </>
+                  );
+                })()}
 
                 {/* Shortcut to note tab */}
                 <button
