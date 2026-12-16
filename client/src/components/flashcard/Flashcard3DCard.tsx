@@ -615,16 +615,16 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
                   <>
                     {/* Primary Back / Definition Content */}
                     {primaryBackText && (() => {
-                      const splitMarkerRegex = /<div[^>]*>(?=[\s\S]*?(?:CỤM TỪ|HỌ TỪ|TỪ ĐỒNG NGHĨA|TỪ TRÁI NGHĨA|PHÂN BIỆT|CẶP TỰ))/i;
-                      const match = primaryBackText.match(splitMarkerRegex);
-                      const hasExtra = Boolean(match && match.index !== undefined && match.index > 0);
-                      const mainPart = hasExtra && match && match.index !== undefined
-                        ? primaryBackText.slice(0, match.index)
+                      const showMoreRegex = /(?:\[showmore\]|<showmore>)([\s\S]*?)(?:\[\/showmore\]|<\/showmore>)/i;
+                      const match = primaryBackText.match(showMoreRegex);
+                      const hasExtra = Boolean(match);
+                      const mainPart = hasExtra
+                        ? primaryBackText.replace(showMoreRegex, '').trim()
                         : primaryBackText;
-                      const extraPart = hasExtra && match && match.index !== undefined
-                        ? primaryBackText.slice(match.index)
-                        : '';
-                      const renderedText = hasExtra && !showMoreBack ? mainPart : primaryBackText;
+                      const extraPart = hasExtra && match ? match[1].trim() : '';
+                      const renderedText = hasExtra
+                        ? (showMoreBack ? `${mainPart}\n${extraPart}` : mainPart)
+                        : primaryBackText;
 
                       return (
                         <>
