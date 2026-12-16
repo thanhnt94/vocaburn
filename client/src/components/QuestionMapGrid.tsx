@@ -68,6 +68,43 @@ interface QuestionMapGridProps {
   onSwitchGroup?: (col: string | null, val: string | null) => void
 }
 
+const MAP_VIRTUAL_THRESHOLD = 120
+const MAP_VIRTUAL_OVERSCAN_ROWS = 4
+
+function computeVirtualGridWindow(
+  totalItems: number,
+  scrollTop: number,
+  metrics: { cols: number; rowStride: number; viewportHeight: number }
+) {
+  if (totalItems <= MAP_VIRTUAL_THRESHOLD) {
+    return {
+      isVirtualized: false,
+      startIndex: 0,
+      endIndex: totalItems,
+      topPadPx: 0,
+      bottomPadPx: 0,
+    }
+  }
+  const cols = Math.max(1, metrics.cols || 4)
+  const rowStride = Math.max(24, metrics.rowStride || 52)
+  const viewportHeight = Math.max(200, metrics.viewportHeight || 560)
+  const totalRows = Math.ceil(totalItems / cols)
+  const maxScroll = Math.max(0, totalRows * rowStride - viewportHeight)
+  const clampedScroll = Math.max(0, Math.min(scrollTop, maxScroll))
+  const startRow = Math.max(0, Math.floor(clampedScroll / rowStride) - MAP_VIRTUAL_OVERSCAN_ROWS)
+  const endRow = Math.min(
+    totalRows,
+    Math.ceil((clampedScroll + viewportHeight) / rowStride) + MAP_VIRTUAL_OVERSCAN_ROWS
+  )
+  return {
+    isVirtualized: true,
+    startIndex: startRow * cols,
+    endIndex: Math.min(totalItems, endRow * cols),
+    topPadPx: startRow * rowStride,
+    bottomPadPx: Math.max(0, (totalRows - endRow) * rowStride),
+  }
+}
+
 export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
   questions,
   mainTab,
@@ -375,9 +412,105 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
     return categoryFilteredQuestions[categoryFilteredQuestions.length - 1].deckNumber
   }, [categoryFilteredQuestions])
 
-  // Automatically scroll to active card when map is viewed
+  const virtualScrollContainerRef = React.useRef<HTMLDivElement | null>(null)
+  const virtualGridRef = React.useRef<HTMLDivElement | null>(null)
+  const filteredQuestionsRef = React.useRef<any[]>([])
+  const virtualScrollRafRef = React.useRef<number | null>(null)
+  const [virtualGridNode, setVirtualGridNode] = React.useState<HTMLDivElement | null>(null)
+  const handleVirtualGridRef = React.useCallback((node: HTMLDivElement | null) => {
+    virtualGridRef.current = node
+    setVirtualGridNode(node)
+  }, [])
+  const [virtualScrollTop, setVirtualScrollTop] = React.useState(0)
+  const [virtualMetrics, setVirtualMetrics] = React.useState({
+    cols: 4,
+    rowStride: 52,
+    viewportHeight: 560,
+  })
+
+  const measureGridMetrics = React.useCallback(() => {
+    const container = virtualScrollContainerRef.current
+    const grid = virtualGridRef.current
+    if (!container || !grid) return
+    const computedCols = window
+      .getComputedStyle(grid)
+      .gridTemplateColumns.trim()
+      .split(/\s+/)
+      .filter(Boolean).length
+    const cols = Math.max(1, computedCols || 4)
+    const firstBtn = grid.querySelector('button')
+    const btnHeight = firstBtn ? firstBtn.getBoundingClientRect().height : 0
+    const rowStride = btnHeight > 16 ? Math.round(btnHeight + 6) : 52
+    const viewportHeight = Math.max(200, container.clientHeight || 560)
+    setVirtualMetrics((prev) =>
+      prev.cols === cols &&
+      Math.abs(prev.rowStride - rowStride) <= 1 &&
+      Math.abs(prev.viewportHeight - viewportHeight) <= 4
+        ? prev
+        : { cols, rowStride, viewportHeight }
+    )
+  }, [])
+
+  useEffect(() => {
+    const container = virtualScrollContainerRef.current
+    const grid = virtualGridNode || virtualGridRef.current
+    if (!container || !grid) return
+    measureGridMetrics()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => measureGridMetrics())
+    ro.observe(container)
+    ro.observe(grid)
+    return () => {
+      ro.disconnect()
+      if (virtualScrollRafRef.current !== null) {
+        cancelAnimationFrame(virtualScrollRafRef.current)
+        virtualScrollRafRef.current = null
+      }
+    }
+  }, [virtualGridNode, measureGridMetrics])
+
+  const handleVirtualScroll = React.useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const nextTop = e.currentTarget.scrollTop
+    if (virtualScrollRafRef.current !== null) {
+      cancelAnimationFrame(virtualScrollRafRef.current)
+    }
+    virtualScrollRafRef.current = requestAnimationFrame(() => {
+      virtualScrollRafRef.current = null
+      setVirtualScrollTop(nextTop)
+    })
+  }, [])
+
+  // Automatically scroll to active card ONLY when it is outside the visible viewport
   useEffect(() => {
     const timer = setTimeout(() => {
+      const container = virtualScrollContainerRef.current
+      const list = filteredQuestionsRef.current
+      if (container && list && list.length > MAP_VIRTUAL_THRESHOLD) {
+        const activePos = list.findIndex((item: any) => item.sessionIndex === currentIndex)
+        if (activePos === -1) return
+        const grid = virtualGridRef.current
+        const cols = grid
+          ? Math.max(
+              1,
+              window
+                .getComputedStyle(grid)
+                .gridTemplateColumns.trim()
+                .split(/\s+/)
+                .filter(Boolean).length || virtualMetrics.cols
+            )
+          : virtualMetrics.cols
+        const rowStride = virtualMetrics.rowStride || 52
+        const targetRow = Math.floor(activePos / cols)
+        const rowTop = targetRow * rowStride + 4
+        const rowBottom = rowTop + rowStride
+        const viewTop = container.scrollTop
+        const viewHeight = container.clientHeight || virtualMetrics.viewportHeight
+        if (rowTop < viewTop + 4 || rowBottom > viewTop + viewHeight - 4) {
+          const targetTop = Math.max(0, rowTop - viewHeight / 2 + rowStride / 2)
+          container.scrollTo({ top: targetTop, behavior: 'smooth' })
+        }
+        return
+      }
       if (activeCardRef.current) {
         activeCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
       }
@@ -756,7 +889,11 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
       </div>
 
       {/* ── Modern Flat Card Grid on Contrast Canvas ── */}
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 py-3 custom-scrollbar">
+      <div
+        ref={virtualScrollContainerRef}
+        onScroll={handleVirtualScroll}
+        className="flex-1 min-h-0 overflow-y-auto px-3 py-3 custom-scrollbar"
+      >
         {filteredQuestions.length === 0 ? (
           categoryFilteredQuestions.length === 0 && selectedGroupVal !== 'all' ? (
             <div className="py-12 flex flex-col items-center justify-center text-center p-4 gap-3 bg-indigo-50/50 rounded-2xl border border-indigo-100/80 my-4">
@@ -809,8 +946,23 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
             </div>
           )
         ) : (
-          <div className="grid grid-cols-5 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-4 2xl:grid-cols-5 gap-1.5 p-1 pb-6">
-            {filteredQuestions.map((item) => {
+          <div
+            ref={handleVirtualGridRef}
+            style={(() => {
+              const win = computeVirtualGridWindow(filteredQuestions.length, virtualScrollTop, virtualMetrics)
+              return win.isVirtualized
+                ? { paddingTop: `${win.topPadPx + 4}px`, paddingBottom: `${win.bottomPadPx + 24}px` }
+                : undefined
+            })()}
+            className="grid grid-cols-5 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-4 2xl:grid-cols-5 gap-1.5 p-1 pb-6"
+          >
+            {(() => {
+              filteredQuestionsRef.current = filteredQuestions
+              const win = computeVirtualGridWindow(filteredQuestions.length, virtualScrollTop, virtualMetrics)
+              return win.isVirtualized
+                ? filteredQuestions.slice(win.startIndex, win.endIndex)
+                : filteredQuestions
+            })().map((item) => {
               const i = item.sessionIndex
               const displayNum = item.deckNumber
               const q = item

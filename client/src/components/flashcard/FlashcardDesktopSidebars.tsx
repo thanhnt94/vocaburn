@@ -385,7 +385,7 @@ export const FlashcardDesktopRightAside: React.FC<{
   setIsMapOpen: (open: boolean) => void
   mobileMapFilterMode: any
   setMobileMapFilterMode: (mode: any) => void
-}> = ({
+}> = React.memo(({
   mainTab,
   renderPracticeStats,
   renderSessionStats,
@@ -427,4 +427,21 @@ export const FlashcardDesktopRightAside: React.FC<{
       </div>
     </aside>
   );
-};
+}, (prev, next) => {
+  if (prev.mainTab !== next.mainTab) return false
+  if (next.mainTab === 'practice') {
+    return (
+      prev.practiceAnswers === next.practiceAnswers &&
+      prev.currentIndex === next.currentIndex &&
+      prev.session === next.session &&
+      prev.renderPracticeStats === next.renderPracticeStats
+    )
+  }
+  return (
+    prev.session === next.session &&
+    prev.currentIndex === next.currentIndex &&
+    prev.sessionAnswers === next.sessionAnswers &&
+    prev.practiceAnswers === next.practiceAnswers &&
+    prev.mobileMapFilterMode === next.mobileMapFilterMode
+  )
+});
