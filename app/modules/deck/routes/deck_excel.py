@@ -337,6 +337,10 @@ async def import_update_deck(request: Request, deck_id: int, file: UploadFile = 
                 await db.execute(delete(Flashcard).where(Flashcard.id.in_(to_delete_ids)))
                 deleted_count = len(to_delete_ids)
                 
+        from app.modules.deck.services.deck_version import bump_deck_content_version
+        from app.modules.deck.routes.deck_schema import invalidate_sub_lesson_cache
+        await bump_deck_content_version(db, deck)
+        invalidate_sub_lesson_cache(deck_id)
         await db.commit()
         
         total_cards = len(existing_c_map) - deleted_count + added_count
@@ -446,6 +450,10 @@ async def import_text_update(request: Request, deck_id: int, data: dict, db: Asy
                 )
                 db.add(db_c)
                 
+        from app.modules.deck.services.deck_version import bump_deck_content_version
+        from app.modules.deck.routes.deck_schema import invalidate_sub_lesson_cache
+        await bump_deck_content_version(db, deck)
+        invalidate_sub_lesson_cache(deck_id)
         await db.commit()
         return {"status": "ok", "message": "Deck updated successfully."}
     except Exception as e:

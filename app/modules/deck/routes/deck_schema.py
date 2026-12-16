@@ -15,6 +15,10 @@ from app.modules.deck.schemas import DeckSchema, CardSchema
 from app.modules.deck.models import UserDeckSettings, FlashcardDeck, Flashcard
 from app.modules.deck.services.mcq_engine import MCQEngine
 from app.modules.deck.services.typing_engine import TypingEngine
+from app.modules.deck.services.deck_version import (
+    compute_deck_content_version,
+    bump_deck_content_version,
+)
 import json
 import re
 import os
@@ -25,9 +29,21 @@ from datetime import datetime, timezone, date, timedelta
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Deck Features"])
 
-# Lightweight TTL cache for deck available_columns discovery (avoids re-parsing thousands of JSON blobs)
+# Lightweight TTL cache for deck available_columns & sub-lesson groups (avoids re-parsing thousands of JSON blobs)
 _SUB_LESSON_COLS_CACHE: dict[tuple, tuple[float, list]] = {}
+_SUB_LESSON_GROUPS_CACHE: dict[tuple, tuple[float, list[tuple[str, tuple[int, ...]]]]] = {}
 _SUB_LESSON_COLS_TTL = 300.0  # 5 minutes
+
+
+def invalidate_sub_lesson_cache(deck_id: int | None = None) -> None:
+    if deck_id is None:
+        _SUB_LESSON_COLS_CACHE.clear()
+        _SUB_LESSON_GROUPS_CACHE.clear()
+        return
+    for cache_dict in (_SUB_LESSON_COLS_CACHE, _SUB_LESSON_GROUPS_CACHE):
+        stale = [k for k in cache_dict.keys() if k[0] == deck_id]
+        for k in stale:
+            cache_dict.pop(k, None)
 
 @router.get("/{deck_id}/columns-overview")
 async def get_deck_columns_overview(deck_id: int, db: AsyncSession = Depends(get_db)):
@@ -113,8 +129,9 @@ async def get_deck_sub_lessons(
     from app.modules.deck.services.deck_resolver import build_deck_cards_where, get_deck_card_count
     deck_where = build_deck_cards_where(deck)
 
-    # 1. Fast card count first (avoids loading all JSON blobs when cached or computing groups in SQL)
+    # 1. Fast card count & content version first (avoids loading all JSON blobs when cached)
     total_cards = await get_deck_card_count(db, deck)
+    deck_cv = await compute_deck_content_version(db, deck_id, deck)
 
     # 2. Extract practice_settings configuration
     practice_settings = deck.practice_settings or {}
@@ -156,8 +173,8 @@ async def get_deck_sub_lessons(
                 return (0, idx, col_lower)
         return (1, 0, col_lower)
 
-    # 3. Discover candidate columns (cached per deck + card count + config)
-    cache_key = (deck_id, total_cards, tuple(category_columns), str(configured_column or ""))
+    # 3. Discover candidate columns (cached per deck + content_version + config)
+    cache_key = (deck_id, deck_cv, tuple(category_columns), str(configured_column or ""))
     now_ts = time.monotonic()
     cached_entry = _SUB_LESSON_COLS_CACHE.get(cache_key)
     if cached_entry and (now_ts - cached_entry[0]) < _SUB_LESSON_COLS_TTL:
@@ -276,87 +293,98 @@ async def get_deck_sub_lessons(
     else:
         active_col = None
 
-    # 4. Compute groups & mastery progress directly in SQL (no Python loop over thousands of cards)
+    # 4. Compute static group -> card_ids mapping (cached per deck + cv + column), then aggregate user mastery in ~20ms
     groups = []
     if active_col and total_cards > 0:
-        if active_col == "question_type":
-            group_expr = func.coalesce(
-                func.nullif(func.trim(func.cast(Flashcard.question_type, String)), ""),
-                "__empty__"
-            )
+        group_cache_key = (deck_id, deck_cv, active_col)
+        now_ts_g = time.monotonic()
+        cached_groups_entry = _SUB_LESSON_GROUPS_CACHE.get(group_cache_key)
+
+        if cached_groups_entry and (now_ts_g - cached_groups_entry[0]) < _SUB_LESSON_COLS_TTL:
+            ordered_group_cards = cached_groups_entry[1]
         else:
-            safe_col = active_col.replace('"', '')
-            raw_json_val = func.json_extract(Flashcard.others, f'$."{safe_col}"')
-            group_expr = func.coalesce(
-                func.nullif(func.trim(func.cast(raw_json_val, String)), ""),
-                "__empty__"
+            if active_col == "question_type":
+                group_expr = func.coalesce(
+                    func.nullif(func.trim(func.cast(Flashcard.question_type, String)), ""),
+                    "__empty__"
+                )
+            else:
+                safe_col = active_col.replace('"', '')
+                raw_json_val = func.json_extract(Flashcard.others, f'$."{safe_col}"')
+                group_expr = func.coalesce(
+                    func.nullif(func.trim(func.cast(raw_json_val, String)), ""),
+                    "__empty__"
+                )
+
+            grp_rows = (await db.execute(select(Flashcard.id, group_expr).where(deck_where))).all()
+            grouped_ids: dict[str, list[int]] = {}
+            for cid, g_val in grp_rows:
+                g_key = str(g_val) if g_val is not None else "__empty__"
+                grouped_ids.setdefault(g_key, []).append(cid)
+
+            def natural_sort_key(s):
+                return [int(text) if text.isdigit() else text.lower() for text in re.split(r'(\d+)', s)]
+
+            non_empty_keys = sorted([k for k in grouped_ids.keys() if k != "__empty__"], key=lambda k: natural_sort_key(str(k)))
+            ordered_keys = non_empty_keys + (["__empty__"] if "__empty__" in grouped_ids else [])
+            ordered_group_cards = [(k, tuple(grouped_ids[k])) for k in ordered_keys]
+
+            if len(_SUB_LESSON_GROUPS_CACHE) >= 200:
+                _SUB_LESSON_GROUPS_CACHE.clear()
+            _SUB_LESSON_GROUPS_CACHE[group_cache_key] = (now_ts_g, ordered_group_cards)
+
+        mastery_by_card: dict[int, tuple] = {}
+        if user_id:
+            from app.modules.deck.models import DeckCardLink
+            from app.modules.deck.services.deck_resolver import is_static_slave
+            m_select = select(
+                UserCardMastery.card_id,
+                UserCardMastery.state,
+                UserCardMastery.box_level,
+                UserCardMastery.due,
+                UserCardMastery.last_review,
             )
+            if is_static_slave(deck):
+                m_stmt = m_select.join(
+                    DeckCardLink, DeckCardLink.card_id == UserCardMastery.card_id
+                ).where(
+                    DeckCardLink.deck_id == deck_id,
+                    UserCardMastery.user_id == user_id,
+                )
+            else:
+                m_stmt = m_select.join(
+                    Flashcard, UserCardMastery.card_id == Flashcard.id
+                ).where(
+                    UserCardMastery.user_id == user_id,
+                    Flashcard.deck_id == (deck.master_deck_id if getattr(deck, "master_deck_id", None) and getattr(deck, "deck_type", "") == "slave" else deck_id),
+                )
+            for row in (await db.execute(m_stmt)).all():
+                mastery_by_card[row[0]] = row
 
         now_utc = datetime.utcnow()
-        if user_id:
-            is_new_expr = or_(
-                UserCardMastery.id.is_(None),
-                and_(UserCardMastery.state == 0, UserCardMastery.last_review.is_(None))
-            )
-            is_mastered_expr = and_(
-                UserCardMastery.id.isnot(None),
-                not_(and_(UserCardMastery.state == 0, UserCardMastery.last_review.is_(None))),
-                or_(UserCardMastery.state == 2, UserCardMastery.box_level == 5)
-            )
-            is_due_expr = and_(
-                UserCardMastery.due.isnot(None),
-                UserCardMastery.due <= now_utc
-            )
+        for g_key, cids in ordered_group_cards:
+            g_total = len(cids)
+            if not user_id:
+                new_cnt = g_total
+                mastered_cnt = 0
+                due_cnt = 0
+            else:
+                new_cnt = 0
+                mastered_cnt = 0
+                due_cnt = 0
+                for cid in cids:
+                    m_row = mastery_by_card.get(cid)
+                    if m_row is None:
+                        new_cnt += 1
+                        continue
+                    _, m_state, m_box, m_due, m_last_rev = m_row
+                    if (m_state or 0) == 0 and m_last_rev is None:
+                        new_cnt += 1
+                    elif m_state == 2 or m_box == 5:
+                        mastered_cnt += 1
+                    if m_due is not None and m_due <= now_utc:
+                        due_cnt += 1
 
-            agg_q = (
-                select(
-                    group_expr.label("g_key"),
-                    func.count(Flashcard.id).label("total_cnt"),
-                    func.sum(case((is_new_expr, 1), else_=0)).label("new_cnt"),
-                    func.sum(case((is_mastered_expr, 1), else_=0)).label("mastered_cnt"),
-                    func.sum(case((is_due_expr, 1), else_=0)).label("due_cnt"),
-                )
-                .select_from(Flashcard)
-                .outerjoin(
-                    UserCardMastery,
-                    and_(
-                        UserCardMastery.card_id == Flashcard.id,
-                        UserCardMastery.user_id == user_id
-                    )
-                )
-                .where(deck_where)
-                .group_by(group_expr)
-            )
-        else:
-            agg_q = (
-                select(
-                    group_expr.label("g_key"),
-                    func.count(Flashcard.id).label("total_cnt"),
-                    func.count(Flashcard.id).label("new_cnt"),
-                    func.literal(0).label("mastered_cnt"),
-                    func.literal(0).label("due_cnt"),
-                )
-                .select_from(Flashcard)
-                .where(deck_where)
-                .group_by(group_expr)
-            )
-
-        agg_rows = (await db.execute(agg_q)).all()
-
-        def natural_sort_key(s):
-            return [int(text) if text.isdigit() else text.lower() for text in re.split(r'(\d+)', s)]
-
-        non_empty_rows = [r for r in agg_rows if r.g_key != "__empty__"]
-        empty_rows = [r for r in agg_rows if r.g_key == "__empty__"]
-        non_empty_rows.sort(key=lambda r: natural_sort_key(str(r.g_key)))
-        ordered_rows = non_empty_rows + empty_rows
-
-        for r in ordered_rows:
-            g_key = str(r.g_key)
-            g_total = int(r.total_cnt or 0)
-            new_cnt = int(r.new_cnt or 0)
-            mastered_cnt = int(r.mastered_cnt or 0)
-            due_cnt = int(r.due_cnt or 0)
             learning_cnt = max(0, g_total - new_cnt - mastered_cnt)
             pct = round((mastered_cnt / g_total) * 100) if g_total > 0 else 0
             display_name = g_key if g_key != "__empty__" else "(Uncategorized)"
@@ -502,6 +530,8 @@ async def add_deck_column(request: Request, deck_id: int, payload: dict, db: Asy
         deck.practice_settings["column_order"] = order
         
     flag_modified(deck, "practice_settings")
+    await bump_deck_content_version(db, deck)
+    invalidate_sub_lesson_cache(deck_id)
     await db.commit()
     return {"status": "ok", "column_name": col_name}
 
@@ -565,6 +595,8 @@ async def rename_deck_column(request: Request, deck_id: int, payload: dict, db: 
             c.others[new_name] = c.others.pop(old_name)
             flag_modified(c, "others")
             
+    await bump_deck_content_version(db, deck)
+    invalidate_sub_lesson_cache(deck_id)
     await db.commit()
     return {"status": "ok"}
 
@@ -616,6 +648,8 @@ async def delete_deck_column(request: Request, deck_id: int, payload: dict, db: 
             c.others.pop(col_name)
             flag_modified(c, "others")
             
+    await bump_deck_content_version(db, deck)
+    invalidate_sub_lesson_cache(deck_id)
     await db.commit()
     return {"status": "ok"}
 

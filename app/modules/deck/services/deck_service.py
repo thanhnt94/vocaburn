@@ -336,30 +336,44 @@ class DeckService:
             for did, cnt in learned_res.all():
                 learned_map[did] = cnt
 
-        for s_deck in slave_decks_list:
-            s_card_ids = await get_deck_card_ids(db, s_deck)
-            total_cards_map[s_deck.id] = len(s_card_ids)
-            if not s_card_ids:
-                due_reviews_map[s_deck.id] = 0
-                learned_map[s_deck.id] = 0
-                continue
-            due_cnt_res = await db.execute(
-                select(func.count(UserCardMastery.id)).where(
-                    UserCardMastery.card_id.in_(s_card_ids),
-                    UserCardMastery.user_id == user_id,
-                    or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
-                    UserCardMastery.due <= now_utc,
-                )
-            )
-            due_reviews_map[s_deck.id] = int(due_cnt_res.scalar() or 0)
-            learned_cnt_res = await db.execute(
-                select(func.count(UserCardMastery.id)).where(
-                    UserCardMastery.card_id.in_(s_card_ids),
-                    UserCardMastery.user_id == user_id,
-                    or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
-                )
-            )
-            learned_map[s_deck.id] = int(learned_cnt_res.scalar() or 0)
+        if slave_decks_list:
+            from app.modules.deck.models import DeckCardLink
+            from app.modules.deck.services.deck_resolver import is_static_slave, get_deck_card_ids
+            static_slaves = [sd for sd in slave_decks_list if is_static_slave(sd)]
+            dynamic_slaves = [sd for sd in slave_decks_list if not is_static_slave(sd)]
+            slave_cids_map: dict[int, set[int]] = {sd.id: set() for sd in slave_decks_list}
+            if static_slaves:
+                s_link_rows = (await db.execute(
+                    select(DeckCardLink.deck_id, DeckCardLink.card_id)
+                    .where(DeckCardLink.deck_id.in_([sd.id for sd in static_slaves]))
+                )).all()
+                for d_id, c_id in s_link_rows:
+                    slave_cids_map[d_id].add(c_id)
+            for ds in dynamic_slaves:
+                slave_cids_map[ds.id] = set(await get_deck_card_ids(db, ds))
+
+            all_slave_cids = set().union(*slave_cids_map.values())
+            slave_due_cids: set[int] = set()
+            slave_learned_cids: set[int] = set()
+            if all_slave_cids:
+                m_rows = (await db.execute(
+                    select(UserCardMastery.card_id, UserCardMastery.due)
+                    .where(
+                        UserCardMastery.card_id.in_(all_slave_cids),
+                        UserCardMastery.user_id == user_id,
+                        or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
+                    )
+                )).all()
+                for cid, due_dt in m_rows:
+                    slave_learned_cids.add(cid)
+                    if due_dt is not None and due_dt <= now_utc:
+                        slave_due_cids.add(cid)
+
+            for s_deck in slave_decks_list:
+                s_cids = slave_cids_map.get(s_deck.id, set())
+                total_cards_map[s_deck.id] = len(s_cids)
+                due_reviews_map[s_deck.id] = sum(1 for cid in s_cids if cid in slave_due_cids)
+                learned_map[s_deck.id] = sum(1 for cid in s_cids if cid in slave_learned_cids)
         
         decks_summary = []
         total_due_review = 0

@@ -475,6 +475,36 @@ export const FlashcardEditModal: React.FC<FlashcardEditModalProps> = ({
           : ''
       )
       setJsonError('')
+
+      // Lazy-load full back HTML & full others when editing from a formula-trimmed play session
+      if (!unresolvedCard.back && !unresolvedCard.explanation && flashcard.id) {
+        const targetId = flashcard.id;
+        axios.get(`/api/v1/deck/question/${targetId}`).then((res) => {
+          const full = res?.data;
+          if (!full || initializedCardIdRef.current !== targetId) return;
+          const unresolvedFull = unresolveDict(full);
+          const fullOthers = unresolveDict(
+            typeof unresolvedFull.others === 'string'
+              ? JSON.parse(unresolvedFull.others)
+              : (unresolvedFull.others || {})
+          );
+          setFormData((prev: any) => {
+            if (!prev || prev.id !== targetId) return prev;
+            const combinedOthers = { ...(prev.others || {}), ...fullOthers };
+            const customOnly: Record<string, any> = {};
+            for (const [k, v] of Object.entries(combinedOthers)) {
+              if (!STRUCTURED_KEYS.has(k)) customOnly[k] = v;
+            }
+            setCustomJsonText(Object.keys(customOnly).length > 0 ? JSON.stringify(customOnly, null, 2) : '');
+            return {
+              ...prev,
+              back: unresolvedFull.back || unresolvedFull.explanation || prev.back || '',
+              explanation: unresolvedFull.back || unresolvedFull.explanation || prev.explanation || '',
+              others: combinedOthers,
+            };
+          });
+        }).catch(() => {});
+      }
     }
   }, [isOpen, flashcard?.id])
 

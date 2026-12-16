@@ -3,7 +3,8 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import confetti from 'canvas-confetti'
 import axios from 'axios'
-import { normalizePlayCards } from '@/lib/cardNormalizer'
+import { normalizePlayCards, mergePlayStateIntoCards, filterCardsBySubLesson } from '@/lib/cardNormalizer'
+import { getCachedDeck, setCachedDeck } from '@/lib/deckCache'
 import {
   RotateCcw,
   RotateCw,
@@ -445,26 +446,84 @@ export default function HybridPlay() {
 
         const scopeParam = urlScope && urlScope !== 'all' ? `&scope=${encodeURIComponent(urlScope)}` : ''
         const subParam = urlSubCol && urlSubVal ? `&sub_col=${encodeURIComponent(urlSubCol)}&sub_val=${encodeURIComponent(urlSubVal)}` : ''
-        const [quizRes, settingsRes] = await Promise.all([
-          axios.get(`/api/v1/deck/${id}/play-data?mode=hybrid${scopeParam}${subParam}&include_distractors=true`, {
-            onDownloadProgress: (progressEvent) => {
-              if (progressEvent.total) {
-                const pct = Math.min(95, Math.round((progressEvent.loaded * 100) / progressEvent.total))
-                setLoadingProgress(pct)
-                const kb = Math.round(progressEvent.loaded / 1024)
-                const totalKb = Math.round(progressEvent.total / 1024)
-                setLoadingStatus(`Downloading batch drill cards (${kb} / ${totalKb} KB)...`)
-              } else {
-                const kb = Math.round(progressEvent.loaded / 1024)
-                const est = Math.min(92, Math.max(15, Math.round((progressEvent.loaded / (1.5 * 1024 * 1024)) * 100)))
-                setLoadingProgress(est)
-                setLoadingStatus(`Loading cards (${kb} KB)...`)
+        const canReadHybridCache = (!urlScope || urlScope === 'all') && Boolean(id)
+        const canWriteHybridCache = canReadHybridCache && !urlSubCol
+        const hybridCacheKey = `v1:deck:${id}:practice`
+
+        let quizRes: any = null
+        let settingsRes: any = null
+        let servedFromCache = false
+
+        if (canReadHybridCache) {
+          const cached = await getCachedDeck(hybridCacheKey)
+          if (!isMounted) return
+          if (cached && cached.content_version && Array.isArray(cached.data?.questions) && cached.data.questions.length > 0) {
+            try {
+              setLoadingProgress(40)
+              setLoadingStatus('Syncing study progress...')
+              const [stateRes, settRes] = await Promise.all([
+                axios.get(`/api/v1/deck/${id}/play-state`),
+                axios.get(`/api/v1/deck/${id}/practice-settings`).catch(() => ({ data: {} }))
+              ])
+              if (!isMounted) return
+              if (stateRes.data?.content_version && stateRes.data.content_version === cached.content_version) {
+                let mergedQuestions = mergePlayStateIntoCards(cached.data.questions, stateRes.data.mastery_map || {})
+                if (urlSubCol && urlSubVal) {
+                  mergedQuestions = filterCardsBySubLesson(mergedQuestions, urlSubCol, urlSubVal)
+                }
+                quizRes = {
+                  data: {
+                    ...cached.data,
+                    ...stateRes.data,
+                    questions: mergedQuestions,
+                  }
+                }
+                settingsRes = settRes
+                servedFromCache = true
               }
+            } catch {
+              // Fall back to full /play-data fetch
             }
-          }),
-          axios.get(`/api/v1/deck/${id}/practice-settings`).catch(() => ({ data: {} }))
-        ])
-        if (!isMounted) return
+          }
+        }
+
+        if (!servedFromCache) {
+          const fetched = await Promise.all([
+            axios.get(`/api/v1/deck/${id}/play-data?mode=hybrid${scopeParam}${subParam}&include_distractors=true`, {
+              onDownloadProgress: (progressEvent) => {
+                if (progressEvent.total) {
+                  const pct = Math.min(95, Math.round((progressEvent.loaded * 100) / progressEvent.total))
+                  setLoadingProgress(pct)
+                  const kb = Math.round(progressEvent.loaded / 1024)
+                  const totalKb = Math.round(progressEvent.total / 1024)
+                  setLoadingStatus(`Downloading batch drill cards (${kb} / ${totalKb} KB)...`)
+                } else {
+                  const kb = Math.round(progressEvent.loaded / 1024)
+                  const est = Math.min(92, Math.max(15, Math.round((progressEvent.loaded / (1.5 * 1024 * 1024)) * 100)))
+                  setLoadingProgress(est)
+                  setLoadingStatus(`Loading cards (${kb} KB)...`)
+                }
+              }
+            }),
+            axios.get(`/api/v1/deck/${id}/practice-settings`).catch(() => ({ data: {} }))
+          ])
+          if (!isMounted) return
+          quizRes = fetched[0]
+          settingsRes = fetched[1]
+
+          if (canWriteHybridCache && quizRes?.data?.content_version && Array.isArray(quizRes.data?.questions) && quizRes.data.questions.length > 0 && !quizRes.data?.pagination?.has_more) {
+            setCachedDeck({
+              key: hybridCacheKey,
+              deck_id: String(id),
+              content_version: quizRes.data.content_version,
+              cached_at: Date.now(),
+              data: {
+                ...quizRes.data,
+                questions: quizRes.data.questions || [],
+              }
+            })
+          }
+        }
 
         paginationRef.current = quizRes.data.pagination || null
         const questions: Question[] = normalizePlayCards(quizRes.data.questions || quizRes.data.cards || [])

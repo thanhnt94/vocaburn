@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 from app.modules.auth.services.auth_service import AuthService
 from app.modules.auth.services.user_settings_service import UserSettingsService
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, delete, func, Integer, or_, desc, case
+from sqlalchemy import select, delete, func, Integer, or_, desc, case, literal, String, cast
 from sqlalchemy.orm import selectinload
 from app.core.db import get_db
 from app.modules.deck.services.excel_service import ExcelDeckService
@@ -27,6 +27,7 @@ from app.modules.deck.utils import (
     resolve_effective_study_settings
 )
 from .play_utils import resolve_play_cards
+from app.modules.deck.services.deck_version import compute_deck_content_version
 import json
 import re
 import os
@@ -38,32 +39,6 @@ def format_utc_iso(dt):
         return None
     s = dt.isoformat()
     return s if (s.endswith("Z") or "+" in s) else f"{s}Z"
-
-
-async def compute_deck_content_version(db: AsyncSession, deck_id: int, deck) -> str:
-    """Compute a fast fingerprint of deck cards + settings so client IndexedDB auto-invalidates on any edit."""
-    from app.modules.deck.models import Flashcard
-    from app.modules.deck.services.deck_resolver import build_deck_cards_where
-    import orjson
-    where_clause = build_deck_cards_where(deck) if deck is not None else (Flashcard.deck_id == deck_id)
-    res = await db.execute(
-        select(
-            func.count(Flashcard.id),
-            func.coalesce(
-                func.sum(
-                    func.length(Flashcard.content)
-                    + func.length(func.coalesce(Flashcard.back, ""))
-                    + func.length(func.coalesce(Flashcard.others, ""))
-                ),
-                0
-            ),
-            func.coalesce(func.sum(func.coalesce(Flashcard.order_num, 0)), 0)
-        ).where(where_clause)
-    )
-    cnt, total_len, order_sum = res.one()
-    ps_bytes = len(orjson.dumps(deck.practice_settings or {})) if getattr(deck, "practice_settings", None) else 0
-    upd = int(deck.updated_at.timestamp()) if getattr(deck, "updated_at", None) else 0
-    return f"v2:{cnt}:{total_len}:{order_sum}:{ps_bytes}:{upd}"
 
 router = APIRouter(tags=["Deck Play"])
 
@@ -268,16 +243,25 @@ async def get_quick_play_data(request: Request, db: AsyncSession = Depends(get_d
             "user_all_time_time": 0
         }
         
-    # 2. Fetch all cards of these decks (resolving both standard/master and slave decks)
-    from app.modules.deck.models import Flashcard, FlashcardDeck
-    from app.modules.deck.services.deck_resolver import get_deck_cards, is_slave_deck
+    # 2. Fetch all cards of these decks (resolving both standard/master and slave decks in bulk)
+    from app.modules.deck.models import Flashcard, FlashcardDeck, DeckCardLink
+    from app.modules.deck.services.deck_resolver import get_deck_cards, is_slave_deck, is_static_slave, is_dynamic_slave
     deck_objs = (await db.execute(select(FlashcardDeck).where(FlashcardDeck.id.in_(deck_ids)))).scalars().all()
     reg_ids = [d.id for d in deck_objs if not is_slave_deck(d)]
+    static_slave_ids = [d.id for d in deck_objs if is_static_slave(d)]
+    dynamic_slaves = [d for d in deck_objs if is_dynamic_slave(d)]
     cards = []
     if reg_ids:
         card_res = await db.execute(select(Flashcard).where(Flashcard.deck_id.in_(reg_ids)))
         cards.extend(card_res.scalars().all())
-    for sd in [d for d in deck_objs if is_slave_deck(d)]:
+    if static_slave_ids:
+        linked_res = await db.execute(
+            select(Flashcard)
+            .join(DeckCardLink, DeckCardLink.card_id == Flashcard.id)
+            .where(DeckCardLink.deck_id.in_(static_slave_ids))
+        )
+        cards.extend(linked_res.scalars().all())
+    for sd in dynamic_slaves:
         cards.extend(await get_deck_cards(db, sd))
     # Deduplicate by card.id in case both master and slave are active
     seen_cids = set()
@@ -490,13 +474,45 @@ async def get_deck_play_data(
     if not deck:
         return JSONResponse(status_code=404, content={"error": "Deck not found"})
 
+    valid_sub_col = str(sub_col).strip() if (sub_col and isinstance(sub_col, str) and not hasattr(sub_col, 'default')) else None
+    valid_sub_val = str(sub_val).strip() if (sub_val is not None and isinstance(sub_val, (str, int, float)) and not hasattr(sub_val, 'default')) else None
+
     # Fetch cards directly via lightweight column projection (10x faster and 80% less memory than ORM hydration)
     from app.modules.deck.models import DeckCardLink
-    from app.modules.deck.services.deck_resolver import build_deck_cards_where, is_static_slave
+    from app.modules.deck.services.deck_resolver import build_deck_cards_where, is_static_slave, _json_path
+
+    # Omit redundant heavy `back` HTML (often 10-15MB on 5k-card decks) when deck uses a back formula
+    # and no active practice pair reads raw `back` directly.
+    deck_ps_check = deck.practice_settings if isinstance(deck.practice_settings, dict) else {}
+    col_formulas_check = deck_ps_check.get("column_formulas") if isinstance(deck_ps_check.get("column_formulas"), dict) else {}
+    back_formula_str = (
+        (col_formulas_check.get("back") if isinstance(col_formulas_check.get("back"), str) else "")
+        or (deck_ps_check.get("back_template") if isinstance(deck_ps_check.get("back_template"), str) else "")
+    ).strip()
+    has_back_formula = bool(back_formula_str)
+    needs_raw_back = "{{back}}" in back_formula_str.lower() or "{{explanation}}" in back_formula_str.lower()
+    if has_back_formula and not lightweight and not needs_raw_back:
+        pair_groups = [deck_ps_check.get("active_pairs") or []]
+        for mk in ("mcq", "typing", "listening", "hybrid", "listening_mcq", "listening_typing"):
+            m_cfg = deck_ps_check.get(mk)
+            if isinstance(m_cfg, dict):
+                pair_groups.append(m_cfg.get("active_pairs") or [])
+        for pairs in pair_groups:
+            for pr in pairs:
+                if not isinstance(pr, dict):
+                    continue
+                for pk in ("q", "a", "prompt_col", "answer_col"):
+                    pv = pr.get(pk)
+                    if pv in ("back", "explanation") or (isinstance(pv, list) and any(x in ("back", "explanation") for x in pv)):
+                        needs_raw_back = True
+                        break
+
+    skip_back_blob = bool(not lightweight and has_back_formula and not needs_raw_back)
+
     card_cols = (
         Flashcard.id,
         Flashcard.content,
-        Flashcard.back,
+        literal(None).label("back") if skip_back_blob else Flashcard.back,
         Flashcard.front_audio_content,
         Flashcard.back_audio_content,
         Flashcard.front_audio_url,
@@ -506,22 +522,54 @@ async def get_deck_play_data(
         Flashcard.others,
         Flashcard.formulas,
     )
+
+    # SQL-level sub-lesson pushdown when filtering a sub-lesson: build lightweight ID->index map first (~5ms)
+    sub_filter_clause = None
+    if valid_sub_col and valid_sub_val is not None:
+        if valid_sub_col in ("question_type", "front_audio_content", "back_audio_content", "front_audio_url", "back_audio_url", "front_img", "back_img"):
+            col_attr = getattr(Flashcard, valid_sub_col)
+            expr = func.coalesce(func.trim(cast(col_attr, String)), "")
+        else:
+            expr = func.coalesce(func.trim(cast(func.json_extract(Flashcard.others, _json_path(valid_sub_col)), String)), "")
+        if valid_sub_val == "__empty__":
+            sub_filter_clause = (expr == "")
+        else:
+            clean_sub = valid_sub_val.strip() if hasattr(valid_sub_val, "strip") else str(valid_sub_val or "").strip()
+            sub_filter_clause = (expr == clean_sub)
+
     if is_static_slave(deck):
+        if sub_filter_clause is not None:
+            idx_rows = (await db.execute(
+                select(Flashcard.id)
+                .join(DeckCardLink, DeckCardLink.card_id == Flashcard.id)
+                .where(DeckCardLink.deck_id == deck_id)
+                .order_by(func.coalesce(DeckCardLink.order_num, 2147483647).asc(), DeckCardLink.id.asc())
+            )).all()
+            card_original_index_map = {r[0]: idx + 1 for idx, r in enumerate(idx_rows)}
         card_stmt = (
             select(*card_cols)
             .join(DeckCardLink, DeckCardLink.card_id == Flashcard.id)
-            .where(DeckCardLink.deck_id == deck_id)
+            .where(DeckCardLink.deck_id == deck_id, *([sub_filter_clause] if sub_filter_clause is not None else []))
             .order_by(func.coalesce(DeckCardLink.order_num, 2147483647).asc(), DeckCardLink.id.asc())
         )
     else:
+        base_where = build_deck_cards_where(deck)
+        if sub_filter_clause is not None:
+            idx_rows = (await db.execute(
+                select(Flashcard.id)
+                .where(base_where)
+                .order_by(func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc())
+            )).all()
+            card_original_index_map = {r[0]: idx + 1 for idx, r in enumerate(idx_rows)}
         card_stmt = (
             select(*card_cols)
-            .where(build_deck_cards_where(deck))
+            .where(base_where, *([sub_filter_clause] if sub_filter_clause is not None else []))
             .order_by(func.coalesce(Flashcard.order_num, 2147483647).asc(), Flashcard.id.asc())
         )
     card_res = await db.execute(card_stmt)
     deck_cards = list(card_res.all())
-    card_original_index_map = {c.id: idx + 1 for idx, c in enumerate(deck_cards)}
+    if sub_filter_clause is None:
+        card_original_index_map = {c.id: idx + 1 for idx, c in enumerate(deck_cards)}
 
     is_collaborator = False
     is_admin = False
@@ -540,8 +588,7 @@ async def get_deck_play_data(
     if not deck.is_public and deck.creator_id != user_id and user_id != 1 and not is_collaborator and not is_admin:
         return JSONResponse(status_code=403, content={"error": "This is a private deck"})
 
-    valid_sub_col = str(sub_col).strip() if (sub_col and isinstance(sub_col, str) and not hasattr(sub_col, 'default')) else None
-    valid_sub_val = str(sub_val).strip() if (sub_val is not None and isinstance(sub_val, (str, int, float)) and not hasattr(sub_val, 'default')) else None
+    # valid_sub_col / valid_sub_val already parsed above before SQL query
 
     if lightweight:
         source_cards = deck_cards
@@ -853,10 +900,21 @@ async def get_deck_play_data(
     # Generate lightweight distractor pool across entire deck if practice, hybrid, or requested
     distractor_pool = []
     if is_practice or mode in ("mcq", "listening", "hybrid", "drill") or include_distractors:
-        all_deck_cards = deck_cards
         import random
-        sample_size = min(len(all_deck_cards), 150)
-        sampled_cands = random.sample(all_deck_cards, sample_size) if len(all_deck_cards) > sample_size else all_deck_cards
+        if sub_filter_clause is not None and 'idx_rows' in locals() and len(idx_rows) > len(deck_cards):
+            all_ids = [r[0] for r in idx_rows]
+            sample_ids = random.sample(all_ids, min(len(all_ids), 150))
+            d_stmt = select(
+                Flashcard.id,
+                Flashcard.content,
+                literal(None).label("back") if skip_back_blob else Flashcard.back,
+                Flashcard.others,
+            ).where(Flashcard.id.in_(sample_ids))
+            sampled_cands = (await db.execute(d_stmt)).all()
+        else:
+            all_deck_cards = deck_cards
+            sample_size = min(len(all_deck_cards), 150)
+            sampled_cands = random.sample(all_deck_cards, sample_size) if len(all_deck_cards) > sample_size else all_deck_cards
         for sc in sampled_cands:
             sc_others = clean_card_others(sc.others) if isinstance(sc.others, dict) else {}
             distractor_pool.append({

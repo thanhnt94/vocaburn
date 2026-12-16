@@ -12,7 +12,7 @@ import { playCorrectSound, playIncorrectSound, speakWithEdgeTTS, cancelAllAudio,
 import { triggerHaptic } from '@/lib/haptic'
 import { parseBBCodeToHtml } from '@/lib/text'
 import { compileGrammarBackFormula } from '@/lib/grammar-formula'
-import { normalizePlayCards, mergePlayStateIntoCards } from '@/lib/cardNormalizer'
+import { normalizePlayCards, mergePlayStateIntoCards, filterCardsBySubLesson } from '@/lib/cardNormalizer'
 import { getCachedDeck, setCachedDeck, invalidateDeckCache } from '@/lib/deckCache'
 import {
   parseUTCDate,
@@ -1161,11 +1161,12 @@ export default function FlashcardPlay() {
           });
 
       let quizRes: any, nextCardRes: any;
-      const canUseDeckCache = !isPractice && !isSpecialDeck && !subCol && Boolean(id);
-      const fullCacheKey = `v1:deck:${id}:mode:${effectiveMode}`;
+      const canReadDeckCache = !isPractice && !isSpecialDeck && Boolean(id);
+      const canWriteFullDeckCache = canReadDeckCache && !subCol;
+      const fullCacheKey = `v1:deck:${id}:cards`;
 
       let servedFromCache = false;
-      if (canUseDeckCache && !forceRefresh) {
+      if (canReadDeckCache && !forceRefresh) {
         const cached = await getCachedDeck(fullCacheKey);
         if (seq !== fetchSeqRef.current) return;
         if (cached && cached.content_version && Array.isArray(cached.data?.questions) && cached.data.questions.length > 0) {
@@ -1178,7 +1179,10 @@ export default function FlashcardPlay() {
             ]);
             if (seq !== fetchSeqRef.current) return;
             if (stateRes.data?.content_version && stateRes.data.content_version === cached.content_version) {
-              const mergedQuestions = mergePlayStateIntoCards(cached.data.questions, stateRes.data.mastery_map || {});
+              let mergedQuestions = mergePlayStateIntoCards(cached.data.questions, stateRes.data.mastery_map || {});
+              if (subCol && subVal !== null) {
+                mergedQuestions = filterCardsBySubLesson(mergedQuestions, subCol, subVal);
+              }
               quizRes = {
                 data: {
                   ...cached.data,
@@ -1245,7 +1249,7 @@ export default function FlashcardPlay() {
       paginationRef.current = quizRes.data?.pagination || null;
       let questions = normalizePlayCards(quizRes.data.questions || quizRes.data.cards || []);
 
-      if (!servedFromCache && canUseDeckCache && quizRes.data?.content_version && questions.length > 0) {
+      if (!servedFromCache && canWriteFullDeckCache && quizRes.data?.content_version && questions.length > 0) {
         setCachedDeck({
           key: fullCacheKey,
           deck_id: String(id),

@@ -12,6 +12,8 @@ from app.modules.auth.services.auth_service import AuthService
 from app.modules.deck.services.excel_service import ExcelDeckService
 from app.modules.deck.services.deck_service import DeckService
 from app.modules.deck.services.deck_resolver import build_deck_cards_where, is_slave_deck, is_static_slave
+from app.modules.deck.services.deck_version import bump_deck_content_version
+from app.modules.deck.routes.deck_schema import invalidate_sub_lesson_cache
 from app.modules.deck.services.ai_service import ai_service
 from app.modules.deck.schemas import (
     DeckSchema,
@@ -690,6 +692,8 @@ async def update_deck(request: Request, deck_id: int, data: dict, db: AsyncSessi
             if modified_user_sett:
                 flag_modified(creator_user_sett, "settings")
     
+    await bump_deck_content_version(db, deck)
+    invalidate_sub_lesson_cache(deck_id)
     await db.commit()
     return {"status": "ok"}
 
@@ -833,6 +837,8 @@ async def create_card(request: Request, deck_id: int, data: dict, db: AsyncSessi
         others=data.get("others") or {}
     )
     db.add(db_c)
+    await bump_deck_content_version(db, deck)
+    invalidate_sub_lesson_cache(deck_id)
     await db.commit()
     await db.refresh(db_c)
     
@@ -910,6 +916,8 @@ async def update_card(request: Request, card_id: int, data: dict, db: AsyncSessi
         from sqlalchemy.orm.attributes import flag_modified
         flag_modified(card, "others")
     
+    await bump_deck_content_version(db, card.deck_id)
+    invalidate_sub_lesson_cache(card.deck_id)
     await db.commit()
     return {"status": "ok"}
 
@@ -933,11 +941,16 @@ async def delete_card(request: Request, card_id: int, db: AsyncSession = Depends
         await db.execute(delete(ContributionLike).where(ContributionLike.contribution_id.in_(contrib_ids)))
         await db.execute(delete(CardContribution).where(CardContribution.card_id == card_id))
 
+    card_deck_res = await db.execute(select(Flashcard.deck_id).where(Flashcard.id == card_id))
+    target_deck_id = card_deck_res.scalar_one_or_none()
     await db.execute(delete(UserCardMastery).where(UserCardMastery.card_id == card_id))
     await db.execute(delete(UserPracticeStats).where(UserPracticeStats.card_id == card_id))
     await db.execute(delete(UserCardNote).where(UserCardNote.card_id == card_id))
     await db.execute(delete(UserAnswer).where(UserAnswer.card_id == card_id))
     await db.execute(delete(Flashcard).where(Flashcard.id == card_id))
+    if target_deck_id:
+        await bump_deck_content_version(db, target_deck_id)
+        invalidate_sub_lesson_cache(target_deck_id)
     await db.commit()
     return {"status": "ok"}
 
@@ -986,7 +999,9 @@ async def delete_duplicates(request: Request, deck_id: int, db: AsyncSession = D
     await db.execute(delete(UserAnswer).where(UserAnswer.card_id.in_(duplicates)))
     await db.execute(delete(Flashcard).where(Flashcard.id.in_(duplicates)))
     
-    # Update deck item count if possible, but it's okay it can recount later
+    # Update deck item count / version
+    await bump_deck_content_version(db, deck)
+    invalidate_sub_lesson_cache(deck_id)
     await db.commit()
     
     return {"status": "ok", "deleted_count": len(duplicates)}
@@ -1024,32 +1039,45 @@ async def list_master_slaves_endpoint(
     slaves = slaves_res.scalars().all()
     now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
 
+    static_slaves = [s for s in slaves if is_static_slave(s)]
+    dynamic_slaves = [s for s in slaves if not is_static_slave(s)]
+
+    slave_card_ids_map: dict[int, set[int]] = {s.id: set() for s in slaves}
+    if static_slaves:
+        static_ids = [s.id for s in static_slaves]
+        link_rows = (await db.execute(
+            select(DeckCardLink.deck_id, DeckCardLink.card_id).where(DeckCardLink.deck_id.in_(static_ids))
+        )).all()
+        for d_id, c_id in link_rows:
+            slave_card_ids_map[d_id].add(c_id)
+    for ds in dynamic_slaves:
+        c_rows = (await db.execute(select(Flashcard.id).where(build_deck_cards_where(ds)))).scalars().all()
+        slave_card_ids_map[ds.id] = set(c_rows)
+
+    all_slave_cids = set().union(*slave_card_ids_map.values()) if slaves else set()
+    mastered_card_ids: set[int] = set()
+    due_card_ids: set[int] = set()
+    if user_id and all_slave_cids:
+        m_rows = (await db.execute(
+            select(UserCardMastery.card_id, UserCardMastery.box_level, UserCardMastery.state, UserCardMastery.due)
+            .where(
+                UserCardMastery.user_id == user_id,
+                UserCardMastery.card_id.in_(all_slave_cids),
+                or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
+            )
+        )).all()
+        for cid, box_lvl, state, due_dt in m_rows:
+            if box_lvl == 5:
+                mastered_card_ids.add(cid)
+            if (state or 0) > 0 and due_dt is not None and due_dt <= now_utc:
+                due_card_ids.add(cid)
+
     slave_items = []
     for s in slaves:
-        cards_where = build_deck_cards_where(s)
-        c_count = (await db.execute(select(func.count(Flashcard.id)).where(cards_where))).scalar() or 0
-
-        mastered_count = 0
-        due_count = 0
-        if user_id and c_count > 0:
-            card_id_subq = select(Flashcard.id).where(cards_where)
-            mastered_count = (await db.execute(
-                select(func.count(UserCardMastery.id)).where(
-                    UserCardMastery.user_id == user_id,
-                    UserCardMastery.card_id.in_(card_id_subq),
-                    UserCardMastery.box_level == 5,
-                    or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
-                )
-            )).scalar() or 0
-            due_count = (await db.execute(
-                select(func.count(UserCardMastery.id)).where(
-                    UserCardMastery.user_id == user_id,
-                    UserCardMastery.card_id.in_(card_id_subq),
-                    UserCardMastery.state > 0,
-                    UserCardMastery.due <= now_utc,
-                    or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
-                )
-            )).scalar() or 0
+        s_cids = slave_card_ids_map.get(s.id, set())
+        c_count = len(s_cids)
+        mastered_count = sum(1 for cid in s_cids if cid in mastered_card_ids) if user_id and c_count else 0
+        due_count = sum(1 for cid in s_cids if cid in due_card_ids) if user_id and c_count else 0
 
         slave_items.append({
             "id": s.id,

@@ -206,60 +206,91 @@ async def get_roadmap_decks(request: Request, db: AsyncSession = Depends(get_db)
             )
             previewed_map = {row[0]: row[1] for row in previewed_res.all()}
 
-        for sd in slave_active_decks:
-            s_cids = await get_deck_card_ids(db, sd)
-            total_map[sd.id] = len(s_cids)
-            if not s_cids:
-                continue
-            reviewed_map[sd.id] = int((await db.scalar(
-                select(func.count(UserCardMastery.id)).where(
-                    UserCardMastery.card_id.in_(s_cids),
-                    UserCardMastery.user_id == user_id,
-                    UserCardMastery.state > 0,
-                    UserCardMastery.last_review.isnot(None),
-                    or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
-                )
-            )) or 0)
-            due_recall_map[sd.id] = int((await db.scalar(
-                select(func.count(UserCardMastery.id)).where(
-                    UserCardMastery.card_id.in_(s_cids),
-                    UserCardMastery.user_id == user_id,
-                    UserCardMastery.state > 0,
-                    UserCardMastery.last_review.isnot(None),
-                    UserCardMastery.due <= now_naive,
-                    or_(UserCardMastery.is_ignored == False, UserCardMastery.is_ignored.is_(None)),
-                )
-            )) or 0)
-            reinforced_map[sd.id] = int((await db.scalar(
-                select(func.count(func.distinct(UserPracticeStats.card_id))).where(
-                    UserPracticeStats.card_id.in_(s_cids),
-                    UserPracticeStats.user_id == user_id,
-                    UserPracticeStats.practice_mode == 'hybrid_drill',
-                    UserPracticeStats.card_id.not_in(reviewed_card_sub),
-                )
-            )) or 0)
-            practiced_map[sd.id] = int((await db.scalar(
-                select(func.count(func.distinct(UserPracticeStats.card_id))).where(
-                    UserPracticeStats.card_id.in_(s_cids),
-                    UserPracticeStats.user_id == user_id,
-                    UserPracticeStats.practice_mode != 'hybrid_drill',
-                    UserPracticeStats.card_id.not_in(reviewed_card_sub),
-                    UserPracticeStats.card_id.not_in(hybrid_card_sub),
-                )
-            )) or 0)
-            previewed_map[sd.id] = int((await db.scalar(
-                select(func.count(func.distinct(Flashcard.id)))
-                .outerjoin(UserCardMastery, and_(UserCardMastery.card_id == Flashcard.id, UserCardMastery.user_id == user_id))
-                .where(
-                    Flashcard.id.in_(s_cids),
-                    or_(
-                        UserCardMastery.last_answered.isnot(None),
-                        Flashcard.id.in_(skim_sub),
-                    ),
-                    Flashcard.id.not_in(reviewed_card_sub),
-                    Flashcard.id.not_in(any_practice_sub),
-                )
-            )) or 0)
+        if slave_active_decks:
+            from app.modules.deck.models import DeckCardLink
+            from app.modules.deck.services.deck_resolver import is_static_slave
+            static_slaves = [sd for sd in slave_active_decks if is_static_slave(sd)]
+            dynamic_slaves = [sd for sd in slave_active_decks if not is_static_slave(sd)]
+            slave_cids_map: dict[int, set[int]] = {sd.id: set() for sd in slave_active_decks}
+            if static_slaves:
+                s_links = (await db.execute(
+                    select(DeckCardLink.deck_id, DeckCardLink.card_id)
+                    .where(DeckCardLink.deck_id.in_([sd.id for sd in static_slaves]))
+                )).all()
+                for d_id, c_id in s_links:
+                    slave_cids_map[d_id].add(c_id)
+            for ds in dynamic_slaves:
+                slave_cids_map[ds.id] = set(await get_deck_card_ids(db, ds))
+
+            all_slave_cids = set().union(*slave_cids_map.values())
+            if all_slave_cids:
+                m_rows = (await db.execute(
+                    select(
+                        UserCardMastery.card_id,
+                        UserCardMastery.state,
+                        UserCardMastery.last_review,
+                        UserCardMastery.due,
+                        UserCardMastery.last_answered,
+                        UserCardMastery.is_ignored,
+                    ).where(
+                        UserCardMastery.card_id.in_(all_slave_cids),
+                        UserCardMastery.user_id == user_id,
+                    )
+                )).all()
+                p_rows = (await db.execute(
+                    select(UserPracticeStats.card_id, UserPracticeStats.practice_mode)
+                    .where(
+                        UserPracticeStats.card_id.in_(all_slave_cids),
+                        UserPracticeStats.user_id == user_id,
+                    )
+                )).all()
+                skim_cids = set((await db.execute(
+                    select(UserAnswer.card_id)
+                    .join(DeckAttempt, UserAnswer.attempt_id == DeckAttempt.id)
+                    .where(
+                        DeckAttempt.user_id == user_id,
+                        DeckAttempt.mode.in_(["speed_skim", "skim", "flip"]),
+                        UserAnswer.card_id.in_(all_slave_cids),
+                    )
+                )).scalars().all())
+
+                reviewed_cids: set[int] = set()
+                due_recall_cids: set[int] = set()
+                answered_cids: set[int] = set()
+                for cid, st, lrev, due_dt, lans, ign in m_rows:
+                    if lans is not None:
+                        answered_cids.add(cid)
+                    is_rev = (not ign) and (st or 0) > 0 and lrev is not None
+                    if is_rev:
+                        reviewed_cids.add(cid)
+                        if due_dt is not None and due_dt <= now_naive:
+                            due_recall_cids.add(cid)
+
+                hybrid_cids: set[int] = set()
+                other_practice_cids: set[int] = set()
+                any_practice_cids: set[int] = set()
+                for cid, pmode in p_rows:
+                    any_practice_cids.add(cid)
+                    if pmode == "hybrid_drill":
+                        hybrid_cids.add(cid)
+                    else:
+                        other_practice_cids.add(cid)
+
+                reinforced_cids = hybrid_cids - reviewed_cids
+                practiced_cids = other_practice_cids - reviewed_cids - hybrid_cids
+                previewed_cids = (answered_cids | skim_cids) - reviewed_cids - any_practice_cids
+
+                for sd in slave_active_decks:
+                    s_cids = slave_cids_map[sd.id]
+                    total_map[sd.id] = len(s_cids)
+                    reviewed_map[sd.id] = sum(1 for cid in s_cids if cid in reviewed_cids)
+                    due_recall_map[sd.id] = sum(1 for cid in s_cids if cid in due_recall_cids)
+                    reinforced_map[sd.id] = sum(1 for cid in s_cids if cid in reinforced_cids)
+                    practiced_map[sd.id] = sum(1 for cid in s_cids if cid in practiced_cids)
+                    previewed_map[sd.id] = sum(1 for cid in s_cids if cid in previewed_cids)
+            else:
+                for sd in slave_active_decks:
+                    total_map[sd.id] = 0
 
         for deck in decks:
             u_sett = user_setts_map.get(deck.id, {})

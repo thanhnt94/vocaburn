@@ -280,6 +280,10 @@ async def save_practice_settings(request: Request, deck_id: int, payload: dict, 
 
         deck.practice_settings = merged
         flag_modified(deck, "practice_settings")
+        from app.modules.deck.services.deck_version import bump_deck_content_version
+        from app.modules.deck.routes.deck_schema import invalidate_sub_lesson_cache
+        await bump_deck_content_version(db, deck)
+        invalidate_sub_lesson_cache(deck_id)
         
         # When creator updates deck study defaults, clear any conflicting overrides in their UserDeckSettings
         from app.modules.deck.utils import STUDY_SETTINGS_KEYS

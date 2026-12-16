@@ -10,7 +10,8 @@ import { QuitSessionModal } from '@/components/flashcard/QuitSessionModal'
 import { ImageZoomOverlay } from '@/components/flashcard/ImageZoomOverlay'
 import { resolveMediaUrl } from '@/components/common/MediaUrlInput'
 import axios from 'axios'
-import { normalizePlayCards } from '@/lib/cardNormalizer'
+import { normalizePlayCards, mergePlayStateIntoCards, filterCardsBySubLesson } from '@/lib/cardNormalizer'
+import { getCachedDeck, setCachedDeck } from '@/lib/deckCache'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
@@ -1490,65 +1491,123 @@ export default function PracticePlay() {
       let knownTotalBytes = 0
       let knownTotalCards = 0
 
-      let results: any[]
-      try {
-        const fetchPromises: Promise<any>[] = [
-          axios.get(playDataUrl, {
-            onDownloadProgress: (progressEvent) => {
-              const xhr = progressEvent.event?.target
-              if (!knownTotalBytes && xhr && typeof xhr.getResponseHeader === 'function') {
-                const headerBytes = xhr.getResponseHeader('x-total-bytes') || xhr.getResponseHeader('content-length')
-                if (headerBytes) knownTotalBytes = parseInt(headerBytes, 10)
-                const headerCards = xhr.getResponseHeader('x-total-cards')
-                if (headerCards) knownTotalCards = parseInt(headerCards, 10)
-              }
+      const canReadPracticeCache = isPractice && !isFolder && !isRoadmapTestMode && id !== 'quick' && (!effectiveScope || effectiveScope === 'all') && Boolean(id);
+      const canWriteFullPracticeCache = canReadPracticeCache && !subCol;
+      const practiceCacheKey = `v1:deck:${id}:practice`;
 
-              const effectiveTotal = progressEvent.total || knownTotalBytes
-
-              if (effectiveTotal > 0) {
-                const pct = Math.min(99, Math.max(5, Math.round((progressEvent.loaded * 100) / effectiveTotal)))
-                currentProgress = pct
-                setLoadingProgress(pct)
-                const mbLoaded = (progressEvent.loaded / (1024 * 1024)).toFixed(1)
-                const mbTotal = (effectiveTotal / (1024 * 1024)).toFixed(1)
-                if (knownTotalCards > 0) {
-                  const cardsLoaded = Math.min(knownTotalCards, Math.round((progressEvent.loaded / effectiveTotal) * knownTotalCards))
-                  setLoadingStatus(`Loading cards: ${cardsLoaded.toLocaleString()} / ${knownTotalCards.toLocaleString()} (${pct}%)...`)
-                } else {
-                  setLoadingStatus(`Downloading deck: ${mbLoaded} / ${mbTotal} MB (${pct}%)...`)
-                }
-              } else {
-                const mbLoaded = (progressEvent.loaded / (1024 * 1024)).toFixed(1)
-                const estPct = Math.min(95, Math.max(8, Math.round((progressEvent.loaded / (12 * 1024 * 1024)) * 100)))
-                currentProgress = estPct
-                setLoadingProgress(estPct)
-                setLoadingStatus(`Downloading cards (${mbLoaded} MB)...`)
+      let results: any[] = [];
+      let servedFromCache = false;
+      if (canReadPracticeCache) {
+        const cached = await getCachedDeck(practiceCacheKey);
+        if (cached && cached.content_version && Array.isArray(cached.data?.questions) && cached.data.questions.length > 0) {
+          try {
+            setLoadingProgress(40);
+            setLoadingStatus('Syncing practice progress...');
+            const [stateRes, settingsRes] = await Promise.all([
+              axios.get(`/api/v1/deck/${id}/play-state`),
+              axios.get(`/api/v1/deck/${id}/practice-settings`).catch(e => {
+                console.error("Failed to load practice settings", e)
+                return { data: null }
+              })
+            ]);
+            if (stateRes.data?.content_version && stateRes.data.content_version === cached.content_version) {
+              let mergedQuestions = mergePlayStateIntoCards(cached.data.questions, stateRes.data.mastery_map || {});
+              if (subCol && subVal !== null) {
+                mergedQuestions = filterCardsBySubLesson(mergedQuestions, subCol, subVal);
               }
+              results = [
+                {
+                  data: {
+                    ...cached.data,
+                    ...stateRes.data,
+                    questions: mergedQuestions,
+                  }
+                },
+                settingsRes,
+                { data: [] },
+                { data: null }
+              ];
+              servedFromCache = true;
             }
-          })
-        ]
-
-        if (isPractice) {
-          fetchPromises.push(
-            isFolder
-              ? Promise.resolve({ data: null })
-              : axios.get(`/api/v1/deck/${id}/practice-settings`).catch(e => {
-                  console.error("Failed to load practice settings", e)
-                  return { data: null }
-                })
-          )
-          fetchPromises.push(Promise.resolve({ data: [] }))
-          fetchPromises.push(Promise.resolve({ data: null }))
+          } catch {
+            // Fall back to full /play-data fetch if /play-state fails
+          }
         }
+      }
 
-        results = await Promise.all(fetchPromises)
-      } finally {
-        // Real progress tracking — no fake timer to clear
+      if (!servedFromCache) {
+        try {
+          const fetchPromises: Promise<any>[] = [
+            axios.get(playDataUrl, {
+              onDownloadProgress: (progressEvent) => {
+                const xhr = progressEvent.event?.target
+                if (!knownTotalBytes && xhr && typeof xhr.getResponseHeader === 'function') {
+                  const headerBytes = xhr.getResponseHeader('x-total-bytes') || xhr.getResponseHeader('content-length')
+                  if (headerBytes) knownTotalBytes = parseInt(headerBytes, 10)
+                  const headerCards = xhr.getResponseHeader('x-total-cards')
+                  if (headerCards) knownTotalCards = parseInt(headerCards, 10)
+                }
+
+                const effectiveTotal = progressEvent.total || knownTotalBytes
+
+                if (effectiveTotal > 0) {
+                  const pct = Math.min(99, Math.max(5, Math.round((progressEvent.loaded * 100) / effectiveTotal)))
+                  currentProgress = pct
+                  setLoadingProgress(pct)
+                  const mbLoaded = (progressEvent.loaded / (1024 * 1024)).toFixed(1)
+                  const mbTotal = (effectiveTotal / (1024 * 1024)).toFixed(1)
+                  if (knownTotalCards > 0) {
+                    const cardsLoaded = Math.min(knownTotalCards, Math.round((progressEvent.loaded / effectiveTotal) * knownTotalCards))
+                    setLoadingStatus(`Loading cards: ${cardsLoaded.toLocaleString()} / ${knownTotalCards.toLocaleString()} (${pct}%)...`)
+                  } else {
+                    setLoadingStatus(`Downloading deck: ${mbLoaded} / ${mbTotal} MB (${pct}%)...`)
+                  }
+                } else {
+                  const mbLoaded = (progressEvent.loaded / (1024 * 1024)).toFixed(1)
+                  const estPct = Math.min(95, Math.max(8, Math.round((progressEvent.loaded / (12 * 1024 * 1024)) * 100)))
+                  currentProgress = estPct
+                  setLoadingProgress(estPct)
+                  setLoadingStatus(`Downloading cards (${mbLoaded} MB)...`)
+                }
+              }
+            })
+          ]
+
+          if (isPractice) {
+            fetchPromises.push(
+              isFolder
+                ? Promise.resolve({ data: null })
+                : axios.get(`/api/v1/deck/${id}/practice-settings`).catch(e => {
+                    console.error("Failed to load practice settings", e)
+                    return { data: null }
+                  })
+            )
+            fetchPromises.push(Promise.resolve({ data: [] }))
+            fetchPromises.push(Promise.resolve({ data: null }))
+          }
+
+          results = await Promise.all(fetchPromises)
+        } finally {
+          // Real progress tracking — no fake timer to clear
+        }
       }
 
       setLoadingProgress(100)
       setLoadingStatus('Ready! Launching practice session...')
       const quizRes = results[0]
+
+      if (!servedFromCache && canWriteFullPracticeCache && quizRes?.data?.content_version && Array.isArray(quizRes.data?.questions) && quizRes.data.questions.length > 0 && !quizRes.data?.pagination?.has_more) {
+        setCachedDeck({
+          key: practiceCacheKey,
+          deck_id: String(id),
+          content_version: quizRes.data.content_version,
+          cached_at: Date.now(),
+          data: {
+            ...quizRes.data,
+            questions: quizRes.data.questions || [],
+          }
+        });
+      }
 
       const effectiveStudy = quizRes.data.effective_study_settings || quizRes.data.user_settings || {}
       const creatorStudyDefs = quizRes.data.creator_study_defaults || quizRes.data.study_defaults || {}

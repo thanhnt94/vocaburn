@@ -17,6 +17,7 @@ def set_sqlite_pragma(dbapi_connection, connection_record):
     cursor.execute("PRAGMA journal_mode=WAL")
     cursor.execute("PRAGMA synchronous=NORMAL")
     cursor.execute("PRAGMA cache_size=-64000") # 64MB cache
+    cursor.execute("PRAGMA mmap_size=268435456") # 256MB memory-mapped I/O for large 5k+ decks
     cursor.execute("PRAGMA temp_store=MEMORY")
     cursor.execute("PRAGMA busy_timeout=5000") # 5s busy timeout
     cursor.close()
