@@ -377,6 +377,10 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
     : (currentQuestion?.back_img || currentQuestion?.others?.back_img || currentQuestion?.img_url));
 
   const [activeBackPageIndex, setActiveBackPageIndex] = useState(0)
+  const [showMoreBack, setShowMoreBack] = useState(false)
+  useEffect(() => {
+    setShowMoreBack(false)
+  }, [currentQuestion?.id])
 
   // Reset to first page when question changes or when flipped back to front
   useEffect(() => {
@@ -610,38 +614,65 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
                 {activeBackPageIndex === 0 ? (
                   <>
                     {/* Primary Back / Definition Content */}
-                    {primaryBackText && (
-                      <div 
-                        className={cn(
-                          "text-slate-800 leading-snug markdown-content w-full whitespace-pre-wrap flex flex-col",
-                          primaryBackText.includes('<div') || primaryBackText.includes('<span') ? "font-normal" : "font-extrabold",
-                          backHalign === 'center' ? "items-center text-center" : "items-stretch text-left",
-                          isSelectMode && "select-text cursor-text"
-                        )}
-                        style={{
-                          textAlign: backHalign === 'center' ? 'center' : 'left',
-                          fontSize: getBackFontSizeStyle(backFontSize || '100%')
-                        }}
-                      >
-                        <ReactMarkdown 
-                          remarkPlugins={[remarkGfm]} 
-                          rehypePlugins={[rehypeRaw]} 
-                          components={{
-                            ...MarkdownComponents,
-                            p: ({ children }) => (
-                              <p 
-                                className={cn("mb-2 last:mb-0 whitespace-pre-wrap w-full", backHalign === 'center' ? "text-center" : "text-left")}
-                                style={{ textAlign: backHalign === 'center' ? 'center' : 'left' }}
-                              >
-                                {children}
-                              </p>
-                            )
-                          }}
-                        >
-                          {parseBBCodeToHtml(primaryBackText, deckCustomTags)}
-                        </ReactMarkdown>
-                      </div>
-                    )}
+                    {primaryBackText && (() => {
+                      const splitMarkerRegex = /<div[^>]*>(?=[\s\S]*?(?:CỤM TỪ|HỌ TỪ|TỪ ĐỒNG NGHĨA|TỪ TRÁI NGHĨA|PHÂN BIỆT|CẶP TỰ))/i;
+                      const match = primaryBackText.match(splitMarkerRegex);
+                      const hasExtra = Boolean(match && match.index !== undefined && match.index > 0);
+                      const mainPart = hasExtra && match && match.index !== undefined
+                        ? primaryBackText.slice(0, match.index)
+                        : primaryBackText;
+                      const extraPart = hasExtra && match && match.index !== undefined
+                        ? primaryBackText.slice(match.index)
+                        : '';
+                      const renderedText = hasExtra && !showMoreBack ? mainPart : primaryBackText;
+
+                      return (
+                        <>
+                          <div 
+                            className={cn(
+                              "text-slate-800 leading-snug markdown-content w-full whitespace-pre-wrap flex flex-col",
+                              primaryBackText.includes('<div') || primaryBackText.includes('<span') ? "font-normal" : "font-extrabold",
+                              backHalign === 'center' ? "items-center text-center" : "items-stretch text-left",
+                              isSelectMode && "select-text cursor-text"
+                            )}
+                            style={{
+                              textAlign: backHalign === 'center' ? 'center' : 'left',
+                              fontSize: getBackFontSizeStyle(backFontSize || '100%')
+                            }}
+                          >
+                            <ReactMarkdown 
+                              remarkPlugins={[remarkGfm]} 
+                              rehypePlugins={[rehypeRaw]} 
+                              components={{
+                                ...MarkdownComponents,
+                                p: ({ children }) => (
+                                  <p 
+                                    className={cn("mb-2 last:mb-0 whitespace-pre-wrap w-full", backHalign === 'center' ? "text-center" : "text-left")}
+                                    style={{ textAlign: backHalign === 'center' ? 'center' : 'left' }}
+                                  >
+                                    {children}
+                                  </p>
+                                )
+                              }}
+                            >
+                              {parseBBCodeToHtml(renderedText, deckCustomTags)}
+                            </ReactMarkdown>
+                          </div>
+                          {hasExtra && extraPart && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setShowMoreBack((prev) => !prev);
+                              }}
+                              className="w-full py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-98"
+                            >
+                              {showMoreBack ? 'Hide Details' : 'Show More'}
+                            </button>
+                          )}
+                        </>
+                      );
+                    })()}
 
                     {(showImages as any === 'always' || showImages as any === 'back' || showImages as any === true || showImages as any === 'true') && backImages.length > 0 && (
                       <CardImageGallery
