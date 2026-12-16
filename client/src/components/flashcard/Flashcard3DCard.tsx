@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Star, RotateCcw, Check, AlertCircle, Zap, ChevronRight, ChevronLeft, Undo2, Eye, Layers, LayoutGrid } from 'lucide-react'
+import { Star, RotateCcw, Check, AlertCircle, Zap, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, Undo2, Eye, Layers, LayoutGrid } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
@@ -340,7 +340,7 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
       : parseBBCodeToHtml(formatFrontText(currentQuestion?.content || ''), deckCustomTags);
     secondaryExplanation = '';
   } else if (deckBackFormula) {
-    primaryBackText = resolveCardTemplate(deckBackFormula, currentQuestion, deckCustomTags);
+    primaryBackText = resolveCardTemplate(deckBackFormula, currentQuestion, deckCustomTags, true);
     secondaryExplanation = '';
   } else {
     // Standard mode: Front is word/kanji, Back is definition/explanation
@@ -617,13 +617,12 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
                     {primaryBackText && (() => {
                       const showMoreRegex = /(?:\[showmore\]|<showmore>)([\s\S]*?)(?:\[\/showmore\]|<\/showmore>)/i;
                       const match = primaryBackText.match(showMoreRegex);
-                      const hasExtra = Boolean(match);
-                      const mainPart = hasExtra
-                        ? primaryBackText.replace(showMoreRegex, '').trim()
-                        : primaryBackText;
-                      const extraPart = hasExtra && match ? match[1].trim() : '';
-                      const renderedText = hasExtra
-                        ? (showMoreBack ? `${mainPart}\n${extraPart}` : mainPart)
+                      const extraPart = match ? match[1].trim() : '';
+                      const hasExtra = Boolean(match && extraPart.length > 0);
+                      const renderedText = match
+                        ? (showMoreBack
+                            ? primaryBackText.replace(showMoreRegex, '$1')
+                            : primaryBackText.replace(showMoreRegex, ''))
                         : primaryBackText;
 
                       return (
@@ -658,16 +657,26 @@ export const Flashcard3DCard: React.FC<Flashcard3DCardProps> = ({
                               {parseBBCodeToHtml(renderedText, deckCustomTags)}
                             </ReactMarkdown>
                           </div>
-                          {hasExtra && extraPart && (
+                          {hasExtra && (
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setShowMoreBack((prev) => !prev);
                               }}
-                              className="w-full py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/60 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-98"
+                              className="w-full py-2.5 px-4 rounded-xl border border-indigo-200/80 bg-indigo-50/70 hover:bg-indigo-100/80 text-indigo-700 font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-98"
                             >
-                              {showMoreBack ? 'Hide Details' : 'Show More'}
+                              {showMoreBack ? (
+                                <>
+                                  <ChevronUp className="w-4 h-4" />
+                                  <span>Hide Details</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ChevronDown className="w-4 h-4" />
+                                  <span>Show More</span>
+                                </>
+                              )}
                             </button>
                           )}
                         </>

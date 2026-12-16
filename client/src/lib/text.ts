@@ -65,7 +65,11 @@ const expandCustomTags = (input: string, customTags?: Record<string, string>): s
   return out;
 };
 
-export const parseBBCodeToHtml = (text: string, customTags?: Record<string, string>): string => {
+export const parseBBCodeToHtml = (
+  text: string,
+  customTags?: Record<string, string>,
+  preserveShowMore = false
+): string => {
   if (!text) return '';
   if (typeof text !== 'string') return String(text);
 
@@ -74,11 +78,15 @@ export const parseBBCodeToHtml = (text: string, customTags?: Record<string, stri
     ...(customTags && typeof customTags === 'object' ? customTags : {}),
   };
   const hasCustom = Object.keys(mergedTags).length > 0;
-  const cacheKey = hasCustom ? `${JSON.stringify(mergedTags)}::${text}` : text;
+  const cacheKey = `${preserveShowMore ? 'sm1' : 'sm0'}::${hasCustom ? JSON.stringify(mergedTags) : ''}::${text}`;
   const cached = bbcodeCache.get(cacheKey);
   if (cached !== undefined) return cached;
 
   let html = expandCustomTags(text, mergedTags);
+
+  if (!preserveShowMore) {
+    html = html.replace(/\[\/?showmore\]|<\/?showmore>/gi, '');
+  }
 
   // Built-in layout & semantic BBCodes
   html = html.replace(
@@ -396,13 +404,14 @@ export const evalExcelFormula = (formula: string, card: any): string => {
 export const resolveCardTemplate = (
   formulaOrText: string,
   card: any,
-  customTags?: Record<string, string>
+  customTags?: Record<string, string>,
+  preserveShowMore = false
 ): string => {
   if (!formulaOrText || !card) return '';
   if (formulaOrText.trim().startsWith('=')) {
-    return parseBBCodeToHtml(evalExcelFormula(formulaOrText, card), customTags);
+    return parseBBCodeToHtml(evalExcelFormula(formulaOrText, card), customTags, preserveShowMore);
   }
-  return parseBBCodeToHtml(formulaOrText, customTags);
+  return parseBBCodeToHtml(formulaOrText, customTags, preserveShowMore);
 };
 
 /**
@@ -412,7 +421,8 @@ export const resolveCardTemplate = (
 export const resolveCardField = (
   card: any,
   colName: string,
-  practiceSettings?: Record<string, any> | null
+  practiceSettings?: Record<string, any> | null,
+  preserveShowMore = false
 ): string => {
   if (!card || !colName) return '';
   const ps = practiceSettings || {};
@@ -424,9 +434,9 @@ export const resolveCardField = (
     (colName === 'back' ? ps.back_template : undefined);
 
   if (typeof formula === 'string' && formula.trim()) {
-    return resolveCardTemplate(formula, card, customTags);
+    return resolveCardTemplate(formula, card, customTags, preserveShowMore);
   }
-  return parseBBCodeToHtml(getCardFieldValue(card, colName), customTags);
+  return parseBBCodeToHtml(getCardFieldValue(card, colName), customTags, preserveShowMore);
 };
 
 export const stripBBCode = (text: string): string => {
