@@ -14,6 +14,8 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
+import { useQuery } from '@tanstack/react-query'
+import axios from 'axios'
 
 interface DashboardRoadmapSectionProps {
   roadmapDecks: any[] | undefined
@@ -282,40 +284,43 @@ export function DashboardRoadmapSection({
   })
   const [estConfig, setEstConfig] = useState(cachedEstConfig)
 
+  // Shared React Query cache: Dashboard already fetches the public config,
+  // and App prefetches it on the homepage, so this section must not issue
+  // duplicate direct fetches for config/mascots on every mount.
+  const { data: publicMascots } = useQuery({
+    queryKey: ['publicMascots'],
+    queryFn: async () => (await axios.get('/api/v1/admin/mascots/public')).data?.mascots || null,
+    staleTime: 5 * 60 * 1000,
+  })
+  const { data: publicDashConfig } = useQuery({
+    queryKey: ['publicDashboardConfig'],
+    queryFn: async () => (await axios.get('/api/v1/admin/dashboard-config/public')).data?.config || null,
+    staleTime: 5 * 60 * 1000,
+  })
+
   useEffect(() => {
-    let cancelled = false
-    fetch('/api/v1/admin/mascots/public')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (cancelled || !data?.mascots) return
-        const m = data.mascots
-        const next: MascotConfigMap = {
-          active: Array.isArray(m.active) && m.active.length > 0 ? m.active : ACTIVE_MASCOTS,
-          celebrating: Array.isArray(m.celebrating) && m.celebrating.length > 0 ? m.celebrating : CELEBRATING_MASCOTS,
-          mastered: Array.isArray(m.mastered) && m.mastered.length > 0 ? m.mastered : MASTERED_MASCOTS,
-          sleepy: Array.isArray(m.sleepy) && m.sleepy.length > 0 ? m.sleepy : SLEEPY_MASCOTS,
-          cheer_quotes: Array.isArray(m.cheer_quotes) && m.cheer_quotes.length > 0 ? m.cheer_quotes : CHEER_QUOTES,
-        }
-        cachedMascotConfig = next
-        setMascotConfig(next)
-      })
-      .catch(() => {})
+    const m = publicMascots
+    if (!m) return
+    const next: MascotConfigMap = {
+      active: Array.isArray(m.active) && m.active.length > 0 ? m.active : ACTIVE_MASCOTS,
+      celebrating: Array.isArray(m.celebrating) && m.celebrating.length > 0 ? m.celebrating : CELEBRATING_MASCOTS,
+      mastered: Array.isArray(m.mastered) && m.mastered.length > 0 ? m.mastered : MASTERED_MASCOTS,
+      sleepy: Array.isArray(m.sleepy) && m.sleepy.length > 0 ? m.sleepy : SLEEPY_MASCOTS,
+      cheer_quotes: Array.isArray(m.cheer_quotes) && m.cheer_quotes.length > 0 ? m.cheer_quotes : CHEER_QUOTES,
+    }
+    cachedMascotConfig = next
+    setMascotConfig(next)
+  }, [publicMascots])
 
-    fetch('/api/v1/admin/dashboard-config/public')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (cancelled || !data?.config) return
-        const nextEst = {
-          minutes_per_due_card: Number(data.config.minutes_per_due_card ?? 0.12),
-          min_estimated_minutes: Number(data.config.min_estimated_minutes ?? 2),
-        }
-        cachedEstConfig = nextEst
-        setEstConfig(nextEst)
-      })
-      .catch(() => {})
-
-    return () => { cancelled = true }
-  }, [])
+  useEffect(() => {
+    if (!publicDashConfig) return
+    const nextEst = {
+      minutes_per_due_card: Number(publicDashConfig.minutes_per_due_card ?? 0.12),
+      min_estimated_minutes: Number(publicDashConfig.min_estimated_minutes ?? 2),
+    }
+    cachedEstConfig = nextEst
+    setEstConfig(nextEst)
+  }, [publicDashConfig])
 
   const safeDecks = roadmapDecks || []
   const totalDecks = safeDecks.length

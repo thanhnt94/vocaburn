@@ -1,6 +1,7 @@
 import { useEffect, lazy, Suspense } from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
+import axios from 'axios'
 import { useAppStore } from './store/useAppStore'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
@@ -34,12 +35,67 @@ const queryClient = new QueryClient({
 })
 
 function AppContent() {
-  const { user, isLoggedIn, isLoading, fetchMe, fetchAuthConfig } = useAppStore()
+  const { user, isLoggedIn, isLoading, fetchMe, fetchAuthConfig, setUser, setGamify } = useAppStore()
+  const queryClient = useQueryClient()
 
   useEffect(() => {
     fetchMe()
     fetchAuthConfig()
-  }, [fetchMe, fetchAuthConfig])
+
+    // The homepage used to wait for /auth/me before Dashboard mounted and only
+    // then start its API calls. On a high-latency connection that serialized
+    // two round-trips. Prefetch the same React Query keys in parallel; the
+    // cookie authorizes these calls, and logged-out visitors simply get a
+    // harmless failed prefetch while Landing renders.
+    if (window.location.pathname === '/') {
+      const tzOffset = new Date().getTimezoneOffset()
+      void queryClient.prefetchQuery({
+        queryKey: ['dashboard'],
+        queryFn: async () => {
+          const res = await axios.get('/api/v1/dashboard/data')
+          setUser(res.data.user)
+          setGamify(res.data.gamify)
+          return res.data
+        },
+        staleTime: 60 * 1000,
+      })
+      void queryClient.prefetchQuery({
+        queryKey: ['roadmapDecks'],
+        queryFn: async () => (await axios.get('/api/v1/deck/roadmap/decks')).data?.decks || [],
+      })
+      void queryClient.prefetchQuery({
+        queryKey: ['todayReview'],
+        queryFn: async () => (await axios.get('/api/v1/deck/today-review')).data,
+      })
+      void queryClient.prefetchQuery({
+        queryKey: ['global-focus-summary'],
+        queryFn: async () => (await axios.get('/api/v1/deck/global-focus/summary')).data,
+        staleTime: 15 * 1000,
+      })
+      void queryClient.prefetchQuery({
+        queryKey: ['daily-summary', tzOffset],
+        queryFn: async () => (await axios.get(`/api/v1/stats/daily-summary?tz_offset=${tzOffset}`)).data,
+        staleTime: 30 * 1000,
+      })
+      void queryClient.prefetchQuery({
+        queryKey: ['publicDashboardConfig'],
+        queryFn: async () => (await axios.get('/api/v1/admin/dashboard-config/public')).data?.config || null,
+        staleTime: 5 * 60 * 1000,
+      })
+      if (window.innerWidth >= 768) {
+        void queryClient.prefetchQuery({
+          queryKey: ['stats-heatmap'],
+          queryFn: async () => (await axios.get('/api/v1/deck/stats/heatmap')).data,
+          staleTime: 5 * 60 * 1000,
+        })
+        void queryClient.prefetchQuery({
+          queryKey: ['stats-leaderboard', 'week'],
+          queryFn: async () => (await axios.get('/api/v1/stats/leaderboard', { params: { time_filter: 'week' } })).data,
+          staleTime: 60 * 1000,
+        })
+      }
+    }
+  }, [fetchMe, fetchAuthConfig, queryClient, setUser, setGamify])
 
   if (isLoading) {
     return (

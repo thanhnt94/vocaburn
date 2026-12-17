@@ -33,7 +33,7 @@ def _check_host(host: str, port: int) -> bool:
         return False
 
 @router.get("/api/v1/auth/config")
-async def get_auth_config(db: AsyncSession = Depends(get_db)):
+async def get_auth_config(response: Response, db: AsyncSession = Depends(get_db)):
     """Public authentication configuration endpoint for pure SPA."""
     from app.modules.deck.routes.media_resolver import get_sso_server_url
     central_url = await get_sso_server_url(db)
@@ -61,6 +61,7 @@ async def get_auth_config(db: AsyncSession = Depends(get_db)):
             _HEALTH_CACHE["status"] = sso_active
             _HEALTH_CACHE["ts"] = now
             
+    response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
     return {
         "auth_provider": "central" if sso_active else "local",
         "sso_enabled": sso_active,

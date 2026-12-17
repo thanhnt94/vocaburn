@@ -536,8 +536,9 @@ async def reset_admin_study_templates(request: Request, db: AsyncSession = Depen
 
 
 @router.get("/card-tags/public")
-async def get_public_global_card_tags(db: AsyncSession = Depends(get_db)):
+async def get_public_global_card_tags(response: Response, db: AsyncSession = Depends(get_db)):
     tags = await AdminInterface.get_global_card_tags(db)
+    response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
     return {"tags": tags}
 
 
@@ -573,8 +574,9 @@ async def reset_admin_global_card_tags(request: Request, db: AsyncSession = Depe
 
 
 @router.get("/mascots/public")
-async def get_public_mascots(db: AsyncSession = Depends(get_db)):
+async def get_public_mascots(response: Response, db: AsyncSession = Depends(get_db)):
     mascots = await AdminInterface.get_mascots(db)
+    response.headers["Cache-Control"] = "public, max-age=300, stale-while-revalidate=600"
     return {"mascots": mascots}
 
 
@@ -610,8 +612,9 @@ async def reset_admin_mascots(request: Request, db: AsyncSession = Depends(get_d
 
 
 @router.get("/dashboard-config/public")
-async def get_public_dashboard_config(db: AsyncSession = Depends(get_db)):
+async def get_public_dashboard_config(response: Response, db: AsyncSession = Depends(get_db)):
     config = await AdminInterface.get_dashboard_config(db)
+    response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
     return {"config": config}
 
 

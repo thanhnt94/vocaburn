@@ -29,10 +29,8 @@ export function DashboardDailyActivityHUD({
       const res = await axios.get(`/api/v1/stats/daily-summary?tz_offset=${tzOffset}`)
       return res.data
     },
-    staleTime: 0,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
-    refetchInterval: 15 * 1000
+    staleTime: 30 * 1000,
+    refetchInterval: 60 * 1000
   })
 
   const summary = dailyData?.summary || {
