@@ -19,6 +19,7 @@ router = APIRouter(tags=["Stats"])
 _DASHBOARD_CACHE: dict[tuple, tuple[float, dict]] = {}
 _DASHBOARD_CACHE_TTL = 20.0
 _DASHBOARD_CACHE_MAX = 256
+_DASHBOARD_LOCKS: dict[tuple, asyncio.Lock] = {}
 
 @router.get("/stats/detailed")
 async def get_detailed_stats(request: Request, db: AsyncSession = Depends(get_db)):
@@ -64,18 +65,29 @@ async def get_daily_summary(request: Request, tz_offset: int = 0, db: AsyncSessi
 
 
 def _slim_practice_settings(ps) -> dict:
+    """Only the settings homepage/deck cards read.
+
+    Full practice_settings carry column formulas, audio/AI config and mode
+    tuning (tens of KB across all decks); shipping mcq/typing/listening
+    tuning in every dashboard response made the payload and JSON encoding
+    needlessly heavy. Deck detail/play endpoints still serve full settings.
+    """
     if not isinstance(ps, dict) or not ps:
         return {}
-    keep_keys = (
-        "disabled_modes",
-        "study_defaults",
-        "sub_lesson_grouping",
-        "roadmap_active",
-        "mcq",
-        "typing",
-        "listening",
-    )
-    return {k: ps[k] for k in keep_keys if k in ps}
+    slim = {}
+    for key in ("disabled_modes", "roadmap_active", "default_learning_mode", "default_mode", "active_mode"):
+        if key in ps:
+            slim[key] = ps[key]
+    defaults = ps.get("study_defaults")
+    if isinstance(defaults, dict):
+        slim_defaults = {
+            k: defaults[k]
+            for k in ("learning_mode", "quiz_learning_mode")
+            if k in defaults
+        }
+        if slim_defaults:
+            slim["study_defaults"] = slim_defaults
+    return slim
 
 
 @router.get("/dashboard/data")
@@ -83,24 +95,40 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
     user = await AuthService.get_current_user(request, db)
     if not user:
         raise HTTPException(status_code=401, detail="Unauthorized")
-    user_id_int = user.id
-    
     tz_offset = request.query_params.get("tz_offset", 0)
     try:
         tz_offset = int(tz_offset)
     except (ValueError, TypeError):
         tz_offset = 0
+    cache_key = (user.id, bool(only_created), tz_offset, getattr(user, "role", None))
 
-    cache_key = (user_id_int, bool(only_created), tz_offset, getattr(user, "role", None))
-    cached = _DASHBOARD_CACHE.get(cache_key)
-    if cached and (time.monotonic() - cached[0]) < _DASHBOARD_CACHE_TTL:
-        return copy.deepcopy(cached[1])
+    def _cached_payload():
+        cached = _DASHBOARD_CACHE.get(cache_key)
+        if cached and (time.monotonic() - cached[0]) < _DASHBOARD_CACHE_TTL:
+            return copy.deepcopy(cached[1])
+        return None
 
-    def _store_dashboard_cache(payload: dict) -> dict:
+    payload = _cached_payload()
+    if payload is not None:
+        return payload
+
+    # Singleflight: homepage mounts (Layout + Dashboard + Decks) and browser
+    # retries can otherwise run this aggregate several times concurrently in
+    # one worker, multiplying SQLite/CPU work exactly when it is slowest.
+    lock = _DASHBOARD_LOCKS.setdefault(cache_key, asyncio.Lock())
+    async with lock:
+        payload = _cached_payload()
+        if payload is not None:
+            return payload
+        payload = await _get_dashboard_data_uncached(user, only_created, tz_offset, db)
         if len(_DASHBOARD_CACHE) >= _DASHBOARD_CACHE_MAX:
             _DASHBOARD_CACHE.clear()
         _DASHBOARD_CACHE[cache_key] = (time.monotonic(), copy.deepcopy(payload))
         return payload
+
+
+async def _get_dashboard_data_uncached(user, only_created: bool, tz_offset: int, db: AsyncSession):
+    user_id_int = user.id
 
     from sqlalchemy import func, case, or_
     from sqlalchemy.orm import selectinload
@@ -110,6 +138,18 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
     from app.modules.notification.interface import NotificationInterface
     from app.modules.deck.utils import check_has_practice_setup
     from app.modules.deck.services.deck_resolver import get_slave_progress_map, is_slave_deck
+
+    async def _deck_card_counts(db_session, deck_ids):
+        """One GROUP BY count for all decks (was a scalar subquery per deck)."""
+        unique_ids = list(dict.fromkeys(deck_ids))
+        if not unique_ids:
+            return {}
+        res = await db_session.execute(
+            select(Flashcard.deck_id, func.count(Flashcard.id))
+            .where(Flashcard.deck_id.in_(unique_ids))
+            .group_by(Flashcard.deck_id)
+        )
+        return {deck_id: int(cnt or 0) for deck_id, cnt in res.all()}
 
     async def enrich_slave_and_hierarchy(decks_list, counts_map, mastery_map):
         slave_decks = [d for d in decks_list if is_slave_deck(d)]
@@ -141,10 +181,7 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
         return master_titles_map, slave_counts_map
 
     # Query B: Created Decks (creator_id == user_id_int)
-    query_b = select(
-        FlashcardDeck,
-        select(func.count(Flashcard.id)).where(Flashcard.deck_id == FlashcardDeck.id).scalar_subquery().label("c_count")
-    ).options(
+    query_b = select(FlashcardDeck).options(
         selectinload(FlashcardDeck.tags)
     )
     if user.role != "admin":
@@ -172,21 +209,20 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
         res_b = await db.execute(query_b)
         res_mastery = await db.execute(query_mastery)
         res_user_settings = await db.execute(query_user_settings)
-        b_rows = res_b.all()
-        creator_ids = {row[0].creator_id for row in b_rows if row[0].creator_id}
+        b_rows = res_b.scalars().all()
+        creator_ids = {deck.creator_id for deck in b_rows if deck.creator_id}
         creator_map = {}
         if creator_ids:
             res_users = await db.execute(select(User.id, User.username).where(User.id.in_(creator_ids)))
             creator_map = {row[0]: row[1] for row in res_users.all()}
         mastery_map = {row[0]: {"learned": row[1] or 0, "mastered": row[2] or 0} for row in res_mastery.all()}
         user_settings_map = {row[0]: row[1] for row in res_user_settings.all() if row[1]}
-        b_decks = [row[0] for row in b_rows]
-        counts_map = {row[0].id: (row[1] or 0) for row in b_rows}
+        b_decks = list(b_rows)
+        counts_map = await _deck_card_counts(db, [deck.id for deck in b_decks])
         master_titles_map, slave_counts_map = await enrich_slave_and_hierarchy(b_decks, counts_map, mastery_map)
         
         created_decks_data = []
-        for row in b_rows:
-            q, _ = row
+        for q in b_rows:
             prog = mastery_map.get(q.id, {"learned": 0, "mastered": 0})
             total_cnt = counts_map.get(q.id, 0)
             learned_cnt = prog.get("learned", 0)
@@ -230,10 +266,10 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
                 "slave_filter_json": getattr(q, "slave_filter_json", None),
             }
             created_decks_data.append(deck_dict)
-        return _store_dashboard_cache({
+        return {
             "created_decks": created_decks_data,
             "created_quizzes": created_decks_data
-        })
+        }
 
     # Subquery for flashcard study timestamp from mastery
     subq_mastery = select(
@@ -264,7 +300,6 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
 
     query_a = select(
         FlashcardDeck,
-        select(func.count(Flashcard.id)).where(Flashcard.deck_id == FlashcardDeck.id).scalar_subquery().label("c_count"),
         subq.c.is_archived,
         subq.c.last_studied_at,
         subq_mastery.c.last_mastery_review
@@ -292,10 +327,7 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
     
     is_admin_user = bool(user.role == "admin" or getattr(user, "is_admin", False) or user_id_int == 1)
 
-    query_c = select(
-        FlashcardDeck,
-        select(func.count(Flashcard.id)).where(Flashcard.deck_id == FlashcardDeck.id).scalar_subquery().label("c_count")
-    ).options(
+    query_c = select(FlashcardDeck).options(
         selectinload(FlashcardDeck.tags)
     ).where(
         FlashcardDeck.id.not_in(attempted_sub),
@@ -318,13 +350,13 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
     unread_count = await NotificationInterface.get_unread_count(db, user_id_int)
 
     a_rows = res_a.all()
-    b_rows = res_b.all()
-    c_rows = res_c.all()
+    b_rows = res_b.scalars().all()
+    c_rows = res_c.scalars().all()
 
     creator_ids = set()
-    for row in a_rows + b_rows + c_rows:
-        if row[0] and getattr(row[0], 'creator_id', None):
-            creator_ids.add(row[0].creator_id)
+    for deck in [row[0] for row in a_rows] + list(b_rows) + list(c_rows):
+        if deck and getattr(deck, 'creator_id', None):
+            creator_ids.add(deck.creator_id)
 
     creator_map = {}
     if creator_ids:
@@ -333,8 +365,8 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
 
     mastery_map = {row[0]: {"learned": row[1] or 0, "mastered": row[2] or 0} for row in res_mastery.all()}
     user_settings_map = {row[0]: row[1] for row in res_user_settings.all() if row[1]}
-    all_deck_objs = [row[0] for row in (a_rows + b_rows + c_rows) if row[0] is not None]
-    counts_map = {row[0].id: (row[1] or 0) for row in (a_rows + b_rows + c_rows) if row[0] is not None}
+    all_deck_objs = [row[0] for row in a_rows if row[0] is not None] + list(b_rows) + list(c_rows)
+    counts_map = await _deck_card_counts(db, [deck.id for deck in all_deck_objs])
     master_titles_map, slave_counts_map = await enrich_slave_and_hierarchy(all_deck_objs, counts_map, mastery_map)
 
     def format_deck_item(q, count, last_studied=None):
@@ -392,7 +424,8 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
 
     # Map Query A results
     for row in a_rows:
-        q, count, is_archived, last_studied_at, last_mastery_review = row
+        q, is_archived, last_studied_at, last_mastery_review = row
+        count = counts_map.get(q.id, 0)
         actual_last_studied = last_studied_at
         if last_mastery_review:
             if not actual_last_studied or last_mastery_review > actual_last_studied:
@@ -417,16 +450,14 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
     archived_decks_data.sort(key=deck_recency_key, reverse=True)
 
     # Map Query B results
-    for row in b_rows:
-        q, count = row
-        created_decks_data.append(format_deck_item(q, count))
+    for q in b_rows:
+        created_decks_data.append(format_deck_item(q, counts_map.get(q.id, 0)))
 
     # Map Query C results
-    for row in c_rows:
-        q, count = row
-        discover_decks_data.append(format_deck_item(q, count))
+    for q in c_rows:
+        discover_decks_data.append(format_deck_item(q, counts_map.get(q.id, 0)))
 
-    return _store_dashboard_cache({
+    return {
         "user": {
             "id": user.id,
             "username": user.username,
@@ -445,4 +476,4 @@ async def get_dashboard_data(request: Request, only_created: bool = False, db: A
         "stats_summary": stats_summary,
         "notifications": notifications,
         "unread_count": unread_count
-    })
+    }
