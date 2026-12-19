@@ -62,8 +62,8 @@ async def _get_active_configs(db) -> list:
 
 async def _build_user_roadmap_reminder_message(db, user_id: int):
     try:
-        from app.modules.deck.routes.roadmap import get_roadmap_decks
-        roadmap_data = await get_roadmap_decks(user_id=user_id, db=db)
+        from app.modules.deck.routes.roadmap import get_roadmap_decks_for_user
+        roadmap_data = await get_roadmap_decks_for_user(user_id, db)
         decks = roadmap_data.get("decks", [])
     except Exception as e:
         logger.error(f"[SCHEDULER] Error fetching roadmap decks for user {user_id}: {e}")

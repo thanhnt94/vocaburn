@@ -16,8 +16,8 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api': 'http://127.0.0.1:5080',
-      '/auth-center': 'http://127.0.0.1:5080',
+      '/api': 'http://127.0.0.1:5090',
+      '/auth-center': 'http://127.0.0.1:5090',
     },
   },
   base: '/static/dist/',

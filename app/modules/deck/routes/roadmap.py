@@ -37,7 +37,11 @@ _AGGREGATE_CACHE_TTL = 20.0
 
 @router.get("/roadmap/decks")
 async def get_roadmap_decks(request: Request, db: AsyncSession = Depends(get_db)):
-    user_id = AuthService.get_user_id(request)
+    return await get_roadmap_decks_for_user(AuthService.get_user_id(request), db)
+
+
+async def get_roadmap_decks_for_user(user_id, db: AsyncSession):
+    """Core roadmap-decks payload by user id (HTTP route + reminder scheduler)."""
     if user_id:
         cached = _ROADMAP_DECKS_CACHE.get(user_id)
         if cached and (time.monotonic() - cached[0]) < _AGGREGATE_CACHE_TTL:

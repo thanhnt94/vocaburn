@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, func, Integer, or_
 from sqlalchemy.orm import selectinload
 from app.core.db import get_db
+from app.core.upload_limits import read_upload_limited, check_card_count
 from app.modules.auth.services.auth_service import AuthService
 from app.modules.deck.services.excel_service import ExcelDeckService
 from app.modules.deck.services.deck_service import DeckService
@@ -116,9 +117,10 @@ async def import_analyze_deck(request: Request, deck_id: int, file: UploadFile =
         if not (is_owner or is_collaborator or user_id == 1 or is_admin):
             return JSONResponse(status_code=403, content={"error": "No permission to view this deck"})
             
-        content = await file.read()
+        content = await read_upload_limited(file)
         import asyncio
         metadata, cards = await asyncio.to_thread(ExcelDeckService.parse_deck_excel, content)
+        check_card_count(cards)
         
         if not cards:
             return JSONResponse(status_code=400, content={"error": "No valid cards found in Excel file."})
@@ -158,6 +160,8 @@ async def import_analyze_deck(request: Request, deck_id: int, file: UploadFile =
             "deleted_count_if_replace": deleted_count_if_replace,
             "existing_total": len(existing_ids)
         }
+    except HTTPException:
+        raise
     except Exception as e:
         import traceback
         print(f"CRITICAL: Excel analysis error: {traceback.format_exc()}")
@@ -184,9 +188,10 @@ async def import_update_deck(request: Request, deck_id: int, file: UploadFile = 
         if not (is_owner or is_collaborator or user_id == 1 or is_admin):
             return JSONResponse(status_code=403, content={"error": "No permission to update this deck"})
             
-        content = await file.read()
+        content = await read_upload_limited(file)
         import asyncio
         metadata, cards = await asyncio.to_thread(ExcelDeckService.parse_deck_excel, content)
+        check_card_count(cards)
         
         if not cards:
             return JSONResponse(status_code=400, content={"error": "No valid cards found in Excel file."})
@@ -353,6 +358,8 @@ async def import_update_deck(request: Request, deck_id: int, file: UploadFile = 
             "total_cards": total_cards
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         import traceback
         print(f"CRITICAL: Excel update error: {traceback.format_exc()}")

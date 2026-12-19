@@ -1,4 +1,4 @@
-from fastapi import APIRouter, UploadFile, File, Form, Depends, Request, BackgroundTasks
+from fastapi import APIRouter, UploadFile, File, Form, Depends, Request, BackgroundTasks, HTTPException
 from typing import Optional
 import logging
 
@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete, func, Integer, or_
 from sqlalchemy.orm import selectinload
 from app.core.db import get_db
+from app.core.upload_limits import read_upload_limited, check_card_count
 from app.modules.auth.services.auth_service import AuthService
 from app.modules.deck.services.excel_service import ExcelDeckService
 from app.modules.deck.services.deck_service import DeckService
@@ -52,14 +53,17 @@ async def download_template():
 async def preview_deck(file: UploadFile = File(...)):
     try:
         import asyncio
-        content = await file.read()
+        content = await read_upload_limited(file)
         metadata, cards = await asyncio.to_thread(ExcelDeckService.parse_deck_excel, content)
+        check_card_count(cards)
         return {
             "metadata": metadata,
             "questions": cards, # keep questions key for frontend compatibility
             "cards": cards,
             "count": len(cards)
         }
+    except HTTPException:
+        raise
     except Exception as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
@@ -67,11 +71,12 @@ async def preview_deck(file: UploadFile = File(...)):
 async def upload_deck(request: Request, file: UploadFile = File(...), metadata_override: Optional[str] = Form(None), db: AsyncSession = Depends(get_db)):
     try:
         import asyncio
-        content = await file.read()
+        content = await read_upload_limited(file)
         logger.info(f"Starting ingestion for {file.filename} ({len(content)} bytes)")
         
         # Run synchronous parsing in a thread to avoid blocking the event loop
         file_metadata, cards = await asyncio.to_thread(ExcelDeckService.parse_deck_excel, content)
+        check_card_count(cards)
         
         # Apply overrides if provided
         metadata = file_metadata
@@ -160,6 +165,8 @@ async def upload_deck(request: Request, file: UploadFile = File(...), metadata_o
             "cards_count": len(cards)
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         import traceback
         err_trace = traceback.format_exc()
@@ -232,6 +239,8 @@ async def import_text(request: Request, data: dict, db: AsyncSession = Depends(g
         await db.commit()
         
         return {"status": "ok", "message": "Deck import successfully stabilized."}
+    except HTTPException:
+        raise
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
 
@@ -284,20 +293,25 @@ async def create_deck_endpoint(request: Request, data: dict, db: AsyncSession = 
         await db.commit()
         
         return {"status": "ok", "id": db_deck.id}
+    except HTTPException:
+        raise
     except Exception as e:
         return JSONResponse(status_code=500, content={"error": str(e)})
 
 @router.post("/validate")
 async def validate_deck(file: UploadFile = File(...)):
     try:
-        content = await file.read()
+        content = await read_upload_limited(file)
         metadata, cards = await asyncio.to_thread(ExcelDeckService.parse_deck_excel, content)
+        check_card_count(cards)
         return {
             "metadata": metadata,
             "questions_count": len(cards), # keep for frontend
             "cards_count": len(cards),
             "sample": cards[:5]
         }
+    except HTTPException:
+        raise
     except Exception as e:
         import traceback
         error_details = traceback.format_exc()

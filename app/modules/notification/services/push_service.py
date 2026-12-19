@@ -97,8 +97,8 @@ class PushService:
             return True
         except WebPushException as ex:
             logger.warning(f"WebPushException for user {subscription.user_id}: {ex}")
-            # If status code is 410 (Gone) or 404 (Not Found), delete subscription from DB
-            if ex.response is not None and ex.response.status_code in (410, 404):
+            # 400/404/410 mean the subscription is invalid or expired; delete it so it stops failing every send
+            if ex.response is not None and ex.response.status_code in (400, 404, 410):
                 logger.info(f"Deleting expired push subscription for user {subscription.user_id}")
                 await db.delete(subscription)
                 await db.commit()
