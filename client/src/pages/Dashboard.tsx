@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, lazy, Suspense } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Trophy, ChevronRight, ChevronLeft, LayoutGrid, Zap, Flame, Target, User, BookOpen, Clock, Layers, SlidersHorizontal, Megaphone, X } from 'lucide-react'
@@ -7,12 +7,16 @@ import { cn } from '@/lib/utils'
 import { AnimatePresence } from 'framer-motion'
 import axios from 'axios'
 import { VocaburnLogo } from '@/components/VocaburnLogo'
-import { PracticeModeModal, FlashcardModeModal as StudyModeModal } from '@/components/deck/modals'
 import { DashboardRoadmapSection } from '@/components/dashboard/DashboardRoadmapSection'
 import { DashboardQuickDecksWidget } from '@/components/dashboard/DashboardQuickDecksWidget'
-import { DashboardDailyDrawer } from '@/components/dashboard/DashboardDailyDrawer'
 import { DashboardDailyActivityHUD } from '@/components/dashboard/DashboardDailyActivityHUD'
-import { HomeCustomizeModal } from '@/components/dashboard/HomeCustomizeModal'
+
+// Heavy, rarely-opened surfaces load on demand so they (and anything they
+// drag in) stay out of the homepage's initial bundle.
+const PracticeModeModal = lazy(() => import('@/components/deck/modals/PracticeModeModal').then(m => ({ default: m.PracticeModeModal })))
+const StudyModeModal = lazy(() => import('@/components/deck/modals/FlashcardModeModal').then(m => ({ default: m.FlashcardModeModal })))
+const HomeCustomizeModal = lazy(() => import('@/components/dashboard/HomeCustomizeModal').then(m => ({ default: m.HomeCustomizeModal })))
+const DashboardDailyDrawer = lazy(() => import('@/components/dashboard/DashboardDailyDrawer').then(m => ({ default: m.DashboardDailyDrawer })))
 
 
 
@@ -1188,7 +1192,8 @@ export default function Dashboard() {
       </div>
       {/* MODALS */}
       <AnimatePresence>
-
+        {isPracticeModalOpen && (
+        <Suspense fallback={null}>
         <PracticeModeModal
           isOpen={isPracticeModalOpen}
           onClose={() => setIsPracticeModalOpen(false)}
@@ -1207,20 +1212,32 @@ export default function Dashboard() {
             navigate(`/practice/${selectedPracticeQuiz.id}/${mode}${qStr}`)
           }}
         />
+        </Suspense>
+        )}
 
+        {isStudyModalOpen && (
+        <Suspense fallback={null}>
         <StudyModeModal
           isOpen={isStudyModalOpen}
           onClose={() => setIsStudyModalOpen(false)}
           deck={selectedStudyQuiz}
         />
+        </Suspense>
+        )}
 
+        {isCustomizeModalOpen && (
+        <Suspense fallback={null}>
         <HomeCustomizeModal
           isOpen={isCustomizeModalOpen}
           onClose={() => setIsCustomizeModalOpen(false)}
           roadmapDecks={roadmapDecks || []}
           activeDecks={activeDecks || []}
         />
+        </Suspense>
+        )}
 
+        {isDailyDrawerOpen && (
+        <Suspense fallback={null}>
         <DashboardDailyDrawer
           isOpen={isDailyDrawerOpen}
           onClose={() => setIsDailyDrawerOpen(false)}
@@ -1230,6 +1247,8 @@ export default function Dashboard() {
             setIsDailyDrawerOpen(false)
           }}
         />
+        </Suspense>
+        )}
 
       </AnimatePresence>
     </div>

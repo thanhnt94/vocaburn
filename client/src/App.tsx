@@ -3,15 +3,16 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import { useAppStore } from './store/useAppStore'
-import Landing from './pages/Landing'
-import Login from './pages/Login'
 import Layout from './components/Layout'
 import Dashboard from './pages/Dashboard'
 import { ErrorBoundary } from './components/common/ErrorBoundary'
 import { ToastContainer } from './components/common/ToastContainer'
 import { PageLoadingScreen } from './components/common/PageLoadingScreen'
+import { loadHomeCache, saveHomeCache, clearHomeCache } from './lib/homeCache'
 
 // Lazy loaded secondary page components
+const Landing = lazy(() => import('./pages/Landing'))
+const Login = lazy(() => import('./pages/Login'))
 const DecksPage = lazy(() => import('./pages/DecksPage'))
 const DeckDetailPage = lazy(() => import('./pages/DeckDetailPage'))
 const Admin = lazy(() => import('./pages/Admin'))
@@ -49,27 +50,61 @@ function AppContent() {
     // harmless failed prefetch while Landing renders.
     if (window.location.pathname === '/') {
       const tzOffset = new Date().getTimezoneOffset()
+      // Render last visit's homepage data immediately (stale), refresh behind it.
+      void loadHomeCache().then((cache) => {
+        if (!cache) return
+        const staleAt = Date.now() - 10 * 60 * 1000
+        if (cache.dashboard && !queryClient.getQueryData(['dashboard'])) {
+          queryClient.setQueryData(['dashboard'], cache.dashboard, { updatedAt: staleAt })
+          if (cache.dashboard.user) setUser(cache.dashboard.user)
+          if (cache.dashboard.gamify) setGamify(cache.dashboard.gamify)
+        }
+        if (cache.roadmapDecks && !queryClient.getQueryData(['roadmapDecks']))
+          queryClient.setQueryData(['roadmapDecks'], cache.roadmapDecks, { updatedAt: staleAt })
+        if (cache.todayReview && !queryClient.getQueryData(['todayReview']))
+          queryClient.setQueryData(['todayReview'], cache.todayReview, { updatedAt: staleAt })
+        if (cache.globalFocus && !queryClient.getQueryData(['global-focus-summary']))
+          queryClient.setQueryData(['global-focus-summary'], cache.globalFocus, { updatedAt: staleAt })
+      })
       void queryClient.prefetchQuery({
         queryKey: ['dashboard'],
         queryFn: async () => {
-          const res = await axios.get('/api/v1/dashboard/data')
-          setUser(res.data.user)
-          setGamify(res.data.gamify)
-          return res.data
+          try {
+            const res = await axios.get('/api/v1/dashboard/data')
+            setUser(res.data.user)
+            setGamify(res.data.gamify)
+            saveHomeCache({ dashboard: res.data })
+            return res.data
+          } catch (e: any) {
+            if (e?.response?.status === 401) void clearHomeCache()
+            throw e
+          }
         },
         staleTime: 60 * 1000,
       })
       void queryClient.prefetchQuery({
         queryKey: ['roadmapDecks'],
-        queryFn: async () => (await axios.get('/api/v1/deck/roadmap/decks')).data?.decks || [],
+        queryFn: async () => {
+          const decks = (await axios.get('/api/v1/deck/roadmap/decks')).data?.decks || []
+          saveHomeCache({ roadmapDecks: decks })
+          return decks
+        },
       })
       void queryClient.prefetchQuery({
         queryKey: ['todayReview'],
-        queryFn: async () => (await axios.get('/api/v1/deck/today-review')).data,
+        queryFn: async () => {
+          const data = (await axios.get('/api/v1/deck/today-review')).data
+          saveHomeCache({ todayReview: data })
+          return data
+        },
       })
       void queryClient.prefetchQuery({
         queryKey: ['global-focus-summary'],
-        queryFn: async () => (await axios.get('/api/v1/deck/global-focus/summary')).data,
+        queryFn: async () => {
+          const data = (await axios.get('/api/v1/deck/global-focus/summary')).data
+          saveHomeCache({ globalFocus: data })
+          return data
+        },
         staleTime: 15 * 1000,
       })
       void queryClient.prefetchQuery({

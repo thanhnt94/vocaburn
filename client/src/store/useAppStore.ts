@@ -69,7 +69,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ globalCardTags: tags })
   },
 
-  setUser: (user) => set({ user, isLoggedIn: !!user }),
+  setUser: (user) => set({ user, isLoggedIn: !!user, isLoading: false }),
   setUserSettings: (settings) => set((state) => ({ userSettings: { ...state.userSettings, ...settings } })),
   
   updateUserSettings: async (partialSettings) => {
