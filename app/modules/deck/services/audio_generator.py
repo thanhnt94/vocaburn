@@ -240,7 +240,7 @@ class AudioGenerator:
                         async with _tts_lock:
                             # Enforce pacing delay between calls to avoid Microsoft block
                             await cls._pace_request()
-                            communicate = edge_tts.Communicate(seg_text, voice_edge)
+                            communicate = edge_tts.Communicate(seg_text, voice_edge, proxy=(os.getenv("SOCKS5_PROXY") or "socks5://127.0.0.1:40000"))
                             await communicate.save(temp_path)
 
                         # Verify output file has content

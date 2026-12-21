@@ -33,7 +33,7 @@ google-genai
 fsrs
 
 # Audio / TTS
-edge-tts
+edge-tts>=7.4.2
 gTTS
 pydub
 
