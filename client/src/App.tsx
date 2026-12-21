@@ -75,8 +75,8 @@ function AppContent() {
             setGamify(res.data.gamify)
             saveHomeCache({ dashboard: res.data })
             return res.data
-          } catch (e: any) {
-            if (e?.response?.status === 401) void clearHomeCache()
+          } catch (e: unknown) {
+            if ((e as { response?: { status?: number } })?.response?.status === 401) void clearHomeCache()
             throw e
           }
         },

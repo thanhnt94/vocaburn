@@ -90,6 +90,10 @@ export function DashboardDailyActivityHUD({
   if (compact) {
     return (
       <div
+        role="button"
+        tabIndex={0}
+        aria-label="View detailed daily learning summary"
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}
         onClick={() => {
           if (navigator.vibrate) navigator.vibrate(8)
           onOpenDrawer()
@@ -147,6 +151,10 @@ export function DashboardDailyActivityHUD({
 
   return (
     <div
+      role="button"
+      tabIndex={0}
+      aria-label="View detailed daily learning summary"
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}
       onClick={() => {
         if (navigator.vibrate) navigator.vibrate(8)
         onOpenDrawer()

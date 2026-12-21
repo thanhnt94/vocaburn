@@ -97,6 +97,7 @@ export const ShopModal: React.FC<ShopModalProps> = ({ isOpen, onClose, onPurchas
             </div>
             <button
               onClick={onClose}
+              aria-label="Close shop"
               className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
             >
               <X className="w-5 h-5" />

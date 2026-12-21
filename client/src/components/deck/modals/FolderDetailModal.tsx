@@ -78,6 +78,7 @@ export const FolderDetailModal: React.FC<FolderDetailModalProps> = ({
                     onEdit(folder)
                   }}
                   className="p-1 hover:bg-white/20 rounded-md transition-colors text-white/90 hover:text-white"
+                  aria-label="Edit Folder"
                   title="Edit Folder"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
@@ -168,6 +169,10 @@ export const FolderDetailModal: React.FC<FolderDetailModalProps> = ({
             memberDecks.map((deck: any) => (
               <div
                 key={deck.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`Open deck ${deck.title}`}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}
                 onClick={() => {
                   if (onSelectDeck) {
                     onClose()

@@ -25,6 +25,7 @@ import { MarkdownComponents } from '@/lib/markdown'
 import { SessionLoadingScreen } from '@/components/flashcard'
 import { getCardColumnValue } from '@/components/flashcard/Flashcard3DCard'
 import { scheduleIdlePrefetch } from '@/lib/playBatchPrefetch'
+import { VirtualList } from '@/components/common/VirtualList'
 
 export type MaskStrategy = 'random' | 'hide_right' | 'hide_left' | 'hide_both'
 export type SelfCheckStatus = 'neutral' | 'remembered' | 'forgotten'
@@ -640,14 +641,20 @@ export default function ColumnPracticePlay() {
           overscrollBehaviorY: 'contain'
         }}
       >
-        <div className="max-w-4xl mx-auto space-y-1.5">
+        <div className="max-w-4xl mx-auto">
           {activeCards.length === 0 ? (
             <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-500 text-xs flex flex-col items-center gap-2 mt-6">
               <HelpCircle className="w-8 h-8 text-slate-400" />
               <span>Không có thẻ nào phù hợp.</span>
             </div>
           ) : (
-            activeCards.map((card, idx) => {
+            <VirtualList
+              items={activeCards}
+              scrollRef={listScrollRef}
+              getKey={(card) => card.id}
+              estimateHeight={76}
+              gap={6}
+              renderItem={(card, idx) => {
               const leftVal = getCardColumnValue(card, colLeft)
               const rightVal = getCardColumnValue(card, colRight)
               const maskState = revealedMap[card.id] || { left: true, right: true }
@@ -738,7 +745,8 @@ export default function ColumnPracticePlay() {
                   </div>
                 </div>
               )
-            })
+              }}
+            />
           )}
         </div>
       </div>

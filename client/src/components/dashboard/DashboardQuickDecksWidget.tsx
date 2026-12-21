@@ -224,6 +224,11 @@ export function DashboardQuickDecksWidget({
             return (
               <div
                 key={deckId}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isSelected}
+                aria-label={`Select deck ${deck.title}`}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}
                 onClick={() => {
                   if (navigator.vibrate) navigator.vibrate(6)
                   setInternalSelectedDeckId(deckId)
@@ -373,6 +378,7 @@ export function DashboardQuickDecksWidget({
                   }
                 }}
                 className="w-8 h-8 rounded-xl bg-white/20 hover:bg-white/30 text-white flex items-center justify-center shrink-0 cursor-pointer border border-white/25 transition-colors"
+                aria-label="Study Settings"
                 title="Study Settings"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -415,6 +421,7 @@ export function DashboardQuickDecksWidget({
                   }
                 }}
                 className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0 cursor-pointer border border-slate-200 transition-colors"
+                aria-label="Practice Settings"
                 title="Practice Settings"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />

@@ -147,7 +147,7 @@ export function FlashcardModeModal({
             </div>
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-slate-50 border border-slate-200/50 flex items-center justify-center text-slate-400 hover:text-rose-500 hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              className="w-8 h-8 rounded-full bg-slate-50 border border-slate-200/50 flex items-center justify-center text-slate-400 hover:text-rose-500 hover:scale-105 active:scale-95 transition-all cursor-pointer" aria-label="Close"
             >
               <X className="w-4 h-4" />
             </button>

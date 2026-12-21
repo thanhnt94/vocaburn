@@ -196,6 +196,7 @@ export function DashboardDailyDrawer({
                   type="button"
                   onClick={() => refetch()}
                   className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-600 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+                  aria-label="Refresh statistics"
                   title="Refresh statistics"
                 >
                   <RotateCcw className={cn("w-3.5 h-3.5", isFetching && "animate-spin text-orange-500")} />
@@ -207,6 +208,7 @@ export function DashboardDailyDrawer({
                     onClose()
                   }}
                   className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-600 flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+                  aria-label="Close"
                   title="Close"
                 >
                   <X className="w-4 h-4" />
@@ -410,6 +412,9 @@ export function DashboardDailyDrawer({
                           return (
                             <div
                               key={sess.attempt_id || idx}
+                              role="button"
+                              tabIndex={0}
+                              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}
                               onClick={() => {
                                 if (sess.deck_id) {
                                   if (navigator.vibrate) navigator.vibrate(6)
@@ -485,6 +490,10 @@ export function DashboardDailyDrawer({
                           {decksStudied.map((d: any) => (
                             <div
                               key={d.deck_id}
+                              role="button"
+                              tabIndex={0}
+                              aria-label={`Open deck ${d.title}`}
+                              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}
                               onClick={() => {
                                 if (navigator.vibrate) navigator.vibrate(6)
                                 onClose()

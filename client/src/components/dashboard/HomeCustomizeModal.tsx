@@ -461,6 +461,8 @@ export function HomeCustomizeModal({
 
                 onClick={onClose}
 
+                aria-label="Close"
+
                 className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-all cursor-pointer active:scale-95"
 
               >
@@ -713,6 +715,8 @@ export function HomeCustomizeModal({
 
                                 className="w-6 h-6 rounded-lg bg-orange-500 text-white flex items-center justify-center shrink-0 cursor-pointer shadow-xs active:scale-90 transition-transform"
 
+                                aria-label="Turn OFF (hide from Home)"
+
                                 title="Turn OFF (hide from Home)"
 
                               >
@@ -789,6 +793,8 @@ export function HomeCustomizeModal({
 
                                   )}
 
+                                  aria-label="Move up"
+
                                   title="Move up"
 
                                 >
@@ -818,6 +824,8 @@ export function HomeCustomizeModal({
                                       : "text-slate-700 bg-slate-100 hover:bg-orange-100 hover:text-orange-700 cursor-pointer shadow-2xs active:scale-95"
 
                                   )}
+
+                                  aria-label="Move down"
 
                                   title="Move down"
 
@@ -882,6 +890,14 @@ export function HomeCustomizeModal({
                             <div
 
                               key={String(id)}
+
+                              role="button"
+
+                              tabIndex={0}
+
+                              aria-label={`Add ${deck.title} to Home`}
+
+                              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}
 
                               onClick={() => toggleLearningDeck(id)}
 
@@ -961,6 +977,14 @@ export function HomeCustomizeModal({
 
                       <div
 
+                        role="button"
+
+                        tabIndex={0}
+
+                        aria-pressed={defaultHomeView === 'spotlight'}
+
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}
+
                         onClick={() => setDefaultHomeView('spotlight')}
 
                         className={cn(
@@ -1022,6 +1046,14 @@ export function HomeCustomizeModal({
                       {/* 2. Grid Cards View */}
 
                       <div
+
+                        role="button"
+
+                        tabIndex={0}
+
+                        aria-pressed={defaultHomeView === 'grid'}
+
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}
 
                         onClick={() => setDefaultHomeView('grid')}
 
@@ -1150,6 +1182,14 @@ export function HomeCustomizeModal({
                         <div
 
                           key={item.mode}
+
+                          role="button"
+
+                          tabIndex={0}
+
+                          aria-pressed={studyMode === item.mode}
+
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}
 
                           onClick={() => setStudyMode(item.mode)}
 
@@ -1280,6 +1320,14 @@ export function HomeCustomizeModal({
                         <div
 
                           key={item.mode}
+
+                          role="button"
+
+                          tabIndex={0}
+
+                          aria-pressed={practiceMode === item.mode}
+
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}
 
                           onClick={() => setPracticeMode(item.mode)}
 

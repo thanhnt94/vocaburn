@@ -1,4 +1,6 @@
-const CACHE_NAME = 'vocaburn-v1.0.1';
+// __BUILD_VERSION__ is stamped by build_vite.py with the index asset hash,
+// so every deploy gets a fresh cache and old caches are purged on activate.
+const CACHE_NAME = 'vocaburn-__BUILD_VERSION__';
 
 const STATIC_PRECACHE = [
   '/',

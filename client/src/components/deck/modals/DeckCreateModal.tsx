@@ -224,7 +224,7 @@ export function DeckCreateModal({ isOpen, onClose, onSuccess, initialMode = 'man
             </div>
             <button
               onClick={handleClose}
-              className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-all cursor-pointer"
+              className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-all cursor-pointer" aria-label="Close"
             >
               <X className="w-4 h-4" />
             </button>

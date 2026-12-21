@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, lazy, Suspense } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Trophy, ChevronRight, ChevronLeft, LayoutGrid, Zap, Flame, Target, User, BookOpen, Clock, Layers, SlidersHorizontal, Megaphone, X } from 'lucide-react'
+import { Trophy, ChevronRight, ChevronLeft, LayoutGrid, Zap, Flame, Target, User, BookOpen, Clock, Layers, SlidersHorizontal, Megaphone, X, type LucideIcon } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore'
 import { cn } from '@/lib/utils'
 import { AnimatePresence } from 'framer-motion'
@@ -66,6 +66,10 @@ interface LeaderboardEntry {
   streak: number
   is_current_user: boolean
   out_of_top_10?: boolean
+  full_name?: string
+  value?: number
+  total_time?: number
+  total_cards?: number
   active_status?: string
   active_text?: string
 }
@@ -185,7 +189,7 @@ function LeaderboardWidget({
     return `${hours}h ${remainingMinutes}m`
   }
 
-  const categoryMeta: Record<LeaderboardCategory, { label: string, icon: any, unit: string }> = {
+  const categoryMeta: Record<LeaderboardCategory, { label: string, icon: LucideIcon, unit: string }> = {
     xp: { label: 'XP', icon: Zap, unit: 'XP' },
     streak: { label: 'Streak', icon: Flame, unit: 'days' },
     questions: { label: 'Cards', icon: Target, unit: 'cards' },
@@ -283,13 +287,13 @@ function LeaderboardWidget({
 
       {/* User Rank List (Natural Unconstrained Height with Presence Indicators) */}
       <div className="flex flex-col gap-1.5">
-        {currentList.map((entry: any) => {
+        {currentList.map((entry: LeaderboardEntry) => {
           const isRank1 = entry.rank === 1
           const isRank2 = entry.rank === 2
           const isRank3 = entry.rank === 3
           const isCurrentUser = entry.is_current_user || entry.user_id === data?.current_user_id
           const displayName = entry.full_name || entry.username || 'User'
-          const val = entry.value !== undefined ? entry.value : (activeCategory === 'xp' ? entry.xp : activeCategory === 'time' ? entry.total_time : entry.total_cards || 0)
+          const val = entry.value !== undefined ? entry.value : (activeCategory === 'xp' ? entry.xp : activeCategory === 'time' ? entry.total_time || 0 : entry.total_cards || 0)
 
           return (
             <div
@@ -421,7 +425,7 @@ export default function Dashboard() {
   const [isCustomizeModalOpen, setIsCustomizeModalOpen] = useState(false)
   const [isDailyDrawerOpen, setIsDailyDrawerOpen] = useState(false)
   const [isAnnouncementDismissed, setIsAnnouncementDismissed] = useState(false)
-  const [homeViewMode, setHomeViewMode] = useState<'spotlight' | 'grid'>((userSettings.home_view_mode || 'spotlight') as any)
+  const [homeViewMode, setHomeViewMode] = useState<'spotlight' | 'grid'>(userSettings.home_view_mode === 'grid' ? 'grid' : 'spotlight')
 
   const { data: publicDashConfig } = useQuery({
     queryKey: ['publicDashboardConfig'],
@@ -488,6 +492,7 @@ export default function Dashboard() {
             type="button"
             onClick={() => setIsAnnouncementDismissed(true)}
             className="p-1 rounded-lg opacity-60 hover:opacity-100 transition-opacity cursor-pointer"
+            aria-label="Dismiss"
             title="Dismiss"
           >
             <X className="w-3.5 h-3.5" />
@@ -499,7 +504,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (userSettings?.home_view_mode) {
-      setHomeViewMode(userSettings.home_view_mode as any)
+      setHomeViewMode(userSettings.home_view_mode === 'grid' ? 'grid' : 'spotlight')
     }
   }, [userSettings?.home_view_mode])
 
@@ -703,7 +708,7 @@ export default function Dashboard() {
   }, [activeDecks, roadmapDecks])
 
   const displayDecks = useMemo(() => {
-    const order = (userSettings?.learning_deck_order || userSettings?.roadmap_deck_order || []).map((x: any) => String(x))
+    const order = (userSettings?.learning_deck_order || userSettings?.roadmap_deck_order || []).map((x: unknown) => String(x))
     const source = allHomeDecks
     if (!source || source.length === 0) return []
     
@@ -979,12 +984,12 @@ export default function Dashboard() {
       <div 
         className="md:hidden flex flex-col bg-[#f8fafc] fixed inset-0 top-0 bottom-[calc(56px+env(safe-area-inset-bottom))] z-[100] overflow-hidden select-none font-sans"
         onTouchStart={(e) => {
-          (window as any)._touchStartX = e.touches[0].clientX;
-          (window as any)._touchStartY = e.touches[0].clientY;
+          (window as unknown as Record<string, number | undefined>)._touchStartX = e.touches[0].clientX;
+          (window as unknown as Record<string, number | undefined>)._touchStartY = e.touches[0].clientY;
         }}
         onTouchEnd={(e) => {
-          const startX = (window as any)._touchStartX;
-          const startY = (window as any)._touchStartY;
+          const startX = (window as unknown as Record<string, number | undefined>)._touchStartX;
+          const startY = (window as unknown as Record<string, number | undefined>)._touchStartY;
           if (startX === undefined || startY === undefined) return;
           const endX = e.changedTouches[0].clientX;
           const endY = e.changedTouches[0].clientY;
@@ -1016,7 +1021,7 @@ export default function Dashboard() {
         <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-b border-slate-200/70 dark:border-slate-800 flex flex-col flex-shrink-0 z-30 shadow-2xs">
           {/* Top Bar: Brand Logo + Purposeful Utility Cluster */}
           <div className="flex items-center justify-between px-3.5 pt-2 pb-1.5 w-full max-w-[1700px] mx-auto">
-            <Link to="/" className="active:scale-95 transition-transform flex items-center">
+            <Link to="/" aria-label="Vocaburn home" className="active:scale-95 transition-transform flex items-center">
               <VocaburnLogo height="md" />
             </Link>
             
@@ -1055,6 +1060,7 @@ export default function Dashboard() {
                 to="/profile" 
                 className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200/70 border border-slate-200/70 flex items-center justify-center text-slate-700 active:scale-95 transition-all shadow-2xs"
                 title="Profile"
+                aria-label="Profile"
               >
                 <User className="w-4 h-4" />
               </Link>
@@ -1090,6 +1096,7 @@ export default function Dashboard() {
                       "w-4.5 h-4.5 rounded-full flex items-center justify-center transition-all",
                       selectedRoadmapIdx === 0 ? "text-slate-300 cursor-not-allowed" : "text-slate-700 hover:bg-white cursor-pointer active:scale-90"
                     )}
+                    aria-label="Previous deck"
                     title="Previous deck"
                   >
                     <ChevronLeft className="w-3 h-3 stroke-[2.5]" />
@@ -1105,6 +1112,7 @@ export default function Dashboard() {
                       "w-4.5 h-4.5 rounded-full flex items-center justify-center transition-all",
                       selectedRoadmapIdx >= displayDecks.length - 1 ? "text-slate-300 cursor-not-allowed" : "text-slate-700 hover:bg-white cursor-pointer active:scale-90"
                     )}
+                    aria-label="Next deck"
                     title="Next deck"
                   >
                     <ChevronRight className="w-3 h-3 stroke-[2.5]" />
@@ -1127,6 +1135,7 @@ export default function Dashboard() {
                     "w-7 h-6 rounded-md flex items-center justify-center transition-all cursor-pointer",
                     homeViewMode === 'spotlight' ? "bg-white text-orange-600 shadow-2xs" : "text-slate-400 hover:text-slate-700"
                   )}
+                  aria-label="Spotlight View"
                   title="Spotlight View"
                 >
                   <Layers className="w-3.5 h-3.5 stroke-[2.3]" />
@@ -1138,6 +1147,7 @@ export default function Dashboard() {
                     "w-7 h-6 rounded-md flex items-center justify-center transition-all cursor-pointer",
                     homeViewMode === 'grid' ? "bg-white text-orange-600 shadow-2xs" : "text-slate-400 hover:text-slate-700"
                   )}
+                  aria-label="Grid View"
                   title="Grid View"
                 >
                   <LayoutGrid className="w-3.5 h-3.5 stroke-[2.3]" />
@@ -1151,6 +1161,7 @@ export default function Dashboard() {
                   setIsCustomizeModalOpen(true)
                 }}
                 className="w-7 h-7 rounded-lg bg-slate-50 hover:bg-orange-50 text-slate-600 hover:text-orange-600 border border-slate-200 flex items-center justify-center transition-all cursor-pointer active:scale-95 shadow-2xs"
+                aria-label="Manage active decks & reorder"
                 title="Manage active decks & reorder"
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 stroke-[2.2]" />

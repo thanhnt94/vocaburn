@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 import shutil
+import re
 
 def fix_lookbehinds(base_dir):
     """Replaces all positive lookbehinds with non-capturing groups to support older WebKit/iOS versions."""
@@ -27,6 +28,34 @@ def fix_lookbehinds(base_dir):
                 print(f"  [-] Failed to process {f}: {e}")
     if not found:
         print("  [+] No lookbehinds found in assets.")
+
+def stamp_service_worker(base_dir):
+    """Replaces __BUILD_VERSION__ in dist/sw.js with the index asset hash."""
+    dist_dir = os.path.join(base_dir, "app", "static", "dist")
+    sw_path = os.path.join(dist_dir, "sw.js")
+    assets_dir = os.path.join(dist_dir, "assets")
+    if not os.path.exists(sw_path):
+        print(" [!] dist/sw.js not found, skipping SW version stamp.")
+        return
+    version = "dev"
+    if os.path.exists(assets_dir):
+        for f in sorted(os.listdir(assets_dir)):
+            if f.startswith("index-legacy"):
+                continue
+            m = re.match(r"index-([A-Za-z0-9_-]+)\.js$", f)
+            if m:
+                version = m.group(1)
+                break
+    with open(sw_path, "r", encoding="utf-8") as file_obj:
+        content = file_obj.read()
+    if "__BUILD_VERSION__" in content:
+        content = content.replace("__BUILD_VERSION__", version)
+        with open(sw_path, "w", encoding="utf-8") as file_obj:
+            file_obj.write(content)
+        print(f" [+] Stamped service worker cache version: vocaburn-{version}")
+    else:
+        print(" [!] __BUILD_VERSION__ placeholder not found in dist/sw.js.")
+
 
 def build_frontend():
     """Builds the Vite frontend and outputs it to app/static/dist."""
@@ -63,6 +92,7 @@ def build_frontend():
         
         # Run lookbehinds post-processing directly in Python
         fix_lookbehinds(base_dir)
+        stamp_service_worker(base_dir)
         
         print(" [VITE] Build successful!")
         return True

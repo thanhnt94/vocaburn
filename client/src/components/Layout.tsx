@@ -136,7 +136,7 @@ export default function Layout() {
         )}>
           <div className="w-full max-w-[1700px] 2xl:max-w-[1900px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 py-2 short:py-1.5 flex items-center justify-between gap-4">
             <div className="flex items-center gap-5 lg:gap-7">
-              <Link to="/" className="active:scale-95 transition-all flex items-center shrink-0">
+              <Link to="/" aria-label="Vocaburn home" className="active:scale-95 transition-all flex items-center shrink-0">
                 <VocaburnLogo height="md" />
               </Link>
               {isLoggedIn && (
@@ -269,7 +269,7 @@ export default function Layout() {
                   key={item.path}
                   to={item.path} 
                   className={cn(
-                    "flex flex-col items-center justify-center h-full select-none transition-colors duration-150 cursor-pointer active:opacity-70 outline-none focus:outline-none focus-visible:outline-none",
+                    "flex flex-col items-center justify-center h-full select-none transition-colors duration-150 cursor-pointer active:opacity-70",
                     isActive ? "text-orange-500 dark:text-orange-400" : "text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
                   )}
                 >

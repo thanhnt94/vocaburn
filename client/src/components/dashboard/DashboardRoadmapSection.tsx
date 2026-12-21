@@ -491,6 +491,7 @@ export function DashboardRoadmapSection({
               onOpenStudyModal?.(targetDeck, 'flashcard')
             }}
             className="w-9 h-11 hover:bg-white/15 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            aria-label="Quick Study Mode Settings"
             title="Quick Study Mode Settings"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -529,6 +530,7 @@ export function DashboardRoadmapSection({
                 onOpenStudyModal?.(targetDeck, 'practice')
               }}
               className="w-9 h-11 hover:bg-white/15 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              aria-label="Quick Practice Mode Settings"
               title="Quick Practice Mode Settings"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -721,6 +723,10 @@ export function DashboardRoadmapSection({
 
             {/* 2. MIDDLE MASCOT STAGE: HUGGING BUBBLE (NEVER CLIPS LEFT) + FULL-HEIGHT MASCOT */}
             <div
+              role="button"
+              tabIndex={0}
+              aria-label="Tap Vocaburn mascot for extra motivation"
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}
               onClick={handleMascotTap}
               title="Tap Vocaburn mascot for extra motivation!"
               className="relative flex-1 min-h-0 overflow-hidden w-full flex items-stretch justify-between py-1 md:grid md:grid-cols-12 md:grid-rows-[minmax(0,1fr)] md:gap-4 md:items-center md:px-2 cursor-pointer group select-none"

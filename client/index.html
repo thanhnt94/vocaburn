@@ -53,10 +53,45 @@
       });
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function(err) {
+          navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function(registration) {
+            registration.addEventListener('updatefound', function() {
+              var newWorker = registration.installing;
+              if (!newWorker) return;
+              newWorker.addEventListener('statechange', function() {
+                // New version installed while an old one controls the page.
+                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                  showUpdateBanner();
+                }
+              });
+            });
+            // Check for a new deploy periodically while the tab stays open.
+            setInterval(function() { registration.update().catch(function() {}); }, 60 * 60 * 1000);
+          }).catch(function(err) {
             console.log('SW registration error:', err);
           });
         });
+      }
+      function showUpdateBanner() {
+        if (document.getElementById('vocaburn-update-banner')) return;
+        var banner = document.createElement('div');
+        banner.id = 'vocaburn-update-banner';
+        banner.setAttribute('role', 'status');
+        banner.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:9999;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:9999px;background:#0f172a;color:#fff;font:600 13px Inter,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35)';
+        var text = document.createElement('span');
+        text.textContent = 'Vocaburn có bản mới';
+        var reloadBtn = document.createElement('button');
+        reloadBtn.textContent = 'Tải lại';
+        reloadBtn.style.cssText = 'border:0;border-radius:9999px;padding:6px 14px;background:#ea580c;color:#fff;font:700 13px Inter,system-ui,sans-serif;cursor:pointer';
+        reloadBtn.onclick = function() { window.location.reload(); };
+        var closeBtn = document.createElement('button');
+        closeBtn.textContent = '\u00d7';
+        closeBtn.setAttribute('aria-label', 'Đóng thông báo');
+        closeBtn.style.cssText = 'border:0;background:transparent;color:#94a3b8;font-size:18px;line-height:1;cursor:pointer;padding:2px 4px';
+        closeBtn.onclick = function() { banner.remove(); };
+        banner.appendChild(text);
+        banner.appendChild(reloadBtn);
+        banner.appendChild(closeBtn);
+        document.body.appendChild(banner);
       }
     </script>
     <title>Vocaburn — Spaced Repetition Flashcards</title>

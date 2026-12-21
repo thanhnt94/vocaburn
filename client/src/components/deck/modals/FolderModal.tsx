@@ -191,7 +191,7 @@ export const FolderModal: React.FC<FolderModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 rounded-lg transition-colors"
+            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200/50 rounded-lg transition-colors" aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
@@ -313,6 +313,11 @@ export const FolderModal: React.FC<FolderModalProps> = ({
                   return (
                     <div
                       key={deck.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isSelected}
+                      aria-label={`Toggle deck ${deck.title} in folder`}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click() } }}
                       onClick={() => toggleDeck(deck.id)}
                       className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-colors pt-2 ${
                         isSelected 
