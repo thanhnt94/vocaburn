@@ -53,22 +53,57 @@
       });
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function(err) {
+          navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function(registration) {
+            registration.addEventListener('updatefound', function() {
+              var newWorker = registration.installing;
+              if (!newWorker) return;
+              newWorker.addEventListener('statechange', function() {
+                // New version installed while an old one controls the page.
+                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                  showUpdateBanner();
+                }
+              });
+            });
+            // Check for a new deploy periodically while the tab stays open.
+            setInterval(function() { registration.update().catch(function() {}); }, 60 * 60 * 1000);
+          }).catch(function(err) {
             console.log('SW registration error:', err);
           });
         });
+      }
+      function showUpdateBanner() {
+        if (document.getElementById('vocaburn-update-banner')) return;
+        var banner = document.createElement('div');
+        banner.id = 'vocaburn-update-banner';
+        banner.setAttribute('role', 'status');
+        banner.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:9999;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:9999px;background:#0f172a;color:#fff;font:600 13px Inter,system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35)';
+        var text = document.createElement('span');
+        text.textContent = 'Vocaburn có bản mới';
+        var reloadBtn = document.createElement('button');
+        reloadBtn.textContent = 'Tải lại';
+        reloadBtn.style.cssText = 'border:0;border-radius:9999px;padding:6px 14px;background:#ea580c;color:#fff;font:700 13px Inter,system-ui,sans-serif;cursor:pointer';
+        reloadBtn.onclick = function() { window.location.reload(); };
+        var closeBtn = document.createElement('button');
+        closeBtn.textContent = '\u00d7';
+        closeBtn.setAttribute('aria-label', 'Đóng thông báo');
+        closeBtn.style.cssText = 'border:0;background:transparent;color:#94a3b8;font-size:18px;line-height:1;cursor:pointer;padding:2px 4px';
+        closeBtn.onclick = function() { banner.remove(); };
+        banner.appendChild(text);
+        banner.appendChild(reloadBtn);
+        banner.appendChild(closeBtn);
+        document.body.appendChild(banner);
       }
     </script>
     <title>Vocaburn — Spaced Repetition Flashcards</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..900&family=Outfit:wght@600..900&display=swap" rel="stylesheet">
-    <script type="module" crossorigin src="/static/dist/assets/index-C0tpgn0n.js"></script>
+    <script type="module" crossorigin src="/static/dist/assets/index-Cz9NYg3f.js"></script>
     <link rel="modulepreload" crossorigin href="/static/dist/assets/rolldown-runtime-BYbx6iT9.js">
     <link rel="modulepreload" crossorigin href="/static/dist/assets/react-core-vendor-Bse_RL3b.js">
     <link rel="modulepreload" crossorigin href="/static/dist/assets/axios-cj_0h8zE.js">
     <link rel="modulepreload" crossorigin href="/static/dist/assets/utils-CrJOQCAS.js">
-    <link rel="stylesheet" crossorigin href="/static/dist/assets/index-C9IfgsF0.css">
+    <link rel="stylesheet" crossorigin href="/static/dist/assets/index-Bvr5M4J8.css">
     <script type="module">import'data:text/javascript,if(!import.meta.resolve)throw Error("import.meta.resolve not supported")';import.meta.url;import("_").catch(()=>1);(async function*(){})().next();window.__vite_is_modern_browser=true</script>
     <script type="module">!function(){if(window.__vite_is_modern_browser)return;console.warn("vite: loading legacy chunks, syntax error above and the same error below should be ignored");var e=document.getElementById("vite-legacy-polyfill"),n=document.createElement("script");n.src=e.src,n.onload=function(){System.import(document.getElementById('vite-legacy-entry').getAttribute('data-src'))},document.body.appendChild(n)}();</script>
   </head>
@@ -76,6 +111,6 @@
     <div id="root"></div>
     <script nomodule>!function(){var e=document,t=e.createElement("script");if(!("noModule"in t)&&"onbeforeload"in t){var n=!1;e.addEventListener("beforeload",(function(e){if(e.target===t)n=!0;else if(!e.target.hasAttribute("nomodule")||!n)return;e.preventDefault()}),!0),t.type="module",t.src=".",e.head.appendChild(t),t.remove()}}();</script>
     <script nomodule crossorigin id="vite-legacy-polyfill" src="/static/dist/assets/polyfills-legacy-CzY1E1-t.js"></script>
-    <script nomodule crossorigin id="vite-legacy-entry" data-src="/static/dist/assets/index-legacy-BX_CzxXX.js">System.import(document.getElementById('vite-legacy-entry').getAttribute('data-src'))</script>
+    <script nomodule crossorigin id="vite-legacy-entry" data-src="/static/dist/assets/index-legacy-DUU8KZ0O.js">System.import(document.getElementById('vite-legacy-entry').getAttribute('data-src'))</script>
   </body>
 </html>
