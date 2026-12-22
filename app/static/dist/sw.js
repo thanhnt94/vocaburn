@@ -1,6 +1,6 @@
-// Cz9NYg3f is stamped by build_vite.py with the index asset hash,
+// CMPA0QIM is stamped by build_vite.py with the index asset hash,
 // so every deploy gets a fresh cache and old caches are purged on activate.
-const CACHE_NAME = 'vocaburn-Cz9NYg3f';
+const CACHE_NAME = 'vocaburn-CMPA0QIM';
 
 const STATIC_PRECACHE = [
   '/',

@@ -497,6 +497,7 @@ async def get_deck_play_data(
     sub_val: Optional[str] = Query(None),
     include_distractors: Optional[bool] = Query(None),
     include_map_skeleton: Optional[bool] = Query(None),
+    card_id: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_db)
 ):
     user_id = AuthService.get_user_id(request)
@@ -1002,6 +1003,26 @@ async def get_deck_play_data(
                 "is_starred": bool(m_sc and m_sc.is_starred)
             })
 
+    # Pinned-card view (?card=ID): return prev/target/next in deck order,
+    # regardless of scope/due state or batch pagination, so a reload always
+    # lands on the same card and prev/next navigation stays in deck order.
+    pinned_card = None
+    if card_id is not None:
+        if card_id not in card_original_index_map:
+            return JSONResponse(status_code=404, content={"error": "Card not found in deck"})
+        pinned_idx = card_original_index_map[card_id] - 1
+        window_ids = all_card_ids[max(0, pinned_idx - 1): pinned_idx + 2]
+        source_cards = [SimpleNamespace(id=cid) for cid in window_ids]
+        total_matching = len(all_card_ids)
+        pinned_card = {
+            "card_id": card_id,
+            "prev_card_id": all_card_ids[pinned_idx - 1] if pinned_idx > 0 else None,
+            "next_card_id": all_card_ids[pinned_idx + 1] if pinned_idx + 1 < len(all_card_ids) else None,
+            "position": pinned_idx + 1,
+            "total": len(all_card_ids),
+        }
+        limit = None
+
     # Apply batch slicing / pagination across all study and practice modes
     start_offset = max(0, offset or 0)
     if limit and limit > 0:
@@ -1258,6 +1279,7 @@ async def get_deck_play_data(
         "practice_needs_setup": practice_needs_setup,
         "practice_disabled": not check_has_practice_setup(deck.practice_settings),
         "total_cards": total_matching,
+        "pinned_card": pinned_card,
         "questions": cards_list, # compatibility
         "distractor_pool": distractor_pool,
         "map_skeleton": map_skeleton,

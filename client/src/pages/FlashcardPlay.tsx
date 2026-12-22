@@ -60,6 +60,11 @@ export default function FlashcardPlay() {
   const [searchParams, setSearchParams] = useSearchParams()
   const subCol = searchParams.get('sub_col')
   const subVal = searchParams.get('sub_val')
+  // Pinned-card view: ?card=<card_id> always shows that exact card on
+  // open/reload, with no FSRS/XP recording (see pinned dock below).
+  const pinnedCardParam = searchParams.get('card')
+  const pinnedCardId = pinnedCardParam && !isNaN(Number(pinnedCardParam)) ? Number(pinnedCardParam) : null
+  const isPinnedCardView = pinnedCardId !== null
   const { user, gamify, setUser, setGamify, addXp } = useAppStore()
 
   const [isHeaderSurging, setIsHeaderSurging] = useState(false)
@@ -1002,9 +1007,9 @@ export default function FlashcardPlay() {
   const hasRated = activelyRatedCurrentCard || (sessionAnswers[currentIndex] !== undefined && !isCardUnlocked)
 
   const isNonRatingMode = isSpeedSkimMode || activeMode === 'flip';
-  const canDragSkim = Boolean(swipeToRate && !isSelectMode && isFlipped && isNonRatingMode);
-  const canDragRate = Boolean(swipeToRate && !isSelectMode && isFlipped && !hasRated && !isNonRatingMode && activeMode !== 'autoplay');
-  const canDragPostRate = Boolean(swipeToRate && !isSelectMode && hasRated && !isNonRatingMode && activeMode !== 'autoplay');
+  const canDragSkim = Boolean(!isPinnedCardView && swipeToRate && !isSelectMode && isFlipped && isNonRatingMode);
+  const canDragRate = Boolean(!isPinnedCardView && swipeToRate && !isSelectMode && isFlipped && !hasRated && !isNonRatingMode && activeMode !== 'autoplay');
+  const canDragPostRate = Boolean(!isPinnedCardView && swipeToRate && !isSelectMode && hasRated && !isNonRatingMode && activeMode !== 'autoplay');
   const isCardDraggable = canDragRate || canDragPostRate || canDragSkim;
 
   const {
@@ -1055,7 +1060,7 @@ export default function FlashcardPlay() {
     setIsFlipped(false)
     fetchSession()
     fetchRoadmapStatus()
-  }, [id, subCol, subVal])
+  }, [id, subCol, subVal, pinnedCardId])
 
   // Tự động đóng toàn bộ các popup/toast khi người dùng click mở bất kỳ khung thông tin hoặc modal phụ nào
   useEffect(() => {
@@ -1154,9 +1159,14 @@ export default function FlashcardPlay() {
         seed: playBatchSeedRef.current,
         includeDistractors: isPractice,
       }
+      const pinnedParam = currentSearchParams.get('card')
+      const pinnedId = pinnedParam && !isNaN(Number(pinnedParam)) ? Number(pinnedParam) : null
       if (isRegularDeck) {
         const delimiter = fetchUrl.includes('?') ? '&' : '?'
         const extraParams: string[] = ['limit=50', 'offset=0']
+        if (pinnedId !== null) {
+          extraParams.push(`card_id=${pinnedId}`)
+        }
         if (urlScope && urlScope !== 'all') {
           extraParams.push(`scope=${encodeURIComponent(urlScope)}`)
         }
@@ -1205,7 +1215,7 @@ export default function FlashcardPlay() {
           });
 
       let quizRes: any, nextCardRes: any;
-      const canReadDeckCache = !isPractice && !isSpecialDeck && Boolean(id);
+      const canReadDeckCache = !isPractice && !isSpecialDeck && Boolean(id) && pinnedId === null;
       const canWriteFullDeckCache = canReadDeckCache && !subCol;
       const fullCacheKey = `v1:deck:${id}:cards`;
 
@@ -1359,7 +1369,10 @@ export default function FlashcardPlay() {
         return copy
       }
 
-      if (hasMoreBatches) {
+      if (pinnedId !== null) {
+        // Pinned view: backend already returned prev/target/next in deck
+        // order; never filter/shuffle/reorder them.
+      } else if (hasMoreBatches) {
         // Trust the server's global scope/order/seed for partial data.
         // Client-side filtering/shuffling is only valid once the full deck
         // (or full cache) is present; otherwise later batches could be
@@ -1422,7 +1435,7 @@ export default function FlashcardPlay() {
       }
 
       // CRITICAL DIRECTIVE: If Random order is active, NEVER start from Card #1 (original_index === 1)!
-      if (effectiveRandom && questions.length > 1 && questions[0]?.original_index === 1) {
+      if (pinnedId === null && effectiveRandom && questions.length > 1 && questions[0]?.original_index === 1) {
         const dueCount = isFsrsMode ? questions.reduce((count: number, q: any) => count + (isCardReview(q) ? 1 : 0), 0) : 0
         const activeGroupCount = dueCount > 1 ? dueCount : questions.length;
         if (activeGroupCount > 1) {
@@ -1449,10 +1462,13 @@ export default function FlashcardPlay() {
           next_index: -1,
           total_cards: 0,
           learned_cards: 0,
-          message: isGlobalFocus 
-            ? 'Splendid! All due FSRS cards from all active decks are completed for today 🎉' 
+          message: isGlobalFocus
+            ? 'Splendid! All due FSRS cards from all active decks are completed for today 🎉'
             : 'No cards match this filter.'
         };
+      } else if (pinnedId !== null) {
+        const pinnedIdx = questions.findIndex((q: any) => q.id === pinnedId);
+        curIdx = pinnedIdx !== -1 ? pinnedIdx : 0;
       } else if (id === 'global-focus' || id === 'quick' || (typeof id === 'string' && id.startsWith('folder_'))) {
         curIdx = 0;
       } else if (nextCardRes?.data) {
@@ -1515,7 +1531,7 @@ export default function FlashcardPlay() {
       }
 
       // Batch all initial states together so React renders directly at the correct target card in a single tick
-      if (effectiveRandom && questions[curIdx]?.original_index === 1 && questions.length > 1) {
+      if (pinnedId === null && effectiveRandom && questions[curIdx]?.original_index === 1 && questions.length > 1) {
         const alternate = questions.findIndex((q: any, i: number) => i !== curIdx && q?.original_index !== 1);
         if (alternate !== -1) curIdx = alternate;
       }
@@ -1713,6 +1729,7 @@ export default function FlashcardPlay() {
   }
 
   const handleReviewRating = async (rating: number, autoAdvance?: boolean) => {
+    if (isPinnedCardView) return
     if (!currentQuestion) return
     
     // Blur any focused element (like FSRS rating buttons) to prevent Space/Enter keys from triggering repeat clicks
@@ -2841,7 +2858,7 @@ export default function FlashcardPlay() {
 
   // Auto Play Hands-Free Loop Effect
   useEffect(() => {
-    if (activeMode !== 'autoplay' || isAutoPlayPaused) {
+    if (isPinnedCardView || activeMode !== 'autoplay' || isAutoPlayPaused) {
       return;
     }
     if (
@@ -3042,6 +3059,28 @@ export default function FlashcardPlay() {
     }
   };
 
+  // Pinned-card navigation: prev/next follow deck order via ?card= replace.
+  const pinnedInfo = (session as any)?.pinned_card || null
+  const goToPinnedCard = (targetId: number | null | undefined) => {
+    if (!targetId) return
+    cancelAllAudio()
+    setIsFlipped(false)
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.set('card', String(targetId))
+      return next
+    }, { replace: true })
+  }
+  const exitPinnedCardView = () => {
+    cancelAllAudio()
+    setIsFlipped(false)
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.delete('card')
+      return next
+    }, { replace: true })
+  }
+
   // ── Desktop Keyboard Navigation Shortcuts ──
   useFlashcardKeyboard({
     isModalOpen: Boolean(
@@ -3063,8 +3102,8 @@ export default function FlashcardPlay() {
       setJustAnswered(true);
     },
     onFlipBack: () => setIsFlipped(false),
-    onNext: handleNext,
-    onPrev: handlePrev,
+    onNext: isPinnedCardView ? () => goToPinnedCard(pinnedInfo?.next_card_id) : handleNext,
+    onPrev: isPinnedCardView ? () => goToPinnedCard(pinnedInfo?.prev_card_id) : handlePrev,
     onRate: handleReviewRating,
     onReplayAudio: () => {
       if (isFlipped) playCardAudio('back');
@@ -4398,6 +4437,46 @@ export default function FlashcardPlay() {
       </main>
 
 
+      {isPinnedCardView ? (
+        <div className="fixed bottom-0 left-0 right-0 z-40 flex flex-col items-center gap-2 px-4 pb-4 pt-2 bg-gradient-to-t from-background via-background/95 to-transparent">
+          <div className="text-xs font-bold text-muted-foreground">
+            Đang xem cố định thẻ #{pinnedCardId}
+            {pinnedInfo ? ` · ${pinnedInfo.position}/${pinnedInfo.total}` : ''}
+          </div>
+          <div className="flex items-center gap-2 flex-wrap justify-center">
+            <button
+              type="button"
+              disabled={!pinnedInfo?.prev_card_id}
+              onClick={() => goToPinnedCard(pinnedInfo?.prev_card_id)}
+              className="px-4 py-2.5 rounded-full font-bold bg-secondary text-secondary-foreground disabled:opacity-40"
+            >
+              ← Thẻ trước
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsFlipped((v) => !v)}
+              className="px-4 py-2.5 rounded-full font-bold bg-primary text-primary-foreground"
+            >
+              Lật thẻ
+            </button>
+            <button
+              type="button"
+              disabled={!pinnedInfo?.next_card_id}
+              onClick={() => goToPinnedCard(pinnedInfo?.next_card_id)}
+              className="px-4 py-2.5 rounded-full font-bold bg-secondary text-secondary-foreground disabled:opacity-40"
+            >
+              Thẻ sau →
+            </button>
+            <button
+              type="button"
+              onClick={exitPinnedCardView}
+              className="px-4 py-2.5 rounded-full font-bold border border-border text-foreground"
+            >
+              Thoát xem cố định
+            </button>
+          </div>
+        </div>
+      ) : (
       <FlashcardActionDock
         shouldShowFsrsCompleteScreen={shouldShowFsrsCompleteScreen}
         mainTab={mainTab}
@@ -4453,6 +4532,7 @@ export default function FlashcardPlay() {
         isPlayingAudio={isPlayingAudio}
         getFSRSIntervals={getFSRSIntervals}
       />
+      )}
 
 
       {/* ✅ SESSION COMPLETE SUMMARY MODAL */}
