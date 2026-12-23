@@ -687,7 +687,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
 
         {/* Row 2: Sleek Horizontal Status Filter Pills */}
         {showFiltersInline && (
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
             {FILTER_PILLS.map((pill) => {
               const Icon = pill.icon
               const isSelected = activeFilterMode === pill.id
@@ -697,7 +697,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
                   type="button"
                   onClick={() => activeSetFilterMode(pill.id)}
                   className={cn(
-                    "inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-[11px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer active:scale-95",
+                    "inline-flex items-center gap-1 h-8 px-3 rounded-full text-[11px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer active:scale-95",
                     isSelected
                       ? pill.activeColor
                       : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 border border-slate-200/70"
@@ -718,7 +718,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
         {availableColumns.length > 0 && (
           <div className="flex flex-col gap-1.5 pt-0.5">
             {/* Column Switcher Pills */}
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            <div className="flex flex-wrap items-center gap-1">
               <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-slate-400 shrink-0 mr-0.5">
                 <Filter className="w-3 h-3" />
                 Filter
@@ -727,7 +727,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
                 type="button"
                 onClick={() => setSelectedCol(null)}
                 className={cn(
-                  "h-6.5 px-2.5 rounded-lg text-[10.5px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer",
+                  "h-8 px-3 rounded-lg text-[11px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer",
                   !activeCol
                     ? "bg-slate-800 text-white shadow-2xs"
                     : "bg-slate-100/80 text-slate-500 hover:bg-slate-200/70"
@@ -754,7 +754,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
                       }
                     }}
                     className={cn(
-                      "inline-flex items-center gap-1.5 h-6.5 px-2.5 rounded-lg text-[10.5px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer",
+                      "inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-[11px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer",
                       isActiveTab
                         ? "bg-indigo-600 text-white shadow-2xs"
                         : hasFilter
@@ -829,12 +829,12 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
             {/* Group Value Picker: Direct Pill Chips for <= 14 items, Clean Dropdown for larger lists */}
             {activeCol && groupsList.length > 0 && (
               groupsList.length <= 14 ? (
-                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
+                <div className="flex flex-wrap items-center gap-1 pb-0.5">
                   <button
                     type="button"
                     onClick={() => setFilterForCol(activeCol, 'all')}
                     className={cn(
-                      "h-6.5 px-2.5 rounded-lg text-[10.5px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer",
+                      "h-8 px-3 rounded-lg text-[11px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer",
                       selectedGroupVal === 'all'
                         ? "bg-indigo-100 text-indigo-800 border border-indigo-300"
                         : "bg-slate-50 text-slate-500 hover:bg-slate-100 border border-slate-200/70"
@@ -850,7 +850,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
                         type="button"
                         onClick={() => setFilterForCol(activeCol, isPicked ? 'all' : g.value)}
                         className={cn(
-                          "inline-flex items-center gap-1 h-6.5 px-2.5 rounded-lg text-[10.5px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer active:scale-95",
+                          "inline-flex items-center gap-1 h-8 px-3 rounded-lg text-[11px] font-bold shrink-0 whitespace-nowrap transition-all cursor-pointer active:scale-95",
                           isPicked
                             ? "bg-indigo-600 text-white shadow-2xs"
                             : "bg-slate-50 text-slate-700 hover:bg-indigo-50/70 border border-slate-200/80"
