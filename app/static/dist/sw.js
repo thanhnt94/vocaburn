@@ -1,6 +1,6 @@
-// CuiCoV4R is stamped by build_vite.py with the index asset hash,
+// BSjUZkU9 is stamped by build_vite.py with the index asset hash,
 // so every deploy gets a fresh cache and old caches are purged on activate.
-const CACHE_NAME = 'vocaburn-CuiCoV4R';
+const CACHE_NAME = 'vocaburn-BSjUZkU9';
 
 const STATIC_PRECACHE = [
   '/',

@@ -337,7 +337,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
       !hasOtherFilters &&
       subLessonsData?.groups &&
       subLessonsData.groups.length > 0 &&
-      (subLessonsData.active_column === activeCol || subLessonsData.configured_column === activeCol)
+      subLessonsData.active_column === activeCol
     ) {
       return subLessonsData.groups.map((g: any) => ({
         value: g.value,
@@ -632,7 +632,6 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
     const targetNum = parseInt(jumpInput, 10)
     if (!isNaN(targetNum) && targetNum >= 1) {
       const targetCard =
-        categoryFilteredQuestions.find((c) => c.deckNumber === targetNum) ||
         categoryFilteredQuestions[targetNum - 1]
       if (targetCard) {
         navigateToQuestion(targetCard.sessionIndex)
@@ -668,7 +667,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
                 max={maxDeckNumber || totalCards}
                 value={jumpInput}
                 onChange={(e) => setJumpInput(e.target.value)}
-                placeholder={`Jump to #1–${maxDeckNumber || totalCards}...`}
+                placeholder={`Jump to #1–${categoryFilteredQuestions.length || totalCards}...`}
                 className="w-full h-8 pl-7.5 pr-2 text-[11.5px] font-bold bg-slate-100/80 border border-slate-200/70 rounded-xl placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/10 text-slate-800 tabular-nums transition-all"
               />
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 pointer-events-none" />
@@ -964,7 +963,7 @@ export const QuestionMapGrid: React.FC<QuestionMapGridProps> = ({
                 : filteredQuestions
             })().map((item) => {
               const i = item.sessionIndex
-              const displayNum = item.deckNumber
+              const displayNum = filteredQuestions.indexOf(item) + 1
               const q = item
               const isActive = currentIndex === i
               const st = getCardStatus(q)
